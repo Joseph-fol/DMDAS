@@ -92,6 +92,9 @@ const requestPinValidation = [emailValidation];
 
 const resetPinValidation = [
   body("otp")
+    .isString()
+    .withMessage("OTP must be a string")
+    .bail()
     .trim()
     .notEmpty()
     .withMessage("OTP is required")
@@ -99,8 +102,8 @@ const resetPinValidation = [
     .withMessage("OTP must be exactly 6 digits")
     .isNumeric()
     .withMessage("OTP must contain only digits"),
-  pinValidation("newPin", "New PIN"),
-  pinValidation("confirmPin", "Confirm PIN"),
+  pinValidation("newPin", "New PIN", true),
+  pinValidation("confirmPin", "Confirm PIN", true),
   body("confirmPin").custom((value, { req }) => {
     if (value !== req.body.newPin) {
       throw new Error("New PIN and confirm PIN do not match");

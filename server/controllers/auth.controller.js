@@ -206,6 +206,16 @@ const requestPinResetByEmail = async (req, res) => {
 const resetPinWithOTP = async (req, res) => {
   const { otp, newPin, confirmPin } = req.body;
 
+  if (
+    typeof otp !== "string" ||
+    typeof newPin !== "string" ||
+    typeof confirmPin !== "string"
+  ) {
+    return res.status(400).json({
+      message: "OTP and PIN values must be strings.",
+    });
+  }
+
   if (!otp || !newPin || !confirmPin) {
     return res.status(400).json({ message: "All fields of the inputs are required." });
   }
@@ -226,9 +236,15 @@ const resetPinWithOTP = async (req, res) => {
     user.pin = await bcrypt.hash(newPin, salt);
 
     await user.save();
-    await deleteKey(getPinResetOtpKey(otp));
-    res.status(200).json({ message: "Your PIN has been successfully reset." });
-    
+    res.status(200).json({
+      message: "Your PIN has been successfully reset.",
+    });
+
+    try {
+      await deleteKey(getPinResetOtpKey(otp));
+    } catch (cleanupError) {
+      console.error("Failed to delete used PIN reset OTP:", cleanupError);
+    }
   } catch (error) {
     console.error("Error during resetPinWithOTP:", error);
     res.status(500).json({ message: "Internal Server Error" });
