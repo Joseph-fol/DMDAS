@@ -9,7 +9,7 @@ const studentRoute = require("./routes/student.route");
 const repRoute = require("./routes/rep.route");
 const generalRoute = require("./routes/general.route");
 const { checkInternetConnection } = require("./middleware/network");
-const mongoSanitize = require("express-mongo-sanitize");
+// const mongoSanitize = require("express-mongo-sanitize");
 
 app.use(express.urlencoded({ extended: true }));
 app.use(express.json({ limit: "10kb" }));
@@ -24,15 +24,15 @@ app.use(
   })
 );
 
-app.use(
-  mongoSanitize({
-    allowDots: true,
-    replaceWith: '_',
-    onSanitize: ({ req, key }) => {
-      // Prevents attempting direct reassignment of read-only properties
-    },
-  })
-);
+// app.use(
+//   mongoSanitize({
+//     allowDots: true,
+//     replaceWith: '_',
+//     onSanitize: ({ req, key }) => {
+//       // Prevents attempting direct reassignment of read-only properties
+//     },
+//   })
+// );
 
 // 2. HEALTH CHECK ROUTE (Keep above DB middleware so it always responds)
 app.get("/", (req, res) => {
