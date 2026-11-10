@@ -81,10 +81,11 @@ app.get('/', (req, res) => {
     });
 });
 
-app.use("/api", checkInternetConnection, authRoute);
-app.use("/api", checkInternetConnection, studentRoute);
-app.use("/api", checkInternetConnection, repRoute);
-app.use("/api", checkInternetConnection, generalRoute);
+// checkInternetConnection,
+app.use("/api",  authRoute);
+app.use("/api",  studentRoute);
+app.use("/api",  repRoute);
+app.use("/api",  generalRoute);
 
 app.use((err, req, res, next) => {
   if (err instanceof SyntaxError && err.status === 400 && 'body' in err) {
