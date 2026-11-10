@@ -74,18 +74,28 @@ app.use(async (req, res, next) => {
   }
 });
 
-app.get('/', (req, res) => {
-    return res.status(200).json({ 
-        status: "success", 
-        message: "The backend server is alive and responding!" 
-    });
+// app.get('/', (req, res) => {
+//     return res.status(200).json({ 
+//         status: "success", 
+//         message: "The backend server is alive and responding!" 
+//     });
+// });
+
+app.use((req, res) => {
+  res.status(404).json({
+    error: "Route not found",
+    method: req.method,
+    url: req.url,
+    originalUrl: req.originalUrl,
+    baseUrl: req.baseUrl,
+  });
 });
 
 // checkInternetConnection,
-app.use("/api",  authRoute);
-app.use("/api",  studentRoute);
-app.use("/api",  repRoute);
-app.use("/api",  generalRoute);
+app.use("/api", authRoute);
+app.use("/api", studentRoute);
+app.use("/api", repRoute);
+app.use("/api", generalRoute);
 
 app.use((err, req, res, next) => {
   if (err instanceof SyntaxError && err.status === 400 && 'body' in err) {
