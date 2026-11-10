@@ -74,21 +74,11 @@ app.use(async (req, res, next) => {
   }
 });
 
-// app.get('/', (req, res) => {
-//     return res.status(200).json({ 
-//         status: "success", 
-//         message: "The backend server is alive and responding!" 
-//     });
-// });
-
-app.use((req, res) => {
-  res.status(404).json({
-    error: "Route not found",
-    method: req.method,
-    url: req.url,
-    originalUrl: req.originalUrl,
-    baseUrl: req.baseUrl,
-  });
+app.get('/', (req, res) => {
+    return res.status(200).json({ 
+        status: "success", 
+        message: "The backend server is alive and responding!" 
+    });
 });
 
 // checkInternetConnection,
@@ -106,9 +96,19 @@ app.use((err, req, res, next) => {
 });
 
 // Catch-all 404 handler for any request that doesn't match a route
+// app.use((req, res) => {
+//   res.status(404).json({
+//     error: "Route not found",
+//   });
+// });
+
 app.use((req, res) => {
   res.status(404).json({
     error: "Route not found",
+    method: req.method,
+    url: req.url,
+    originalUrl: req.originalUrl,
+    baseUrl: req.baseUrl,
   });
 });
 
