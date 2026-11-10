@@ -5,7 +5,8 @@ const bcrypt = require("bcrypt");
 const jwt = require("jsonwebtoken");
 const { sendPinResetEmail } = require("../services/resetPin.service");
 const { sendWelcomeEmail } = require("../services/welcomeEmail.service");
-const { getJson, setJson, deleteKey } = require("../util/redis");
+const redis = require("../util/redis");
+const { getJson, setJson } = redis;
 
 require("dotenv").config();
 const jwtSecretKey = process.env.jwtSecretKey;
@@ -241,7 +242,9 @@ const resetPinWithOTP = async (req, res) => {
     });
 
     try {
-      await deleteKey(getPinResetOtpKey(otp));
+      if (typeof redis.deleteKey === "function") {
+        await redis.deleteKey(getPinResetOtpKey(otp));
+      }
     } catch (cleanupError) {
       console.error("Failed to delete used PIN reset OTP:", cleanupError);
     }
