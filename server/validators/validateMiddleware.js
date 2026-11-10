@@ -11,6 +11,9 @@ const nameValidation = (field, label) =>
     .withMessage(`${label} contains invalid characters`);
 
 const emailValidation = body("email")
+  .isString()
+  .withMessage("Email must be a string")
+  .bail()
   .trim()
   .notEmpty()
   .withMessage("Email is required")

@@ -5,8 +5,7 @@ const bcrypt = require("bcrypt");
 const jwt = require("jsonwebtoken");
 const { sendPinResetEmail } = require("../services/resetPin.service");
 const { sendWelcomeEmail } = require("../services/welcomeEmail.service");
-const redis = require("../util/redis");
-const { getJson, setJson } = redis;
+const { getJson, setJson } = require("../util/redis");
 
 require("dotenv").config();
 const jwtSecretKey = process.env.jwtSecretKey;
@@ -240,16 +239,12 @@ const resetPinWithOTP = async (req, res) => {
     res.status(200).json({
       message: "Your PIN has been successfully reset.",
     });
-
-    try {
-      if (typeof redis.deleteKey === "function") {
-        await redis.deleteKey(getPinResetOtpKey(otp));
-      }
-    } catch (cleanupError) {
-      console.error("Failed to delete used PIN reset OTP:", cleanupError);
-    }
+    
   } catch (error) {
     console.error("Error during resetPinWithOTP:", error);
+    if (res.headersSent) {
+      return;
+    }
     res.status(500).json({ message: "Internal Server Error" });
   }
 };

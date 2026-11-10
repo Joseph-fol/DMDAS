@@ -13,6 +13,7 @@ const mongoSanitize = require('express-mongo-sanitize');
 
 app.use(express.urlencoded({ extended: true }));
 app.use(express.json({ limit: '10kb'}));
+app.use(mongoSanitize())
 
 app.use(cors());
 app.use(cors({
@@ -22,7 +23,6 @@ app.use(cors({
     exposedHeaders: ["RateLimit-Remaining", "RateLimit-Limit", "RateLimit-Reset", "Retry-After"]
 }));
 
-app.use(mongoSanitize())
 
 const URI = process.env.MONGO_URI;
 const port = process.env.PORT || 5000;
