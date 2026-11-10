@@ -63,28 +63,28 @@ let userSchema = mongoose.Schema({
         default: null
     },
 
-    settlementAccount: {
-        accountNumber: {
-            type: String,
-            trim: true,
-            default: null
-        },
-        bankName: {
-            type: String,
-            trim: true,
-            default: null
-        },
-        accountName: {
-            type: String,
-            trim: true,
-            default: null
-        },
-        bankCode: {
-            type: String,
-            trim: true,
-            default: null
-        }
-    },
+    // settlementAccount: {
+    //     accountNumber: {
+    //         type: String,
+    //         trim: true,
+    //         default: null
+    //     },
+    //     bankName: {
+    //         type: String,
+    //         trim: true,
+    //         default: null
+    //     },
+    //     accountName: {
+    //         type: String,
+    //         trim: true,
+    //         default: null
+    //     },
+    //     bankCode: {
+    //         type: String,
+    //         trim: true,
+    //         default: null
+    //     }
+    // },
 
     pinResetOTP: {
         type: String

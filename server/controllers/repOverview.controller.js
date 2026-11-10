@@ -212,6 +212,7 @@ const students = async (req, res) => {
         }
       })
     })
+    
     return res.json(data.filter(
         student =>
           !search ||
