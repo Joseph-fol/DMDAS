@@ -24,7 +24,15 @@ app.use(
   })
 );
 
-app.use(mongoSanitize());
+app.use(
+  mongoSanitize({
+    allowDots: true,
+    replaceWith: '_',
+    onSanitize: ({ req, key }) => {
+      // Prevents attempting direct reassignment of read-only properties
+    },
+  })
+);
 
 // 2. HEALTH CHECK ROUTE (Keep above DB middleware so it always responds)
 app.get("/", (req, res) => {
