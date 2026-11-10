@@ -13,16 +13,16 @@ const mongoSanitize = require('express-mongo-sanitize');
 
 app.use(express.urlencoded({ extended: true }));
 app.use(express.json({ limit: '10kb'}));
-app.use(mongoSanitize())
 
 app.use(cors());
 app.use(cors({
-    origin: "*",
-    methods: ["GET", "POST", "PUT", "DELETE", "OPTIONS"],
-    credentials: true,
-    exposedHeaders: ["RateLimit-Remaining", "RateLimit-Limit", "RateLimit-Reset", "Retry-After"]
+  origin: "*",
+  methods: ["GET", "POST", "PUT", "DELETE", "OPTIONS"],
+  credentials: true,
+  exposedHeaders: ["RateLimit-Remaining", "RateLimit-Limit", "RateLimit-Reset", "Retry-After"]
 }));
 
+app.use(mongoSanitize())
 
 const URI = process.env.MONGO_URI;
 const port = process.env.PORT || 5000;
