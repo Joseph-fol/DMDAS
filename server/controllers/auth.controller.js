@@ -239,12 +239,13 @@ const resetPinWithOTP = async (req, res) => {
     res.status(200).json({
       message: "Your PIN has been successfully reset.",
     });
-    
+
   } catch (error) {
     console.error("Error during resetPinWithOTP:", error);
     if (res.headersSent) {
       return;
     }
+    
     res.status(500).json({ message: "Internal Server Error" });
   }
 };
