@@ -160,15 +160,17 @@ export default function Navbar() {
                 Redeem Student Keycode
               </button>
               
-              <Link href="/https://app.dmdas.com.ng/signin/"
-                
+              <Link
+                href="https://app.dmdas.com.ng/signin/"
+                target="_blank"
                 className="w-full py-2.5 px-4 text-center text-sm font-semibold text-gray-700 border border-gray-300 rounded-lg hover:bg-gray-50"
               >
                 Log In
               </Link>
 
-              <Link href="/https://app.dmdas.com.ng/signup/"
-
+              <Link
+                href="https://app.dmdas.com.ng/signup/"
+                target="_blank"
                 className="w-full py-2.5 px-4 text-center text-sm font-semibold text-white bg-[#E1193E] hover:bg-[#C20E30] rounded-lg shadow-sm"
               >
                 Get Started
