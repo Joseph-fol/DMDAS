@@ -31,7 +31,7 @@ export const defaultFaqs: FaqItem[] = [
   {
     question: "Is my payment information secure?",
     answer:
-      "Yes, completely. All financial transactions on DMDAS are processed via top-tier PCI-DSS compliant payment gateways utilizing 256-bit SSL encryption. Neither DMDAS nor your institution stores your sensitive card or banking credentials.",
+      "Yes, completely. All financial transactions on DMDAS are processed via top-tier payment gateways utilizing 256-bit SSL encryption. Neither DMDAS nor your institution stores your sensitive card or banking credentials.",
     category: "Security & Payments",
   },
   {

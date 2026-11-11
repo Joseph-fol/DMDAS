@@ -3,19 +3,19 @@ const { RedisStore } = require("rate-limit-redis");
 const { getClient } = require("../util/redis"); 
 
 const createLimiter = ({ windowMs, max, message }) => {
-  const client = getClient;
+  const client = getClient();
   return rateLimit({
     windowMs,
     max,
     standardHeaders: true, // returns `RateLimit-*` headers
     legacyHeaders: false,
     message: { success: false, message },
-    store: client?.isReady
+    store: client
       ? new RedisStore({
           sendCommand: (...args) => client.sendCommand(args),
           prefix: "rl:",
         })
-      : undefined, // falls back to in-memory if Redis is temporarily offline
+      : undefined, // uses the in-memory store when Redis is not configured
   });
 };
 
@@ -29,22 +29,35 @@ const authLimiter = createLimiter({
 // 2. Email limiter (Very strict)
 const emailLimiter = createLimiter({
   windowMs: 60 * 60 * 1000, // 1 hour
-  max: 5,
+  max: 3,
   message: "Too many email requests. Please wait an hour before requesting again.",
 });
 
-// 3. Payment limiter (Per minute)
+// 3. PIN reset limiter
+const pinResetLimiter = createLimiter({
+  windowMs: 10 * 60 * 1000, // 10 mins
+  max: 5,
+  message: "Too many PIN reset attempts. Please try again later.",
+});
+
+// 4. Payment limiter (Per minute)
 const paymentLimiter = createLimiter({
   windowMs: 60 * 1000, // 1 minute
   max: 5,
   message: "Transaction request limit reached. Please wait a moment.",
 });
 
-// 4. Global API limiter (General protection)
+// 5. Global API limiter (General protection)
 const globalLimiter = createLimiter({
   windowMs: 15 * 60 * 1000,
   max: 300,
   message: "Too many requests from this network. Please slow down.",
 });
 
-module.exports = { authLimiter, emailLimiter, paymentLimiter, globalLimiter };
+module.exports = {
+  authLimiter,
+  emailLimiter,
+  pinResetLimiter,
+  paymentLimiter,
+  globalLimiter,
+};

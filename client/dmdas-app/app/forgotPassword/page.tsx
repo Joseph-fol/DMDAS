@@ -62,6 +62,7 @@ export default function ForgotPassword() {
   const router = useRouter();
   const [successMessage, setSuccessMessage] = useState<string | null>(null);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
+  const [remainingAttempts, setRemainingAttempts] = useState<number | null>(null);
   const [step, setStep] = useState<"request" | "reset">("request");
   const [matricForReset, setMatricForReset] = useState<string | null>(null);
 
@@ -82,6 +83,7 @@ export default function ForgotPassword() {
   const handleRequestSubmit = async ( values: ForgotPinValues, actions: FormikHelpers<ForgotPinValues> ) => {
     setSuccessMessage(null);
     setErrorMessage(null);
+    setRemainingAttempts(null);
 
     const payload = {
       email: values.email,
@@ -95,6 +97,10 @@ export default function ForgotPassword() {
         payload,
       );
 
+      const remaining = Number(response.headers["ratelimit-remaining"]);
+      setRemainingAttempts(
+        Number.isInteger(remaining) && remaining >= 0 ? remaining : null,
+      );
       setSuccessMessage(
         response.data.message ?? "Request granted successfully.",
       );
@@ -103,6 +109,10 @@ export default function ForgotPassword() {
       setStep("reset");
     } catch (error) {
       if (axios.isAxiosError(error)) {
+        const remaining = Number(error.response?.headers["ratelimit-remaining"]);
+        setRemainingAttempts(
+          Number.isInteger(remaining) && remaining >= 0 ? remaining : null,
+        );
         setErrorMessage(
           (error.response?.data as { message?: string } | undefined)?.message ??
             error.message ??
@@ -124,6 +134,7 @@ export default function ForgotPassword() {
   ) => {
     setSuccessMessage(null);
     setErrorMessage(null);
+    setRemainingAttempts(null);
 
     const resetPayload = {
       otp: values.otp,
@@ -141,11 +152,19 @@ export default function ForgotPassword() {
         resetPayload,
       );
 
+      const remaining = Number(response.headers["ratelimit-remaining"]);
+      setRemainingAttempts(
+        Number.isInteger(remaining) && remaining >= 0 ? remaining : null,
+      );
       setSuccessMessage(response.data.message ?? "PIN changed successfully.");
       setTimeout(() => router.push("/signin"), 2000);
 
     } catch (error) {
       if (axios.isAxiosError(error)) {
+        const remaining = Number(error.response?.headers["ratelimit-remaining"]);
+        setRemainingAttempts(
+          Number.isInteger(remaining) && remaining >= 0 ? remaining : null,
+        );
         setErrorMessage(
           (error.response?.data as { message?: string } | undefined)?.message ??
             error.message ??
@@ -184,6 +203,17 @@ export default function ForgotPassword() {
             {errorMessage ? (
               <div className="mb-5 rounded-2xl border border-rose-200 bg-rose-50 px-4 py-3 text-sm font-medium text-rose-800">
                 {errorMessage}
+              </div>
+            ) : null}
+
+            {remainingAttempts !== null ? (
+              <div
+                className="mb-5 rounded-2xl border border-amber-200 bg-amber-50 px-4 py-3 text-sm font-medium text-amber-800"
+                role="status"
+              >
+                Remaining{" "}
+                {step === "request" ? "PIN requests" : "PIN reset attempts"}:{" "}
+                {remainingAttempts}
               </div>
             ) : null}
 
@@ -256,28 +286,6 @@ export default function ForgotPassword() {
               >
                 {({ isSubmitting, touched, errors }) => (
                   <Form className="space-y-6">
-                    {/* <div>
-                      <label
-                        className="mb-2 block text-sm font-semibold text-[#0b1324]"
-                        htmlFor="matricNumber"
-                      >
-                        Matric Number
-                      </label>
-                      <Field
-                        id="matricNumber"
-                        name="matricNumber"
-                        type="text"
-                        placeholder="e.g., 2021_0451"
-                        autoComplete="username"
-                        autoFocus
-                        className={`h-12 w-full rounded-xl border bg-white px-4 text-sm text-[#0b1324] outline-none transition placeholder:text-[#98a8bf] focus:border-[#2f68f6] focus:ring-4 focus:ring-[#dfeaff] ${
-                          touched.matricNumber && errors.matricNumber
-                            ? "border-rose-400"
-                            : "border-[#d8e2f1]"
-                        }`}
-                      />
-                      <ResetInputError name="matricNumber" />
-                    </div> */}
 
                     <div>
                       <label

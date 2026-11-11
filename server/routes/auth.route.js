@@ -12,7 +12,7 @@ const {
   getUserProfile,
 } = require("../controllers/user.controller");
 
-const { authLimiter, emailLimiter } = require("../middleware/ratelimiter")
+const { authLimiter, emailLimiter, pinResetLimiter } = require("../middleware/ratelimiter")
 const {
   validateSignup,
   signinValidation,
@@ -31,7 +31,7 @@ router.post("/signup", authLimiter, validateSignup, checkErrors, userSignup);
 router.post("/signin", authLimiter, signinValidation, checkErrors, userSignin);
 router.post("/requestPin", emailLimiter, requestPinValidation, checkErrors, requestPinReset);
 router.post("/requestPinByEmail", emailLimiter, requestPinValidation, checkErrors, requestPinResetByEmail);
-router.post("/resetPin", resetPinValidation, checkErrors, resetPinWithOTP);
+router.post("/resetPin", pinResetLimiter, resetPinValidation, checkErrors, resetPinWithOTP);
 router.get("/profile", verifyToken, getUserProfile);
 router.get("/student/profile", verifyToken, getUserProfile);
 router.get("/notifications", verifyToken, getNotifications);
