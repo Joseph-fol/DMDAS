@@ -102,7 +102,7 @@ export default function ContactPage() {
                       Email Inquiries
                     </h4>
                     <a href="mailto:support@dmdas.com.ng" className="text-base font-bold text-gray-900 mt-0.5" >support@dmdas.com.ng</a>
-                    <p className="text-xs text-gray-500 mt-0.5">Responses within 2 business hours</p>
+                    {/* <p className="text-xs text-gray-500 mt-0.5">Responses within 2 business hours</p> */}
                   </div>
                 </div>
 
