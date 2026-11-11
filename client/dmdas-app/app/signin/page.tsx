@@ -272,6 +272,31 @@ export default function Signin() {
                               pinInputRefs.current[index + 1]?.focus();
                             }
                           }}
+                          onPaste={(event) => {
+                            event.preventDefault();
+                            const pastedDigits = event.clipboardData
+                              .getData("text")
+                              .replace(/\D/g, "")
+                              .slice(0, 4 - index);
+
+                            if (!pastedDigits) {
+                              return;
+                            }
+
+                            const nextPin = values.pin.padEnd(4, " ").split("");
+                            pastedDigits.split("").forEach((digit, offset) => {
+                              nextPin[index + offset] = digit;
+                            });
+                            const updatedPin = nextPin
+                              .join("")
+                              .replace(/\s/g, "")
+                              .slice(0, 4);
+
+                            setFieldValue("pin", updatedPin);
+                            pinInputRefs.current[
+                              Math.min(index + pastedDigits.length, 3)
+                            ]?.focus();
+                          }}
                           onKeyDown={(event) => {
                             if (
                               event.key === "Backspace" &&

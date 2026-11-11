@@ -285,7 +285,7 @@ export default function ForgotPassword() {
                 onSubmit={handleResetSubmit}
               >
                 {({ isSubmitting, touched, errors }) => (
-                  <Form className="space-y-6">
+                  <Form className="space-y-6" autoComplete="off">
 
                     <div>
                       <label
@@ -299,6 +299,7 @@ export default function ForgotPassword() {
                         name="otp"
                         type="password"
                         maxLength="6"
+                        autoComplete="new-password"
                         autoFocus
                         className={`h-12 w-full rounded-xl border bg-white px-4 text-sm text-[#0b1324] outline-none transition placeholder:text-[#98a8bf] focus:border-[#2f68f6] focus:ring-4 focus:ring-[#dfeaff] ${
                           touched.newPin && errors.newPin
