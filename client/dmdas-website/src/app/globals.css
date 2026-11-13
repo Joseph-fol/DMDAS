@@ -13,6 +13,26 @@
     --card-bg: #FFFFFF;
     --card-border: #F1F5F9;
   }
+
+  *,
+  *::before,
+  *::after {
+    box-sizing: border-box;
+  }
+
+  html,
+  body {
+    width: 100%;
+    max-width: 100%;
+    overflow-x: clip;
+  }
+
+  img,
+  video,
+  svg,
+  canvas {
+    max-width: 100%;
+  }
 }
 
 @theme inline {
@@ -25,10 +45,23 @@
 body {
   color: #1E293B;
   background-color: #FFFFFF;
-  overflow-x: hidden;
+  overflow-wrap: anywhere;
   font-feature-settings: "cv02", "cv03", "cv04", "cv11";
   -webkit-font-smoothing: antialiased;
   -moz-osx-font-smoothing: grayscale;
+}
+
+main,
+section,
+footer,
+header {
+  min-width: 0;
+  max-width: 100%;
+}
+
+.flex > *,
+.grid > * {
+  min-width: 0;
 }
 
 /* Dark theme overrides for the existing utility-based surface palette. */

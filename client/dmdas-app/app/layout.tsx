@@ -3,11 +3,18 @@ import "./globals.css";
 import { satoshi } from "./fonts";
 import NextTopLoader from 'nextjs-toploader';
 import InstallPrompt from "./components/portal/InstallPrompt";
+import ServiceWorkerRegistration from "./components/portal/ServiceWorkerRegistration";
 
 export const metadata: Metadata = {
   title: "DMDAS | Student Portal",
   description: "Digital Manuals Distribution and Accountability System",
   manifest: "/manifest.json",
+  applicationName: "DMDAS Portal",
+  appleWebApp: {
+    capable: true,
+    statusBarStyle: "default",
+    title: "DMDAS Portal",
+  },
   icons: {
     icon: "/favicon.svg",
   },
@@ -32,6 +39,7 @@ export default function RootLayout({
     <html lang="en" className={satoshi.className}>
       <body>
         {children}
+        <ServiceWorkerRegistration />
         <InstallPrompt />
         <NextTopLoader color="#EC003F" showSpinner={false} height={3} />
       </body>

@@ -10,8 +10,22 @@ interface BeforeInstallPromptEvent extends Event {
 export default function InstallPrompt() {
   const [deferredPrompt, setDeferredPrompt] = useState<BeforeInstallPromptEvent | null>(null);
   const [isInstallable, setIsInstallable] = useState(false);
+  const [isIos, setIsIos] = useState(false);
 
   useEffect(() => {
+    const userAgent = window.navigator.userAgent.toLowerCase();
+    const isIosDevice =
+      /iphone|ipad|ipod/.test(userAgent) ||
+      (navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1);
+    const iosNavigator = window.navigator as Navigator & { standalone?: boolean };
+    const isStandalone =
+      window.matchMedia("(display-mode: standalone)").matches ||
+      iosNavigator.standalone === true;
+
+    const iosDetection = window.setTimeout(() => {
+      setIsIos(isIosDevice && !isStandalone);
+    }, 0);
+
     const handleBeforeInstallPrompt = (e: Event) => {
       e.preventDefault();
       setDeferredPrompt(e as BeforeInstallPromptEvent);
@@ -26,6 +40,7 @@ export default function InstallPrompt() {
     window.addEventListener("appinstalled", handleAppInstalled);
 
     return () => {
+      window.clearTimeout(iosDetection);
       window.removeEventListener("beforeinstallprompt", handleBeforeInstallPrompt);
       window.removeEventListener("appinstalled", handleAppInstalled);
     };
@@ -41,7 +56,15 @@ export default function InstallPrompt() {
     setDeferredPrompt(null);
   };
 
-  if (!isInstallable) return null;
+  if (!isInstallable && !isIos) return null;
+
+  if (isIos && !isInstallable) {
+    return (
+      <p className="fixed bottom-4 left-4 right-4 z-50 rounded-lg bg-slate-900 px-4 py-3 text-center text-sm font-medium text-white shadow-md">
+        To install DMDAS, tap Share, then &quot;Add to Home Screen&quot;.
+      </p>
+    );
+  }
 
   return (
     <button

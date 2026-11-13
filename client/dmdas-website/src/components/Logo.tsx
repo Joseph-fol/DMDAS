@@ -8,7 +8,7 @@ interface LogoProps {
 
 export default function Logo({ className = "", variant = "default" }: LogoProps) {
   return (
-    <Link href="/" className={`inline-flex items-center gap-2 group select-none ${className}`}>
+    <Link href="/" className={`inline-flex min-w-0 max-w-full shrink-0 items-center gap-2 group select-none ${className}`}>
       <Image
         src="/dmdas-logo.png"
         alt="DMDAS"

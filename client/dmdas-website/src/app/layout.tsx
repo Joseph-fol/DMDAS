@@ -33,7 +33,7 @@ export default function RootLayout({
       <body className="font-sans antialiased min-h-screen flex flex-col bg-white text-[#1E293B] selection:bg-blue-100 selection:text-blue-700">
         <ModalProvider>
           <Navbar />
-          <main className="grow">
+          <main className="grow min-w-0 overflow-x-clip">
             <ScrollReveal>{children}</ScrollReveal>
           </main>
           <Footer />
