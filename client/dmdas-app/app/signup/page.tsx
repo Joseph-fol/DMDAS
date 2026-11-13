@@ -50,7 +50,7 @@ const validationSchema = Yup.object({
   phoneNumber: Yup.string().trim().matches(/^[0-9+\s-]{8,20}$/, "Enter a valid WhatsApp number").required("WhatsApp number is required"),
   level: Yup.string().required("Level is required"),
   role: Yup.mixed<RegistrationValues["role"]>().oneOf(["student", "rep"]).required(),
-  pin: Yup.string().matches(/^\d{4}$/, "PIN must be exactly 4 digits").required("PIN is required"),
+  pin: Yup.string().matches(/^\d{6}$/, "PIN must be exactly 6 digits").required("PIN is required"),
 });
 
 function InputError({ name }: { name: keyof RegistrationValues }) {
@@ -74,7 +74,7 @@ export default function Signup() {
       const data = response.data;
 
       setSuccessMessage(data.message ?? "Registration request received successfully.");
-      setTimeout(() => router.push("/signin"), 1000);
+      router.push("/signin")
     } catch (error) {
       if (axios.isAxiosError(error)) {
         setErrorMessage(
@@ -284,9 +284,9 @@ export default function Signup() {
                   </div>
 
                   <div>
-                    <p className="mb-3 text-sm font-semibold text-slate-900">Create 4-Digit Security PIN</p>
+                    <p className="mb-3 text-sm font-semibold text-slate-900">Create 6-Digit Security PIN</p>
                     <div className="flex gap-3">
-                      {Array.from({ length: 4 }).map((_, index) => (
+                      {Array.from({ length: 6 }).map((_, index) => (
                         <input
                           key={index}
                           ref={(node) => {
@@ -298,11 +298,11 @@ export default function Signup() {
                           value={values.pin[index] ?? ""}
                           onChange={(event) => {
                             const nextDigit = event.target.value.replace(/\D/g, "").slice(-1);
-                            const nextPin = values.pin.padEnd(4, "").split("");
+                            const nextPin = values.pin.padEnd(6, "").split("");
                             nextPin[index] = nextDigit;
                             setFieldValue("pin", nextPin.join("").trim());
 
-                            if (nextDigit && index < 3) {
+                            if (nextDigit && index < 5) {
                               pinInputRefs.current[index + 1]?.focus();
                             }
                           }}

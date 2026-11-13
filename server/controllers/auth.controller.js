@@ -11,12 +11,16 @@ require("dotenv").config();
 const jwtSecretKey = process.env.jwtSecretKey;
 const PIN_RESET_OTP_TTL_SECONDS = 600; // 10 minutes in seconds
 const getPinResetOtpKey = (otp) => `pin-reset:otp:${otp}`;
+const isSixDigitPin = (pin) => typeof pin === "string" && /^\d{6}$/.test(pin);
 
 const userSignup = async (req, res) => {
   const { fullName, email, matricNumber, department, phoneNumber, level, pin, role } = req.body;
 
   if (!fullName || !email || !matricNumber || !department || !phoneNumber || !level || !pin || !role) {
     return res.status(400).json({ message: "All input fields are required" });
+  }
+  if (!isSixDigitPin(pin)) {
+    return res.status(400).json({ message: "PIN must be exactly 6 digits" });
   }
 
   try {
@@ -57,7 +61,7 @@ const userSignup = async (req, res) => {
       console.error("Failed to send welcome email:", emailError.message);
     }
 
-    const token = jwt.sign({ matricNumber }, jwtSecretKey, { expiresIn: "1hr" });
+    const token = jwt.sign({ matricNumber }, jwtSecretKey, { expiresIn: "15m" });
     return res.status(201).json({
       status: "Successful",
       message: "User details successfully saved",
@@ -81,6 +85,9 @@ const userSignin = async (req, res) => {
   if (!pin || !matricNumber) {
     return res.status(400).json({ message: "Matric number and pin are required" });
   }
+  if (!isSixDigitPin(pin)) {
+    return res.status(400).json({ message: "PIN must be exactly 6 digits" });
+  }
 
   try {
     const foundUser = await User.findOne({ matricNumber });
@@ -94,7 +101,7 @@ const userSignin = async (req, res) => {
       return res.status(401).json({ message: "Invalid Matric Number or pin" });
     }
 
-    const token = jwt.sign({ matricNumber }, `${jwtSecretKey}`, { expiresIn: "1hr" });
+    const token = jwt.sign({ matricNumber }, `${jwtSecretKey}`, { expiresIn: "15m" });
     console.log("User successfully sign in");
     return res.status(200).json({
       message: "User successfully signin",
@@ -219,6 +226,9 @@ const resetPinWithOTP = async (req, res) => {
   if (!otp || !newPin || !confirmPin) {
     return res.status(400).json({ message: "All fields of the inputs are required." });
   }
+  if (!isSixDigitPin(newPin) || !isSixDigitPin(confirmPin)) {
+    return res.status(400).json({ message: "PIN must be exactly 6 digits." });
+  }
 
   if (newPin !== confirmPin) {
     return res.status(400).json({ message: "New PIN and confirm PIN do not match." });
@@ -256,6 +266,9 @@ const resetPasswordSetting = async (req, res) => {
 
   if (!currentPin || !newPin || !confirmNewPin) {
     return res.status(400).json({ message: "All input fields are required" });
+  }
+  if (!isSixDigitPin(currentPin) || !isSixDigitPin(newPin) || !isSixDigitPin(confirmNewPin)) {
+    return res.status(400).json({ message: "PIN must be exactly 6 digits" });
   }
 
   if (newPin !== confirmNewPin) {

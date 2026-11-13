@@ -34,7 +34,7 @@ const validationSchema = Yup.object({
 
 const resetValidationSchema = Yup.object({
     otp: Yup.string().matches(/^\d{6}$/, "PIN must be exactly 6 digits").required("OTP is required"),
-    newPin: Yup.string().matches(/^\d{4}$/, "PIN must be exactly 4 digits").required("New PIN is required"),
+    newPin: Yup.string().matches(/^\d{6}$/, "PIN must be exactly 6 digits").required("New PIN is required"),
     confirmPin: Yup.string().oneOf([Yup.ref("newPin")], "PINs must match").required("Confirm PIN is required"),
 });
 
@@ -321,7 +321,7 @@ export default function ForgotPassword() {
                         id="newPin"
                         name="newPin"
                         type="password"
-                        maxLength="4"
+                        maxLength="6"
                         className={`h-12 w-full rounded-xl border bg-white px-4 text-sm text-[#0b1324] outline-none transition placeholder:text-[#98a8bf] focus:border-[#2f68f6] focus:ring-4 focus:ring-[#dfeaff] ${
                           touched.newPin && errors.newPin
                             ? "border-rose-400"
@@ -342,7 +342,7 @@ export default function ForgotPassword() {
                         id="confirmPin"
                         name="confirmPin"
                         type="password"
-                        maxLength="4"
+                        maxLength="6"
                         className={`h-12 w-full rounded-xl border bg-white px-4 text-sm text-[#0b1324] outline-none transition placeholder:text-[#98a8bf] focus:border-[#2f68f6] focus:ring-4 focus:ring-[#dfeaff] ${
                           touched.confirmPin && errors.confirmPin
                             ? "border-rose-400"

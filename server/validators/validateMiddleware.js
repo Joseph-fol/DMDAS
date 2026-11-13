@@ -35,8 +35,8 @@ const pinValidation = (field, label, requireString = false) => {
     .trim()
     .notEmpty()
     .withMessage(`${label} is required`)
-    .isLength({ min: 4, max: 4 })
-    .withMessage(`${label} must be exactly 4 digits`)
+    .isLength({ min: 6, max: 6 })
+    .withMessage(`${label} must be exactly 6 digits`)
     .isNumeric()
     .withMessage(`${label} must contain only digits`);
 };

@@ -330,8 +330,8 @@ export default function Page() {
       setPasswordError("Please fill all PIN fields.");
       return;
     }
-    if (newPin.length !== 4) {
-      setPasswordError("PIN must be exactly 4 digits.");
+    if (newPin.length !== 6) {
+      setPasswordError("PIN must be exactly 6 digits.");
       return;
     }
     if (newPin !== confirmNewPin) {
@@ -730,7 +730,7 @@ export default function Page() {
               <div className="rounded-2xl border border-slate-200 bg-white p-6">
                 <h3 className="text-lg font-semibold">Change PIN</h3>
                 <p className="text-sm text-slate-400">
-                  Update your 4-digit security PIN.
+                  Update your 6-digit security PIN.
                 </p>
 
                 <div className="mt-4 space-y-4 max-w-xl">
@@ -742,14 +742,14 @@ export default function Page() {
                       type="password"
                       inputMode="numeric"
                       pattern="[0-9]*"
-                      maxLength={4}
+                      maxLength={6}
                       value={currentPin}
                       onChange={(e) =>
                         setCurrentPin(
-                          e.target.value.replace(/\D/g, "").slice(0, 4),
+                          e.target.value.replace(/\D/g, "").slice(0, 6),
                         )
                       }
-                      placeholder="Enter 4-digit current PIN"
+                      placeholder="Enter 6-digit current PIN"
                       className="w-full rounded-xl border border-slate-300 px-4 py-3 text-sm outline-none focus:border-rose-500"
                     />
                   </label>
@@ -762,12 +762,12 @@ export default function Page() {
                       type="password"
                       inputMode="numeric"
                       pattern="[0-9]*"
-                      maxLength={4}
+                      maxLength={6}
                       value={newPin}
                       onChange={(e) =>
-                        setNewPin(e.target.value.replace(/\D/g, "").slice(0, 4))
+                        setNewPin(e.target.value.replace(/\D/g, "").slice(0, 6))
                       }
-                      placeholder="Enter 4-digit new PIN"
+                      placeholder="Enter 6-digit new PIN"
                       className="w-full rounded-xl border border-slate-300 px-4 py-2 text-sm outline-none focus:border-rose-500"
                     />
                   </label>
@@ -780,14 +780,14 @@ export default function Page() {
                       type="password"
                       inputMode="numeric"
                       pattern="[0-9]*"
-                      maxLength={4}
+                      maxLength={6}
                       value={confirmNewPin}
                       onChange={(e) =>
                         setConfirmNewPin(
-                          e.target.value.replace(/\D/g, "").slice(0, 4),
+                          e.target.value.replace(/\D/g, "").slice(0, 6),
                         )
                       }
-                      placeholder="Re-enter 4-digit new PIN"
+                      placeholder="Re-enter 6-digit new PIN"
                       className="w-full rounded-xl border border-slate-300 px-4 py-2 text-sm outline-none focus:border-rose-500"
                     />
                   </label>

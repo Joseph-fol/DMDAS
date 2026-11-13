@@ -28,7 +28,7 @@ const initialValues: SigninValues = {
 const validationSchema = Yup.object({
   matricNumber: Yup.string().trim().required("Matric number is required"),
   pin: Yup.string()
-    .matches(/^\d{4}$/, "PIN must be exactly 4 digits")
+    .matches(/^\d{6}$/, "PIN must be exactly 6 digits")
     .required("PIN is required"),
 });
 
@@ -48,6 +48,7 @@ export default function Signin() {
   const [successMessage, setSuccessMessage] = useState<string | null>(null);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
   const [remainingAttempts, setRemainingAttempts] = useState<number | null>(null);
+  const [showPinMigrationPrompt, setShowPinMigrationPrompt] = useState(true);
 
   useEffect(() => {
     if (successMessage) {
@@ -209,6 +210,37 @@ export default function Signin() {
               </div>
             ) : null}
 
+            {showPinMigrationPrompt ? (
+              <div
+                className="mb-5 rounded-2xl border border-blue-200 bg-blue-50 px-4 py-4 text-sm text-blue-900"
+                role="dialog"
+                aria-labelledby="pin-migration-title"
+              >
+                <h3 id="pin-migration-title" className="font-bold">
+                  Update your security PIN
+                </h3>
+                <p className="mt-1">
+                  For improved security, all account PINs must now contain 6 digits.
+                  Reset your PIN before signing in if you still use a 4-digit PIN.
+                </p>
+                <div className="mt-3 flex flex-wrap gap-3">
+                  <Link
+                    href="/forgotPassword"
+                    className="rounded-lg bg-[#381E25] px-3 py-2 font-semibold text-white hover:bg-[#F43F5E]"
+                  >
+                    Reset PIN
+                  </Link>
+                  <button
+                    type="button"
+                    onClick={() => setShowPinMigrationPrompt(false)}
+                    className="rounded-lg border border-blue-300 px-3 py-2 font-semibold text-blue-900 hover:bg-blue-100"
+                  >
+                    Continue
+                  </button>
+                </div>
+              </div>
+            ) : null}
+
             <Formik
               initialValues={initialValues}
               validationSchema={validationSchema}
@@ -243,10 +275,10 @@ export default function Signin() {
                       className="mb-3 block text-sm font-semibold text-[#0b1324]"
                       htmlFor="pin-0"
                     >
-                      4-Digit Account PIN
+                      6-Digit Account PIN
                     </label>
                     <div className="flex gap-3">
-                      {Array.from({ length: 4 }).map((_, index) => (
+                      {Array.from({ length: 6 }).map((_, index) => (
                         <input
                           key={index}
                           ref={(node) => {
@@ -263,11 +295,11 @@ export default function Signin() {
                               .replace(/\D/g, "")
                               .slice(-1);
                               
-                            const nextPin = values.pin.padEnd(4, " ").split("");
+                            const nextPin = values.pin.padEnd(6, " ").split("");
                             nextPin[index] = nextDigit;
                             setFieldValue(
                               "pin",
-                              nextPin.join("").replace(/\s/g, "").slice(0, 4),
+                              nextPin.join("").replace(/\s/g, "").slice(0, 6),
                             );
 
                             if (nextDigit && index < 3) {
@@ -279,24 +311,24 @@ export default function Signin() {
                             const pastedDigits = event.clipboardData
                               .getData("text")
                               .replace(/\D/g, "")
-                              .slice(0, 4 - index);
+                              .slice(0, 6 - index);
 
                             if (!pastedDigits) {
                               return;
                             }
 
-                            const nextPin = values.pin.padEnd(4, " ").split("");
+                            const nextPin = values.pin.padEnd(6, " ").split("");
                             pastedDigits.split("").forEach((digit, offset) => {
                               nextPin[index + offset] = digit;
                             });
                             const updatedPin = nextPin
                               .join("")
                               .replace(/\s/g, "")
-                              .slice(0, 4);
+                              .slice(0, 6);
 
                             setFieldValue("pin", updatedPin);
                             pinInputRefs.current[
-                              Math.min(index + pastedDigits.length, 3)
+                              Math.min(index + pastedDigits.length, 5)
                             ]?.focus();
                           }}
                           onKeyDown={(event) => {

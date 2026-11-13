@@ -164,8 +164,8 @@ export default function RepSettingsPage() {
     setSecurityMessage("");
     setSecurityError("");
 
-    if (!/^\d{4}$/.test(newPin)) {
-      setSecurityError("New PIN must be exactly 4 digits.");
+    if (!/^\d{6}$/.test(newPin)) {
+      setSecurityError("New PIN must be exactly 6 digits.");
       return;
     }
     if (newPin !== confirmPin) {
@@ -331,7 +331,7 @@ export default function RepSettingsPage() {
           {activeTab === "security" && (
             <div>
               <h3 className="text-lg font-semibold text-slate-900">Security</h3>
-              <p className="mt-1 text-sm text-slate-500">Change the four-digit PIN used to access your account.</p>
+              <p className="mt-1 text-sm text-slate-500">Change the six-digit PIN used to access your account.</p>
               {securityMessage && <p className="mt-5 flex items-center gap-2 rounded-xl bg-emerald-50 p-3 text-sm text-emerald-700"><CheckCircle2 className="h-4 w-4" />{securityMessage}</p>}
               {securityError && <p className="mt-5 rounded-xl bg-rose-50 p-3 text-sm text-rose-700">{securityError}</p>}
               <form onSubmit={changePin} className="mt-6 max-w-md space-y-4">
@@ -340,7 +340,7 @@ export default function RepSettingsPage() {
                   ["New PIN", newPin, setNewPin],
                   ["Confirm new PIN", confirmPin, setConfirmPin],
                 ] as const).map(([label, value, setter]) => (
-                  <label key={label} className="block text-sm font-medium text-slate-700">{label}<input required type="password" inputMode="numeric" maxLength={4} value={value} onChange={(event) => setter(event.target.value.replace(/\D/g, ""))} className="mt-1.5 w-full rounded-xl border border-slate-200 px-3 py-2.5 outline-none focus:border-[#E1193E] focus:ring-2 focus:ring-red-100" /></label>
+                  <label key={label} className="block text-sm font-medium text-slate-700">{label}<input required type="password" inputMode="numeric" maxLength={6} value={value} onChange={(event) => setter(event.target.value.replace(/\D/g, "").slice(0, 6))} className="mt-1.5 w-full rounded-xl border border-slate-200 px-3 py-2.5 outline-none focus:border-[#E1193E] focus:ring-2 focus:ring-red-100" /></label>
                 ))}
                 <button disabled={isChangingPin} className="rounded-xl bg-[#E1193E] px-5 py-2.5 text-sm font-semibold text-white disabled:opacity-60">{isChangingPin ? "Updating..." : "Update PIN"}</button>
               </form>

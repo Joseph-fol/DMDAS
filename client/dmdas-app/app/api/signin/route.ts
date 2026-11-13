@@ -22,8 +22,8 @@ export async function POST(request: Request) {
     return NextResponse.json({ message: `${String(missingField)} is required.` }, { status: 400 });
   }
 
-  if (!/^\d{4}$/.test(String(payload.pin))) {
-    return NextResponse.json({ message: "PIN must be exactly 4 digits." }, { status: 400 });
+  if (!/^\d{6}$/.test(String(payload.pin))) {
+    return NextResponse.json({ message: "PIN must be exactly 6 digits." }, { status: 400 });
   }
 
   return NextResponse.json(
