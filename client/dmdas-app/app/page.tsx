@@ -59,34 +59,34 @@ function PhonePreview() {
 
 export default function Home() {
   return (
-    <main className="relative min-h-screen overflow-hidden bg-[#fff8fa] text-[#3d1a27]">
+    <main className="relative h-[100dvh] w-full overflow-hidden bg-[#fff8fa] text-[#3d1a27]">
       <BackgroundRings />
 
-      <section className="relative z-10 mx-auto flex min-h-screen w-full max-w-[90rem] items-center px-6 py-12 sm:px-12 lg:px-20">
-        <div className="grid w-full items-center gap-14 lg:grid-cols-[1fr_0.95fr] lg:gap-16">
+      <section className="relative z-10 mx-auto flex h-full w-full max-w-[90rem] items-center overflow-hidden px-6 py-6 sm:px-12 sm:py-8 lg:px-20 lg:py-10">
+        <div className="grid w-full min-w-0 items-center gap-8 lg:grid-cols-[1fr_0.95fr] lg:gap-16">
           <div className="flex flex-col items-center text-center lg:items-start lg:text-left">
-            <BrandLogo className="w-56 sm:w-60 lg:w-44" />
+            <BrandLogo className="w-48 sm:w-56 lg:w-44" />
 
-            <div className="mt-10">
-              <h1 className="max-w-[35rem] text-5xl font-black leading-[0.98] tracking-[-0.04em] sm:text-6xl lg:text-[4.4rem]">
+            <div className="mt-6 sm:mt-8 lg:mt-10">
+              <h1 className="max-w-[35rem] text-4xl font-black leading-[0.98] tracking-[-0.04em] sm:text-6xl lg:text-[4.4rem]">
                 <span className="block text-[#351923]">Pay online.</span>
                 <span className="block text-[#f43c5d]">Collect with proof.</span>
               </h1>
-              <p className="mt-6 text-lg text-[#795965] sm:text-xl">
+              <p className="mt-4 text-base text-[#795965] sm:mt-6 sm:text-xl">
                 Buy, track and collect your course manuals securely.
               </p>
             </div>
 
-            <div className="mt-9 flex w-full max-w-[27rem] flex-col gap-4 sm:flex-row lg:max-w-[27rem]">
+            <div className="mt-6 flex w-full max-w-[27rem] flex-col gap-3 sm:mt-9 sm:flex-row sm:gap-4 lg:max-w-[27rem]">
               <Link
                 href="/signin"
-                className="inline-flex h-16 flex-1 items-center justify-center rounded-full bg-gradient-to-r from-[#fb6c83] to-[#f6395b] text-xl font-black text-[#371a26] shadow-sm transition hover:brightness-105"
+                className="inline-flex h-14 flex-1 items-center justify-center rounded-md bg-gradient-to-r from-[#fb6c83] to-[#f6395b] text-xl font-black text-[#371a26] shadow-sm transition hover:brightness-105 sm:h-16"
               >
                 Log in
               </Link>
               <Link
                 href="/signup"
-                className="inline-flex h-16 flex-1 items-center justify-center rounded-full border-[3px] border-[#765963] bg-transparent text-xl font-black text-[#371a26] transition hover:bg-white/60"
+                className="inline-flex h-14 flex-1 items-center justify-center rounded-md border-[3px] border-[#765963] bg-transparent text-xl font-black text-[#371a26] transition hover:bg-white/60 sm:h-16"
               >
                 Sign up
               </Link>
