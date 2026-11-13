@@ -302,7 +302,7 @@ export default function Signin() {
                               nextPin.join("").replace(/\s/g, "").slice(0, 6),
                             );
 
-                            if (nextDigit && index < 3) {
+                            if (nextDigit && index < 5) {
                               pinInputRefs.current[index + 1]?.focus();
                             }
                           }}
