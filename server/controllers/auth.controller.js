@@ -162,11 +162,16 @@ const requestPinReset = async (req, res) => {
     }
 
     const generatedOTP = Math.floor(100000 + Math.random() * 900000).toString();
-    await setJson(
+    const otpStored = await setJson(
       getPinResetOtpKey(generatedOTP),
       { email: user.email },
       PIN_RESET_OTP_TTL_SECONDS
     );
+    if (!otpStored) {
+      return res.status(503).json({
+        message: "PIN reset is temporarily unavailable. Please try again later.",
+      });
+    }
 
     await sendPinResetEmail(user.email, user.fullName, generatedOTP);
     console.log(`OTP sent to ${user.email}`);
@@ -195,11 +200,16 @@ const requestPinResetByEmail = async (req, res) => {
     }
 
     const generatedOTP = Math.floor(100000 + Math.random() * 900000).toString();
-    await setJson(
+    const otpStored = await setJson(
       getPinResetOtpKey(generatedOTP),
       { email: user.email },
       PIN_RESET_OTP_TTL_SECONDS
     );
+    if (!otpStored) {
+      return res.status(503).json({
+        message: "PIN reset is temporarily unavailable. Please try again later.",
+      });
+    }
 
     await sendPinResetEmail(user.email, user.fullName, generatedOTP);
     console.log(`PIN reset OTP sent to ${user.email}`);

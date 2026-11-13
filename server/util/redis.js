@@ -12,7 +12,10 @@ const getClient = () => {
   if (!client) {
     const redisClient = createClient({
       url: process.env.REDIS_URL,
-      socket: { connectTimeout: REDIS_CONNECT_TIMEOUT_MS },
+      socket: {
+        connectTimeout: REDIS_CONNECT_TIMEOUT_MS,
+        reconnectStrategy: false,
+      },
     });
     
     client = redisClient;
@@ -70,14 +73,16 @@ const getJson = async (key) => {
 
 const setJson = async (key, value, ttlSeconds = 120) => {
   const redis = getClient();
-  if (!redis) return;
+  if (!redis) return false;
 
   try {
-    if (!(await waitForConnection(redis))) return;
+    if (!(await waitForConnection(redis))) return false;
 
     await redis.setEx(key, ttlSeconds, JSON.stringify(value));
+    return true;
   } catch (error) {
     console.error("Redis write failed:", error.message);
+    return false;
   }
 };
 

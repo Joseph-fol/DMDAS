@@ -9,6 +9,9 @@ const createLimiter = ({ windowMs, max, message }) => {
     max,
     standardHeaders: true, // returns `RateLimit-*` headers
     legacyHeaders: false,
+    // Redis is an optional protection layer; it must not make authentication
+    // endpoints unavailable when the Redis service is down.
+    passOnStoreError: true,
     message: { success: false, message },
     store: client
       ? new RedisStore({
