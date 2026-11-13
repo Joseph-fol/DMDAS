@@ -1,85 +1,101 @@
 import Image from "next/image";
 import Link from "next/link";
 
+function BackgroundRings() {
+  return (
+    <div className="pointer-events-none absolute inset-0 overflow-hidden" aria-hidden="true">
+      <div className="absolute left-1/2 top-1/2 h-[42rem] w-[42rem] -translate-x-1/2 -translate-y-1/2 rounded-full border border-[#f6afbf]/55 sm:h-[58rem] sm:w-[58rem]" />
+      <div className="absolute left-1/2 top-1/2 h-[32rem] w-[32rem] -translate-x-1/2 -translate-y-1/2 rounded-full border border-[#f6a4b7]/65 sm:h-[44rem] sm:w-[44rem]" />
+      <div className="absolute left-1/2 top-1/2 h-[23rem] w-[23rem] -translate-x-1/2 -translate-y-1/2 rounded-full border border-[#f68fa8]/70 sm:h-[32rem] sm:w-[32rem]" />
+      <div className="absolute left-1/2 top-1/2 h-[15rem] w-[15rem] -translate-x-1/2 -translate-y-1/2 rounded-full border border-[#f77c98]/75 sm:h-[22rem] sm:w-[22rem]" />
+      <span className="absolute left-[13%] top-[17%] h-3.5 w-3.5 rounded-full bg-[#f53d5d]" />
+      <span className="absolute right-[10%] top-[25%] h-5 w-5 rounded-full bg-[#f4657d]" />
+      <span className="absolute bottom-[29%] right-[14%] h-3 w-3 rounded-full bg-[#f53d5d]" />
+      <span className="absolute bottom-[18%] left-[12%] h-4 w-4 rounded-full bg-[#f53d5d]" />
+    </div>
+  );
+}
+
+function BrandLogo({ className = "" }: { className?: string }) {
+  return (
+    <Image
+      src="/dmdas-logo.png"
+      alt="DMDAS - Digital Manual Distribution and Accountability System"
+      width={430}
+      height={430}
+      priority
+      className={`h-auto object-contain ${className}`}
+    />
+  );
+}
+
+function PhonePreview() {
+  return (
+    <div className="relative z-10 w-[17.5rem] rounded-[2.4rem] border-[0.55rem] border-[#160b0f] bg-white p-2 shadow-[0_1.5rem_3rem_rgba(80,28,47,0.2)] sm:w-[18rem]">
+      <div className="absolute left-1/2 top-2 z-20 h-5 w-20 -translate-x-1/2 rounded-full bg-[#160b0f]" />
+      <div className="overflow-hidden rounded-[1.7rem] bg-[#fffafb]">
+        <div className="flex h-16 items-center bg-[#371a26] px-5 pt-2 text-lg font-black tracking-[0.08em] text-white">
+          DMDAS
+        </div>
+        <div className="px-6 pb-10 pt-7">
+          <p className="text-2xl font-black text-[#3d1a27]">Welcome back</p>
+          <p className="mt-1 text-xs text-[#795965]">Sign in with your matric number</p>
+          <p className="mt-6 text-[0.65rem] font-bold tracking-wide text-[#3d1a27]">MATRIC NUMBER</p>
+          <div className="mt-1 h-10 rounded-xl bg-[#fbe4eb] px-3 py-3 text-xs text-[#795965]">
+            Enter matric number
+          </div>
+          <p className="mt-4 text-[0.65rem] font-bold tracking-wide text-[#3d1a27]">PIN</p>
+          <div className="mt-1 h-10 rounded-xl bg-[#fbe4eb] px-3 py-3 text-xs text-[#795965]">••••</div>
+          <div className="mt-9 flex h-12 items-center justify-center rounded-full bg-gradient-to-r from-[#fb6c83] to-[#f6395b] text-sm font-black text-[#371a26]">
+            Log in
+          </div>
+          <p className="mt-7 text-center text-xs text-[#795965]">New student?</p>
+          <p className="mt-1 text-center text-xs font-bold text-[#3d1a27] underline">Sign up</p>
+        </div>
+      </div>
+    </div>
+  );
+}
+
 export default function Home() {
   return (
-    <main className="relative min-h-screen overflow-hidden bg-[#fffafb] text-[#3d1a27]">
-      <div className="pointer-events-none absolute inset-0">
-        <div className="absolute left-[-6rem] top-[-7rem] h-72 w-72 rounded-full bg-[#f6ebef] blur-2xl" />
-        <div className="absolute right-[-4rem] top-[8rem] h-56 w-56 rounded-full bg-[#f5e6eb] blur-2xl" />
-        <div className="absolute bottom-[-8rem] left-[-6rem] h-80 w-80 rounded-full bg-[#f9edf1] blur-2xl" />
-      </div>
+    <main className="relative min-h-screen overflow-hidden bg-[#fff8fa] text-[#3d1a27]">
+      <BackgroundRings />
 
-      <section className="relative z-10 mx-auto flex min-h-screen w-full max-w-7xl items-center px-5 py-10 sm:px-8 lg:px-12">
-        <div className="grid w-full items-center gap-12 lg:grid-cols-2 lg:gap-8">
-          <div className="text-center lg:text-left">
-            <div className="mx-auto mb-6 flex w-fit items-center gap-3 lg:mx-0">
-              <div className="flex h-14 w-14 items-center justify-center rounded-2xl border border-[#b78f9d] bg-white/70">
-                <svg
-                  viewBox="0 0 64 64"
-                  className="h-10 w-10 fill-none stroke-[#5e2337] stroke-[2.6]"
-                  aria-hidden="true"
-                >
-                  <path d="M8 24c6-4 14-6 24-4 10-2 18 0 24 4v24c-6-4-14-6-24-4-10-2-18 0-24 4V24Z" />
-                  <path d="M32 20v28" />
-                  <circle cx="32" cy="12" r="5" />
-                  <path d="M18 32h10m18 0h-8" />
-                  <path d="m38 38 4 4 8-8" />
-                </svg>
-              </div>
+      <section className="relative z-10 mx-auto flex min-h-screen w-full max-w-[90rem] items-center px-6 py-12 sm:px-12 lg:px-20">
+        <div className="grid w-full items-center gap-14 lg:grid-cols-[1fr_0.95fr] lg:gap-16">
+          <div className="flex flex-col items-center text-center lg:items-start lg:text-left">
+            <BrandLogo className="w-56 sm:w-60 lg:w-44" />
+
+            <div className="mt-10">
+              <h1 className="max-w-[35rem] text-5xl font-black leading-[0.98] tracking-[-0.04em] sm:text-6xl lg:text-[4.4rem]">
+                <span className="block text-[#351923]">Pay online.</span>
+                <span className="block text-[#f43c5d]">Collect with proof.</span>
+              </h1>
+              <p className="mt-6 text-lg text-[#795965] sm:text-xl">
+                Buy, track and collect your course manuals securely.
+              </p>
             </div>
 
-            <p className="mb-2 text-3xl font-black text-[#5e2337]">
-              DMDAS
-            </p>
-            {/* <h1 className="mx-auto max-w-xl text-balance text-4xl font-black leading-tight sm:text-5xl lg:mx-0">
-              Digital Manual Distribution and Accountability System
-            </h1> */}
-            <div className="mx-auto my-7 h-px w-24 bg-[#d6b8c3] lg:mx-0" />
-            <p className="mx-auto max-w-xl text-pretty text-lg leading-8 text-[#6f5a63] lg:mx-0">
-              Streamline manual distribution. Ensure accountability. Empower
-              education.
-            </p>
-
-            <div className="mt-10 flex flex-col items-center gap-4 sm:flex-row sm:justify-center lg:justify-start">
-              <Link
-                href="/signup"
-                className="group inline-flex h-12 min-w-52 items-center justify-center gap-3 rounded-xl bg-[#5e2337] px-6 text-base font-semibold text-white transition hover:bg-[#772d46]"
-              >
-                Get Started
-                <svg
-                  viewBox="0 0 20 20"
-                  className="h-4 w-4 transition group-hover:translate-x-0.5"
-                  fill="currentColor"
-                  aria-hidden="true"
-                >
-                  <path d="M3 10h11.5l-3.2-3.2 1.4-1.4L18.4 11l-5.7 5.6-1.4-1.4 3.2-3.2H3v-2Z" />
-                </svg>
-              </Link>
-
+            <div className="mt-9 flex w-full max-w-[27rem] flex-col gap-4 sm:flex-row lg:max-w-[27rem]">
               <Link
                 href="/signin"
-                className="inline-flex h-12 min-w-52 items-center justify-center rounded-xl border border-[#b88f9d] bg-white/80 px-6 text-base font-semibold text-[#5e2337] transition hover:border-[#9d6b7c] hover:bg-white"
+                className="inline-flex h-16 flex-1 items-center justify-center rounded-full bg-gradient-to-r from-[#fb6c83] to-[#f6395b] text-xl font-black text-[#371a26] shadow-sm transition hover:brightness-105"
               >
-                Log In
+                Log in
+              </Link>
+              <Link
+                href="/signup"
+                className="inline-flex h-16 flex-1 items-center justify-center rounded-full border-[3px] border-[#765963] bg-transparent text-xl font-black text-[#371a26] transition hover:bg-white/60"
+              >
+                Sign up
               </Link>
             </div>
           </div>
 
-          <div className="relative mx-auto flex w-full max-w-lg justify-center">
-            <div className="absolute left-1/2 top-4 h-72 w-72 -translate-x-1/2 rounded-full border border-dashed border-[#e2c9d2]" />
-            <div className="absolute bottom-8 left-2 h-16 w-16 rounded-full bg-[#efcdd8]/70" />
-            <div className="absolute right-3 top-8 h-20 w-20 rounded-full bg-[#f3dde4]/70" />
-            <div className="relative z-10 overflow-hidden rounded-3xl border border-[#e7d2d9] bg-white/85 p-4 shadow-[0_20px_50px_rgba(90,35,53,0.18)]">
-              <Image
-                src="/dmdas-logo.png"
-                alt="DMDAS logo"
-                width={430}
-                height={430}
-                priority
-                className="h-auto w-[18rem] object-contain sm:w-[21rem]"
-              />
-            </div>
+          <div className="relative hidden min-h-[30rem] items-center justify-center lg:flex lg:min-h-[42rem]">
+            <div className="absolute left-1/2 top-1/2 h-[25rem] w-[25rem] -translate-x-1/2 -translate-y-1/2 rounded-full bg-[#f8dce4]/35 blur-3xl sm:h-[35rem] sm:w-[35rem]" />
+            <PhonePreview />
           </div>
         </div>
       </section>
