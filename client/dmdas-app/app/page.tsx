@@ -64,11 +64,11 @@ export default function Home() {
 
       <section className="relative z-10 mx-auto flex h-full w-full max-w-[90rem] items-center overflow-hidden px-6 py-6 sm:px-12 sm:py-8 lg:px-20 lg:py-10">
         <div className="grid w-full min-w-0 items-center gap-8 lg:grid-cols-[1fr_0.95fr] lg:gap-16">
-          <div className="flex flex-col items-center text-center lg:items-start lg:text-left">
+          <div className="flex flex-col items-center text-center py-5 lg:items-start lg:text-left">
             <BrandLogo className="w-48 sm:w-56 lg:w-44" />
 
             <div className="mt-6 sm:mt-8 lg:mt-10">
-              <h1 className="max-w-[35rem] text-4xl font-black leading-[0.98] tracking-[-0.04em] sm:text-6xl lg:text-[4.4rem]">
+              <h1 className="max-w-[35rem] text-3xl font-black leading-[0.98] tracking-[-0.04em] sm:text-6xl lg:text-[4.4rem]">
                 <span className="block text-[#351923]">Pay online.</span>
                 <span className="block text-[#f43c5d]">Collect with proof.</span>
               </h1>
@@ -77,7 +77,7 @@ export default function Home() {
               </p>
             </div>
 
-            <div className="mt-6 flex w-full max-w-[27rem] flex-col gap-3 sm:mt-9 sm:flex-row sm:gap-4 lg:max-w-[27rem]">
+            <div className="mt-3 flex w-full max-w-[27rem] flex-col gap-3 sm:mt-9 sm:flex-row sm:gap-4 lg:max-w-[27rem]">
               <Link
                 href="/signin"
                 className="inline-flex h-14 flex-1 items-center justify-center rounded-md bg-gradient-to-r from-[#fb6c83] to-[#f6395b] text-xl font-black text-[#371a26] shadow-sm transition hover:brightness-105 sm:h-16"
