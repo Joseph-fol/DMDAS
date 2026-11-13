@@ -5,6 +5,7 @@ import { useEffect, useState } from "react";
 import { ErrorMessage, Field, Form, Formik, type FormikHelpers } from "formik";
 import * as Yup from "yup";
 import { useRouter } from "next/navigation";
+import Link from "next/link";
 
 type ForgotPinValues = {
   email: string;
@@ -382,7 +383,7 @@ export default function ForgotPassword() {
           </div>
 
           <div className="relative mx-auto max-w-xl text-center">
-            <div className="mx-auto mb-6 flex w-fit items-center gap-4 rounded-full bg-transparent px-6 py-4">
+            <Link href="/" aria-label="Go to DMDAS home" className="mx-auto mb-6 flex w-fit items-center gap-4 rounded-full bg-transparent px-6 py-4">
               <div className="flex h-12 w-12 items-center justify-center rounded-2xl bg-[#F43F5E] text-white ">
                 <svg
                   viewBox="0 0 24 24"
@@ -396,7 +397,7 @@ export default function ForgotPassword() {
               <span className="text-3xl font-black tracking-tight text-[#381E25]">
                 DMDAS
               </span>
-            </div>
+            </Link>
 
             <h1 className="text-4xl font-black tracking-tight text-[#381E25] lg:text-5xl">
               Forgot Access into your dashboard

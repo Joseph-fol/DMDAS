@@ -28,7 +28,7 @@ export async function POST(request: Request) {
 
   return NextResponse.json(
     {
-      message: "Sign-in payload received successfully.",
+      message: "Sign-in payl  oad received successfully.",
       data: {
         matricNumber: String(payload.matricNumber).trim(),
         pin: String(payload.pin),
