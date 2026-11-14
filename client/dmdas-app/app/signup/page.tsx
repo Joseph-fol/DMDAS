@@ -41,6 +41,12 @@ const initialValues: RegistrationValues = {
   pin: "",
 };
 
+const getVisibleRemainingAttempts = (header: unknown) => {
+  const remaining = Number(header);
+  return Number.isInteger(remaining) && remaining >= 0 && remaining <= 2
+    ? remaining
+    : null;
+};
 
 const validationSchema = Yup.object({
   fullName: Yup.string().trim().min(3, "Enter your full name").required("Full name is required"),
@@ -62,10 +68,12 @@ export default function Signup() {
   const pinInputRefs = useRef<Array<HTMLInputElement | null>>([]);
   const [successMessage, setSuccessMessage] = useState<string | null>(null);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
+  const [remainingAttempts, setRemainingAttempts] = useState<number | null>(null);
 
   const handleSubmit = async ( values: RegistrationValues, actions: FormikHelpers<RegistrationValues>,) =>{
     setSuccessMessage(null);
     setErrorMessage(null);
+    setRemainingAttempts(null);
 
     const payload = {...values, whatsapp: values.phoneNumber,};
     console.log("Registration payload:", payload);
@@ -73,10 +81,18 @@ export default function Signup() {
       const response = await axios.post<{ message?: string }>(apiUrl("/api/signup"), payload);
       const data = response.data;
 
+      setRemainingAttempts(
+        getVisibleRemainingAttempts(response.headers["ratelimit-remaining"]),
+      );
       setSuccessMessage(data.message ?? "Registration request received successfully.");
       router.push("/signin")
     } catch (error) {
       if (axios.isAxiosError(error)) {
+        setRemainingAttempts(
+          getVisibleRemainingAttempts(
+            error.response?.headers["ratelimit-remaining"],
+          ),
+        );
         setErrorMessage(
           (error.response?.data as { message?: string } | undefined)?.message ?? error.message ?? "Unable to submit registration.",
         );
@@ -139,6 +155,16 @@ export default function Signup() {
             {errorMessage ? (
               <div className="mb-6 rounded-2xl border border-rose-200 bg-rose-50 px-4 py-3 text-sm font-medium text-rose-800">
                 {errorMessage}
+              </div>
+            ) : null}
+
+            {remainingAttempts !== null ? (
+              <div
+                className="mb-6 rounded-2xl border border-amber-200 bg-amber-50 px-4 py-3 text-sm font-medium text-amber-800"
+                role="status"
+              >
+                You have {remainingAttempts} sign-up{" "}
+                {remainingAttempts === 1 ? "retry" : "retries"} remaining.
               </div>
             ) : null}
 

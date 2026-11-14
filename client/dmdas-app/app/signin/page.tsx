@@ -20,6 +20,13 @@ type SigninResponse = {
   [key: string]: unknown;
 };
 
+const getVisibleRemainingAttempts = (header: unknown) => {
+  const remaining = Number(header);
+  return Number.isInteger(remaining) && remaining >= 0 && remaining <= 2
+    ? remaining
+    : null;
+};
+
 const initialValues: SigninValues = {
   matricNumber: "",
   pin: "",
@@ -83,10 +90,8 @@ export default function Signin() {
         payload,
       );
       
-      const remainingHeader = response.headers["ratelimit-remaining"];
-      const remaining = Number(remainingHeader);
       setRemainingAttempts(
-        Number.isInteger(remaining) && remaining >= 0 ? remaining : null,
+        getVisibleRemainingAttempts(response.headers["ratelimit-remaining"]),
       );
       setSuccessMessage(
         response.data.message ?? "Access granted successfully.",
@@ -111,10 +116,10 @@ export default function Signin() {
       
     } catch (error) {
       if (axios.isAxiosError(error)) {
-        const remainingHeader = error.response?.headers["ratelimit-remaining"];
-        const remaining = Number(remainingHeader);
         setRemainingAttempts(
-          Number.isInteger(remaining) && remaining >= 0 ? remaining : null,
+          getVisibleRemainingAttempts(
+            error.response?.headers["ratelimit-remaining"],
+          ),
         );
         setErrorMessage(
           (error.response?.data as { message?: string } | undefined)?.message ??
@@ -206,7 +211,8 @@ export default function Signin() {
                 className="mb-5 rounded-2xl border border-amber-200 bg-amber-50 px-4 py-3 text-sm font-medium text-amber-800"
                 role="status"
               >
-                Remaining login attempts: {remainingAttempts}
+                You have {remainingAttempts} sign-in{" "}
+                {remainingAttempts === 1 ? "retry" : "retries"} remaining.
               </div>
             ) : null}
 
@@ -352,7 +358,7 @@ export default function Signin() {
                   </div>
                   <p className="mt-2 text-sm text-[#F43F5E]">
                     {" "}
-                    Forgot password?{" "}
+                    Forgot pin?{" "}
                     <Link
                       href="/forgotPassword"
                       className="font-semibold hover:underline"
