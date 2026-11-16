@@ -372,7 +372,7 @@ export default function Signin() {
                     disabled={isSubmitting}
                     className="mt-2 flex h-12 w-full items-center justify-center rounded-xl bg-[#381E25] text-sm font-bold text-white transition hover:bg-[#F43F5E] disabled:cursor-not-allowed disabled:opacity-70"
                   >
-                    {isSubmitting ? "Signining..." : "Initialize Signin"}
+                    {isSubmitting ? "Signing..." : "Initialize Signin"}
                   </button>
                 </Form>
               )}

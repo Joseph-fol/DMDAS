@@ -32,7 +32,7 @@ const authLimiter = createLimiter({
 // 2. Email limiter (Very strict)
 const emailLimiter = createLimiter({
   windowMs: 60 * 60 * 1000, // 1 hour
-  max: 3,
+  max: 5,
   message: "Too many email requests. Please wait an hour before requesting again.",
 });
 
