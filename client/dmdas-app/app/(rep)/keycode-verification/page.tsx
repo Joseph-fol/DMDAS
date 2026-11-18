@@ -112,9 +112,9 @@ export default function KeycodeVerificationPage() {
 
       {/* Verify Student Keycode Card */}
       <div className="bg-white rounded-2xl p-6 border border-slate-100 shadow-xs space-y-4">
-        <h3 className="text-sm font-bold text-slate-900">
+        {/* <h3 className="text-sm font-bold text-slate-900">
           Verify Student Keycode
-        </h3>
+        </h3> */}
 
         {/* <form onSubmit={handleLookup} className="flex flex-col sm:flex-row gap-3">
           <input
