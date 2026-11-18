@@ -343,8 +343,8 @@ const pickupResponse = (transaction) => ({
   collectedAt: transaction.collectedAt || null,
 });
 
-const findPickupByKeycode = async (keycode) => {
-  return Transaction.findOne({
+const findPickupByKeycode = async (keycode, repId) => {
+  const transaction = await Transaction.findOne({
     keycode: keycode.toUpperCase(),
     status: "PAID",
   })
@@ -352,6 +352,18 @@ const findPickupByKeycode = async (keycode) => {
     .populate("student", "fullName matricNumber")
     .populate("manual", "courseCode courseTitle addedBy")
     .lean();
+
+  if (!transaction) return null;
+
+  const manualOwnerId =
+    transaction.manual?.addedBy?._id?.toString() ||
+    transaction.manual?.addedBy?.toString();
+
+  if (!manualOwnerId || manualOwnerId !== repId.toString()) {
+    return null;
+  }
+
+  return transaction;
 };
 
 const lookupPickup = async (req, res) => {
@@ -359,9 +371,15 @@ const lookupPickup = async (req, res) => {
 
   if (!keycode) {
     try {
+      const manuals = await AddManual.find({ addedBy: req.user._id })
+        .select("_id")
+        .lean();
+      const manualIds = manuals.map((manual) => manual._id);
+
       const transactions = await Transaction.find({
         status: "PAID",
         dispatchStatus: "UNCLAIMED",
+        manual: { $in: manualIds },
       })
         .sort({ paymentDate: -1, createdAt: -1 })
         .limit(100)
@@ -388,7 +406,7 @@ const lookupPickup = async (req, res) => {
   }
 
   try {
-    const transaction = await findPickupByKeycode(keycode);
+    const transaction = await findPickupByKeycode(keycode, req.user._id);
     if (!transaction) {
       return res.status(404).json({
         success: false,
@@ -414,7 +432,7 @@ const confirmPickup = async (req, res) => {
   }
 
   try {
-    const transaction = await findPickupByKeycode(keycode);
+    const transaction = await findPickupByKeycode(keycode, req.user._id);
     if (!transaction) {
       return res.status(404).json({
         success: false,
@@ -430,7 +448,7 @@ const confirmPickup = async (req, res) => {
       await invalidateRepPortal(transaction.manual?.addedBy);
     }
 
-    const updatedTransaction = await findPickupByKeycode(keycode);
+    const updatedTransaction = await findPickupByKeycode(keycode, req.user._id);
     return res.status(200).json({ success: true, data: pickupResponse(updatedTransaction) });
   } catch (error) {
     console.error("[Pickup confirmation error]", error);
