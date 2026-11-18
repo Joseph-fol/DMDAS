@@ -63,28 +63,15 @@ let userSchema = mongoose.Schema({
         default: null
     },
 
-    // settlementAccount: {
-    //     accountNumber: {
-    //         type: String,
-    //         trim: true,
-    //         default: null
-    //     },
-    //     bankName: {
-    //         type: String,
-    //         trim: true,
-    //         default: null
-    //     },
-    //     accountName: {
-    //         type: String,
-    //         trim: true,
-    //         default: null
-    //     },
-    //     bankCode: {
-    //         type: String,
-    //         trim: true,
-    //         default: null
-    //     }
-    // },
+    settlementAccount: {
+        accountNumber: { type: String, trim: true, default: null },
+        bankName: { type: String, trim: true, default: null },
+        accountName: { type: String, trim: true, default: null },
+        bankCode: { type: String, trim: true, default: null },
+        subaccountCode: { type: String, trim: true, default: null },
+        subaccountId: { type: Number, default: null },
+        transferRecipientCode: { type: String, trim: true, default: null }
+    },
 
     pinResetOTP: {
         type: String

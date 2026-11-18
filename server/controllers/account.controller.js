@@ -40,6 +40,73 @@ const resolveWithPaystack = async ({ accountNumber, bankCode }) => {
   return data.data;
 };
 
+const createOrUpdatePaystackSubaccount = async ({
+  rep,
+  accountNumber,
+  accountName,
+  bankCode,
+}) => {
+  const payload = {
+    business_name: `${rep.fullName} - DMDAS`,
+    settlement_bank: bankCode,
+    account_number: accountNumber,
+    percentage_charge: Number(process.env.REP_PLATFORM_FEE_PERCENT || 1.37),
+  };
+
+  const existingCode = rep.settlementAccount?.subaccountCode;
+  const endpoint = existingCode
+    ? `https://api.paystack.co/subaccount/${encodeURIComponent(existingCode)}`
+    : "https://api.paystack.co/subaccount";
+
+  const response = await fetch(endpoint, {
+    method: existingCode ? "PUT" : "POST",
+    headers: {
+      Authorization: `Bearer ${process.env.PAYSTACK_SECRET_KEY}`,
+      "Content-Type": "application/json",
+    },
+    body: JSON.stringify(payload),
+  });
+  const data = await response.json();
+
+  if (!response.ok || !data.status || !data.data) {
+    const error = new Error(data.message || "Could not create Paystack split account.");
+    error.statusCode = response.ok ? 422 : response.status;
+    throw error;
+  }
+
+  return data.data;
+};
+
+const createTransferRecipient = async ({
+  accountNumber,
+  accountName,
+  bankCode,
+}) => {
+  const response = await fetch("https://api.paystack.co/transferrecipient", {
+    method: "POST",
+    headers: {
+      Authorization: `Bearer ${process.env.PAYSTACK_SECRET_KEY}`,
+      "Content-Type": "application/json",
+    },
+    body: JSON.stringify({
+      type: "nuban",
+      name: accountName,
+      account_number: accountNumber,
+      bank_code: bankCode,
+      currency: "NGN",
+    }),
+  });
+  const data = await response.json();
+
+  if (!response.ok || !data.status || !data.data?.recipient_code) {
+    const error = new Error(data.message || "Could not create Paystack withdrawal account.");
+    error.statusCode = response.ok ? 422 : response.status;
+    throw error;
+  }
+
+  return data.data.recipient_code;
+};
+
 const getBankFromRequest = async ({ bankCode, bankName }) => {
   const banks = await fetchPaystackBanks();
   return findBank(banks, bankCode, bankName);
@@ -109,11 +176,32 @@ const saveAccountDetail = async (req, res) => {
       bankCode: bank.code,
     });
 
+    const subaccount = await createOrUpdatePaystackSubaccount({
+      rep: user,
+      accountNumber: resolvedAccount.account_number,
+      accountName: resolvedAccount.account_name,
+      bankCode: bank.code,
+    });
+    const accountChanged =
+      user.settlementAccount?.accountNumber !== resolvedAccount.account_number ||
+      user.settlementAccount?.bankCode !== bank.code;
+    const transferRecipientCode =
+      !accountChanged && user.settlementAccount?.transferRecipientCode
+        ? user.settlementAccount.transferRecipientCode
+        : await createTransferRecipient({
+            accountNumber: resolvedAccount.account_number,
+            accountName: resolvedAccount.account_name,
+            bankCode: bank.code,
+          });
+
     user.settlementAccount = {
       accountNumber: resolvedAccount.account_number,
       accountName: resolvedAccount.account_name,
       bankName: bank.name,
       bankCode: bank.code,
+      subaccountCode: subaccount.subaccount_code,
+      subaccountId: subaccount.id,
+      transferRecipientCode,
     };
 
     await user.save();

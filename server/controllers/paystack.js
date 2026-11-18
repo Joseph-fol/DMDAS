@@ -44,7 +44,10 @@ const initializeTransaction = async (req, res) => {
     let initializationStage = "loading manual";
 
     try {
-        const manual = await Manual.findById(manualId);
+        const manual = await Manual.findById(manualId).populate(
+            "addedBy",
+            "settlementAccount"
+        );
         if (!manual) {
             return res.status(404).json({ message: "Manual not found." });
         }
@@ -57,6 +60,12 @@ const initializeTransaction = async (req, res) => {
         const normalizedCourseCode = String(manual.courseCode || "").toUpperCase().trim();
         if (!normalizedCourseCode) {
             return res.status(400).json({ message: "Manual has no valid course code." });
+        }
+
+        if (!manual.addedBy?.settlementAccount?.subaccountCode) {
+            return res.status(400).json({
+                message: "This manual's representative has not configured a settlement account.",
+            });
         }
 
         if (!process.env.PAYSTACK_SECRET_KEY) {
@@ -75,6 +84,9 @@ const initializeTransaction = async (req, res) => {
                 email: email,
                 amount: parsedAmount * 100,
                 callback_url: `${process.env.FRONTEND_URL}/purchase-manual/checkout-success`,
+                ...(manual.addedBy?.settlementAccount?.subaccountCode
+                    ? { subaccount: manual.addedBy.settlementAccount.subaccountCode }
+                    : {}),
                 // callback_url: "http://localhost:3000/purchase-manual/checkout-success",
                 metadata: {
                     fullName: fullName,

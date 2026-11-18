@@ -305,8 +305,53 @@ const withdraw = async (req, res) => {
       amount,
       bankName: account.bankName,
       accountNumber: account.accountNumber,
-      accountName: account.accountName
+      accountName: account.accountName,
+      status: 'Pending'
     })
+
+    if (!account.transferRecipientCode) {
+      await Withdrawal.findByIdAndUpdate(withdrawal._id, {
+        $set: { status: 'Failed' }
+      })
+      await invalidateRepPortal(req.user._id)
+      return res
+        .status(400)
+        .json({ message: 'Withdrawals are not configured for this settlement account.' })
+    }
+
+    const transferResponse = await fetch('https://api.paystack.co/transfer', {
+      method: 'POST',
+      headers: {
+        Authorization: `Bearer ${process.env.PAYSTACK_SECRET_KEY}`,
+        'Content-Type': 'application/json'
+      },
+      body: JSON.stringify({
+        source: 'balance',
+        amount: Math.round(amount * 100),
+        recipient: account.transferRecipientCode,
+        reason: `DMDAS representative withdrawal`,
+        reference: withdrawal.reference,
+        currency: 'NGN'
+      })
+    })
+    const transferData = await transferResponse.json()
+
+    if (!transferResponse.ok || !transferData.status) {
+      await Withdrawal.findByIdAndUpdate(withdrawal._id, {
+        $set: { status: 'Failed' }
+      })
+      await invalidateRepPortal(req.user._id)
+      return res.status(502).json({
+        message: transferData.message || 'Paystack could not initiate the withdrawal.'
+      })
+    }
+
+    const transferStatus = String(transferData.data?.status || '').toLowerCase()
+    const updatedWithdrawal = await Withdrawal.findByIdAndUpdate(withdrawal._id, {
+      $set: {
+        status: transferStatus === 'success' ? 'Completed' : 'Pending'
+      }
+    }, { new: true })
     await invalidateRepPortal(req.user._id)
 
     return res.status(201).json({
@@ -317,7 +362,7 @@ const withdraw = async (req, res) => {
       accountName: withdrawal.accountName,
       amount: withdrawal.amount,
       dateTime: withdrawal.createdAt,
-      status: withdrawal.status
+      status: updatedWithdrawal.status
     })
   } catch (error) {
     console.error('Error creating representative withdrawal:', error)
