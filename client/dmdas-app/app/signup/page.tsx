@@ -76,7 +76,7 @@ export default function Signup() {
     setRemainingAttempts(null);
 
     const payload = {...values, whatsapp: values.phoneNumber,};
-    console.log("Registration payload:", payload);
+    // console.log("Registration payload:", payload);
     try {
       const response = await axios.post<{ message?: string }>(apiUrl("/api/signup"), payload);
       const data = response.data;
@@ -85,7 +85,9 @@ export default function Signup() {
         getVisibleRemainingAttempts(response.headers["ratelimit-remaining"]),
       );
       setSuccessMessage(data.message ?? "Registration request received successfully.");
-      router.push("/signin")
+      setTimeout(() => {
+        router.push("/signin")
+      }, 2000);
     } catch (error) {
       if (axios.isAxiosError(error)) {
         setRemainingAttempts(

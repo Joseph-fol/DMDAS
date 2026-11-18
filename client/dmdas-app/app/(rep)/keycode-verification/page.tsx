@@ -1,7 +1,7 @@
 "use client";
 
 import React, { useState, useEffect } from 'react';
-import { Loader2, Check } from 'lucide-react';
+import { Loader2, Check, X } from 'lucide-react';
 import { KeycodeItem } from '../types/portal';
 import { lookupKeycode, confirmKeycodeCollection } from '../lib/api';
 import { useToast } from '../context/ToastContext';
@@ -14,6 +14,7 @@ export default function KeycodeVerificationPage() {
   const [matchedItem, setMatchedItem] = useState<KeycodeItem | null>(null);
   const [awaitingList, setAwaitingList] = useState<KeycodeItem[]>([]);
   const [initialLoading, setInitialLoading] = useState(true);
+  const [pendingConfirmation, setPendingConfirmation] = useState<KeycodeItem | null>(null);
 
   const loadAwaitingList = async () => {
     try {
@@ -59,7 +60,7 @@ export default function KeycodeVerificationPage() {
 
   const handleConfirmCollection = async (itemToConfirm?: KeycodeItem) => {
     const target = itemToConfirm || matchedItem;
-    if (!target) return;
+    if (!target) return false;
 
     setConfirming(true);
     try {
@@ -75,10 +76,19 @@ export default function KeycodeVerificationPage() {
       }
 
       await loadAwaitingList();
+      return true;
     } catch (err: any) {
       showToast(err.message || 'Failed to confirm manual collection', 'error');
+      return false;
     } finally {
       setConfirming(false);
+    }
+  };
+
+  const requestConfirmation = (itemToConfirm?: KeycodeItem) => {
+    const target = itemToConfirm || matchedItem;
+    if (target) {
+      setPendingConfirmation(target);
     }
   };
 
@@ -191,7 +201,7 @@ export default function KeycodeVerificationPage() {
 
             {/* Confirm Manual Collection Button */}
             <button
-              onClick={() => handleConfirmCollection()}
+              onClick={() => requestConfirmation()}
               disabled={confirming}
               className="w-full py-3.5 bg-[#E1193E] hover:bg-[#C20E30] text-white rounded-xl font-bold text-sm shadow-sm transition-all flex items-center justify-center gap-2 active:scale-[0.99] disabled:opacity-50"
             >
@@ -290,7 +300,7 @@ export default function KeycodeVerificationPage() {
                       <button
                         onClick={(e) => {
                           e.stopPropagation();
-                          handleConfirmCollection(item);
+                          requestConfirmation(item);
                         }}
                         className="px-3.5 py-1.5 bg-[#E1193E] hover:bg-[#C20E30] text-white rounded-lg text-xs font-semibold shadow-xs transition-colors"
                       >
@@ -304,6 +314,74 @@ export default function KeycodeVerificationPage() {
           </div>
         )}
       </div>
+
+      {pendingConfirmation && (
+        <div
+          className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/55 p-4 backdrop-blur-sm"
+          role="dialog"
+          aria-modal="true"
+          aria-labelledby="confirm-collection-title"
+        >
+          <div className="w-full max-w-md rounded-2xl bg-white p-6 shadow-2xl">
+            <div className="flex items-start justify-between gap-4">
+              <div>
+                <h2
+                  id="confirm-collection-title"
+                  className="text-lg font-bold text-slate-900"
+                >
+                  Confirm Manual Collection
+                </h2>
+                <p className="mt-2 text-sm text-slate-500">
+                  Are you sure you want to confirm this user?
+                </p>
+              </div>
+              <button
+                type="button"
+                onClick={() => setPendingConfirmation(null)}
+                disabled={confirming}
+                className="rounded-lg p-1 text-slate-400 transition-colors hover:bg-slate-100 hover:text-slate-600 disabled:opacity-50"
+                aria-label="Close confirmation modal"
+              >
+                <X className="h-5 w-5" />
+              </button>
+            </div>
+
+            <div className="mt-5 rounded-xl border border-slate-100 bg-slate-50 p-4">
+              <p className="text-sm font-bold text-slate-800">
+                {pendingConfirmation.studentName}
+              </p>
+              <p className="mt-1 text-xs text-slate-500">
+                {pendingConfirmation.courseCode} · {pendingConfirmation.keycode}
+              </p>
+            </div>
+
+            <div className="mt-6 flex justify-end gap-3">
+              <button
+                type="button"
+                onClick={() => setPendingConfirmation(null)}
+                disabled={confirming}
+                className="rounded-xl border border-slate-200 px-4 py-2.5 text-sm font-semibold text-slate-600 transition-colors hover:bg-slate-50 disabled:opacity-50"
+              >
+                No
+              </button>
+              <button
+                type="button"
+                onClick={async () => {
+                  const confirmed = await handleConfirmCollection(pendingConfirmation);
+                  if (confirmed) {
+                    setPendingConfirmation(null);
+                  }
+                }}
+                disabled={confirming}
+                className="flex items-center justify-center gap-2 rounded-xl bg-[#E1193E] px-4 py-2.5 text-sm font-semibold text-white transition-colors hover:bg-[#C20E30] disabled:opacity-50"
+              >
+                {confirming && <Loader2 className="h-4 w-4 animate-spin" />}
+                Yes, confirm
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
     </div>
   );
 }
