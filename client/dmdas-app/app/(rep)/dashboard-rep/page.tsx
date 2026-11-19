@@ -27,7 +27,7 @@ export default function DashboardPage() {
 
   // Withdraw Modal State
   const [withdrawModalOpen, setWithdrawModalOpen] = useState(false);
-  const [withdrawAmount, setWithdrawAmount] = useState('4670');
+  const [withdrawAmount, setWithdrawAmount] = useState('');
   const [withdrawing, setWithdrawing] = useState(false);
 
   const loadData = useCallback(async (isRefresh = false) => {
@@ -132,7 +132,9 @@ export default function DashboardPage() {
             - ₦{data.systemDeduction.toLocaleString()}
           </div>
           <p className="text-xs text-slate-400 mt-1 font-medium">
-            {data.systemDeductionRate}% platform operation fee
+            {data.systemDeductionRate === 0
+              ? 'No platform fee - Free tier'
+              : `${data.systemDeductionRate}% platform operation fee`}
           </p>
         </div>
 

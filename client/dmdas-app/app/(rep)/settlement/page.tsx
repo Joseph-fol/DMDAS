@@ -24,7 +24,7 @@ export default function SettlementPage() {
 
   // Withdraw Modal
   const [withdrawModalOpen, setWithdrawModalOpen] = useState(false);
-  const [withdrawAmount, setWithdrawAmount] = useState('Input your amount');
+  const [withdrawAmount, setWithdrawAmount] = useState('');
   const [withdrawing, setWithdrawing] = useState(false);
 
   // Update Account Modal
@@ -216,7 +216,9 @@ export default function SettlementPage() {
             - ₦{data.systemDeduction.toLocaleString()}
           </div>
           <p className="text-xs text-slate-400 mt-1 font-medium">
-            {data.systemDeductionRate}% platform operation fee (DMDAS)
+            {data.systemDeductionRate === 0
+              ? 'No platform fee - Free tier'
+              : `${data.systemDeductionRate}% platform operation fee (DMDAS)`}
           </p>
           <span className="text-[11px] text-slate-400 block mt-2">
             Auto-deducted before payout

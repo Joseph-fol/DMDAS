@@ -12,7 +12,6 @@ const {
 } = require('../util/redis')
 
 const DAYS = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat']
-const FEE_RATE = 1.37
 const REP_CACHE_TTL_SECONDS = 30
 
 const cachedRepResponse = async (repId, name, load) => {
@@ -55,20 +54,21 @@ const getWithdrawals = async repId => {
     .lean()
 }
 
-const getFinancialSummary = (transactions, withdrawals) => {
+const getFinancialSummary = (transactions, withdrawals, tier = getRepTier()) => {
   const grossSales = transactions.reduce(
     (total, transaction) => total + Number(transaction.amount || 0),
     0
   )
-  const systemDeduction = grossSales * (FEE_RATE / 100)
+  const feeRate = tier.isFree ? 0 : Number(tier.feePercentage || 0)
+  const systemDeduction = grossSales * (feeRate / 100)
   const totalWithdrawn = withdrawals
     .filter(withdrawal => withdrawal.status !== 'Failed')
     .reduce((total, withdrawal) => total + Number(withdrawal.amount || 0), 0)
 
   return {
     grossSales,
-    systemDeduction,
-    systemDeductionRate: FEE_RATE,
+    systemDeduction: Number(systemDeduction.toFixed(2)),
+    systemDeductionRate: feeRate,
     totalWithdrawn,
     availableBalance: Math.max(
       0,
@@ -116,7 +116,7 @@ const dashboard = async (req, res) => {
       async () => {
       const { manuals, transactions } = await repTransactions(req.user._id)
       const withdrawals = await getWithdrawals(req.user._id)
-      const financials = getFinancialSummary(transactions, withdrawals)
+      const financials = getFinancialSummary(transactions, withdrawals, getRepTier())
       const today = new Date()
       const confirmedToday = transactions.filter(transaction => {
         const date = new Date(transaction.paymentDate || transaction.createdAt)
@@ -233,7 +233,7 @@ const settlement = async (req, res) => {
     const response = await cachedRepResponse(req.user._id, 'settlement', async () => {
       const { transactions } = await repTransactions(req.user._id)
     const withdrawals = await getWithdrawals(req.user._id)
-    const financials = getFinancialSummary(transactions, withdrawals)
+    const financials = getFinancialSummary(transactions, withdrawals, getRepTier())
     
     const transactionRows = transactions.map(transaction => ({
       id: String(transaction._id),
@@ -284,7 +284,7 @@ const withdraw = async (req, res) => {
   try {
     const { transactions } = await repTransactions(req.user._id)
     const withdrawals = await getWithdrawals(req.user._id)
-    const { availableBalance } = getFinancialSummary(transactions, withdrawals)
+    const { availableBalance } = getFinancialSummary(transactions, withdrawals, getRepTier())
 
     const account = req.user.settlementAccount || {}
     if (!account.accountNumber || !account.bankName || !account.accountName) {
@@ -396,8 +396,8 @@ const reports = async (req, res) => {
 const dashboardData = async req => {
   const { manuals, transactions } = await repTransactions(req.user._id)
   const withdrawals = await getWithdrawals(req.user._id)
-  const financials = getFinancialSummary(transactions, withdrawals)
-  return {
+  const financials = getFinancialSummary(transactions, withdrawals, getRepTier())
+  return {  
     ...financials,
     distributionProgress: manuals.map(manual => ({
       courseCode: manual.courseCode,

@@ -2,6 +2,7 @@ const crypto = require("crypto");
 const mongoose = require("mongoose");
 const Transaction = require("../models/transaction.model");
 const Manual = require("../models/manual.model");
+const Withdrawal = require("../models/withdrawal.model");
 const {
     getJson,
     setJson,
@@ -197,6 +198,30 @@ const handlePaystackWebhook = async (req, res) => {
     }
 
     const event = req.body;
+
+    if (event.event === "transfer.success" || event.event === "transfer.failed" || event.event === "transfer.reversed") {
+        const reference = event.data?.reference;
+        if (!reference) {
+            return res.sendStatus(400);
+        }
+
+        const status =
+            event.event === "transfer.success"
+                ? "Completed"
+                : event.event === "transfer.failed"
+                    ? "Failed"
+                    : "Failed";
+
+        const withdrawal = await Withdrawal.findOneAndUpdate(
+            { reference },
+            { $set: { status } },
+            { new: true }
+        );
+        if (withdrawal?.representative) {
+            await invalidateRepPortal(withdrawal.representative);
+        }
+        return res.sendStatus(200);
+    }
 
     // Process only when Paystack confirms the charge was successful
     if (event.event === 'charge.success') {

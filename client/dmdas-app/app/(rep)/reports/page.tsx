@@ -45,7 +45,7 @@ export default function ReportsPage() {
         [],
         ['Metric', 'Amount (NGN)'],
         ['Gross Sales', data.grossSales],
-        ['Platform Deductions (5%)', data.deductions],
+        [`Platform Deductions (${data.deductionRate}%)`, data.deductions],
         ['Total Withdrawn', data.withdrawn],
         ['Pending Available Balance', data.available],
         [],
