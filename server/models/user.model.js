@@ -72,6 +72,13 @@ let userSchema = mongoose.Schema({
         subaccountId: { type: Number, default: null },
         transferRecipientCode: { type: String, trim: true, default: null }
     },
+    
+    subscriptionTier: {
+        name: { type: String, enum: ["Free tier", "Paid tier"], default: "Free tier" },
+        feePercentage: { type: Number, default: 0, min: 0 },
+        isFree: { type: Boolean, default: true },
+        activeSemester: { type: String, enum: ["Harmattan", "Rain"], default: "Harmattan" }
+    },
 
     pinResetOTP: {
         type: String

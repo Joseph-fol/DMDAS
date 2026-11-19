@@ -80,7 +80,15 @@ export interface BankAccount {
   bankCode?: string;
 }
 
+export interface SubscriptionTier {
+  name: 'Free tier' | 'Paid tier';
+  feePercentage: number;
+  isFree: boolean;
+  activeSemester: 'Harmattan' | 'Rain';
+}
+
 export interface DashboardStats {
+  subscriptionTier: SubscriptionTier;
   grossSales: number;
   systemDeduction: number;
   systemDeductionRate: number; // e.g. 1.37
@@ -105,6 +113,7 @@ export interface DashboardStats {
 }
 
 export interface SettlementSummary {
+  subscriptionTier: SubscriptionTier;
   grossSales: number;
   systemDeduction: number;
   systemDeductionRate: number;

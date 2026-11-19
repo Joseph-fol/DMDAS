@@ -3,6 +3,7 @@ const Manual = require('../models/manual.model')
 const Transaction = require('../models/transaction.model')
 const Withdrawal = require('../models/withdrawal.model')
 const crypto = require('crypto')
+const { getRepTier } = require('../util/tier')
 const {
   getJson,
   setJson,
@@ -140,6 +141,7 @@ const dashboard = async (req, res) => {
 
       return {
         ...financials,
+        subscriptionTier: getRepTier(),
         settlementAccount: settlementAccount(req.user),
         confirmedToday,
         keycodesIssued: transactions.length,
@@ -246,6 +248,7 @@ const settlement = async (req, res) => {
     }))
       return {
       ...financials,
+      subscriptionTier: getRepTier(),
       totalTransactions: transactions.length,
       settlementAccount: settlementAccount(req.user),
       withdrawalHistory: withdrawals.map(withdrawal => ({

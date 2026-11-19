@@ -38,7 +38,7 @@ const navItems = [
 
 export default function PortalSidebar({ onCloseMobile }: PortalSidebarProps) {
   const pathname = usePathname();
-  const { firstName } = useRepProfile();
+  const { firstName, tierName, isFree } = useRepProfile();
   const [collapsed, setCollapsed] = useState(false);
   const initials = firstName.charAt(0).toUpperCase();
 
@@ -163,8 +163,14 @@ export default function PortalSidebar({ onCloseMobile }: PortalSidebarProps) {
                 <span className="text-xs font-semibold text-slate-800 truncate">
                   {firstName}
                 </span>
-                <span className="text-[10px] text-slate-400 font-medium leading-none">
-                  Course Rep
+                <span
+                  className={`mt-1 inline-flex w-fit rounded-full px-2 py-0.5 text-[10px] font-bold leading-none ${
+                    isFree
+                      ? "bg-emerald-50 text-emerald-700"
+                      : "bg-amber-50 text-amber-700"
+                  }`}
+                >
+                  {tierName}
                 </span>
               </div>
             )}

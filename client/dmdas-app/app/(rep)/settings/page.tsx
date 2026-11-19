@@ -1,6 +1,6 @@
 "use client";
 
-import { FormEvent, useMemo, useState } from "react";
+import { FormEvent, useEffect, useMemo, useState } from "react";
 import { CheckCircle2, LockKeyhole, UserRound, Bell, LogOut } from "lucide-react";
 
 type RepProfile = {
@@ -11,6 +11,9 @@ type RepProfile = {
   level: string;
   phoneNumber: string;
   role: string;
+  tierName?: string;
+  feePercentage?: number;
+  isFree?: boolean;
 };
 
 type Tab = "personal" | "security" | "notifications";
@@ -44,6 +47,11 @@ function readProfile(): RepProfile {
     const stored = JSON.parse(sessionStorage.getItem("Student") || "{}") as Partial<RepProfile> & {
       name?: string;
       matric?: string;
+      subscriptionTier?: {
+        name?: string;
+        feePercentage?: number;
+        isFree?: boolean;
+      };
     };
     return {
       ...emptyProfile,
@@ -51,6 +59,9 @@ function readProfile(): RepProfile {
       fullName: stored.fullName || stored.name || "",
       matricNumber: stored.matricNumber || stored.matric || "",
       phoneNumber: stored.phoneNumber || "",
+      tierName: stored.subscriptionTier?.name || stored.tierName || "Free tier",
+      feePercentage: stored.subscriptionTier?.feePercentage ?? stored.feePercentage ?? 0,
+      isFree: stored.subscriptionTier?.isFree ?? stored.isFree ?? true,
     };
   } catch {
     return emptyProfile;
@@ -83,6 +94,33 @@ export default function RepSettingsPage() {
   const [securityError, setSecurityError] = useState("");
   const [emailNotifications, setEmailNotifications] = useState(true);
   const [messageNotifications, setMessageNotifications] = useState(true);
+
+  useEffect(() => {
+    const loadTier = async () => {
+      try {
+        const response = await fetch(getApiUrl("/api/profile"), {
+          headers: {
+            ...(sessionStorage.getItem("token")
+              ? { Authorization: `Bearer ${sessionStorage.getItem("token")}` }
+              : {}),
+          },
+        });
+        if (!response.ok) return;
+        const data = await response.json();
+        if (data.subscriptionTier) {
+          setProfile((current) => ({
+            ...current,
+            tierName: data.subscriptionTier.name,
+            feePercentage: data.subscriptionTier.feePercentage,
+            isFree: data.subscriptionTier.isFree,
+          }));
+        }
+      } catch {
+        // Keep the cached tier shown in session storage.
+      }
+    };
+    loadTier();
+  }, []);
 
   const initials = useMemo(
     () =>
@@ -224,6 +262,16 @@ export default function RepSettingsPage() {
             <p className="text-sm text-white/70">Course representative account</p>
             <h2 className="mt-1 text-2xl font-bold">{profile.fullName || "Your profile"}</h2>
             <p className="mt-1 text-sm text-white/80">{profile.email || "Add your email address"}</p>
+            <span
+              className={`mt-3 inline-flex rounded-full px-3 py-1 text-xs font-bold ${
+                profile.isFree
+                  ? "bg-emerald-100 text-emerald-700"
+                  : "bg-amber-100 text-amber-800"
+              }`}
+            >
+              {profile.tierName || "Free tier"}
+              {!profile.isFree && ` · ${profile.feePercentage ?? 0}% fee`}
+            </span>
           </div>
         </div>
       </section>
@@ -260,6 +308,28 @@ export default function RepSettingsPage() {
         <section className="rounded-2xl border border-slate-200 bg-white p-6 sm:p-8">
           {activeTab === "personal" && (
             <>
+              <div className="mb-6 rounded-2xl border border-slate-200 bg-slate-50 p-5">
+                <div className="flex flex-wrap items-start justify-between gap-4">
+                  <div>
+                    <p className="text-xs font-bold uppercase tracking-wide text-slate-400">Subscription</p>
+                    <h3 className="mt-1 text-lg font-bold text-slate-900">
+                      {profile.tierName || "Free tier"}
+                    </h3>
+                    <p className="mt-1 text-sm text-slate-500">
+                      {profile.isFree
+                        ? "The pilot semester is free. No platform fee is currently charged."
+                        : "The paid semester is active and the platform fee is charged on sales."}
+                    </p>
+                  </div>
+                  <div className="rounded-xl bg-white px-4 py-3 text-right ring-1 ring-slate-200">
+                    <p className="text-xs font-medium text-slate-400">Platform fee</p>
+                    <p className={`mt-1 text-xl font-bold ${profile.isFree ? "text-emerald-600" : "text-amber-700"}`}>
+                      {profile.isFree ? "0%" : `${profile.feePercentage ?? 0}%`}
+                    </p>
+                  </div>
+                </div>
+              </div>
+
               <div className="flex items-start justify-between gap-4">
                 <div>
                   <h3 className="text-lg font-semibold text-slate-900">Personal information</h3>

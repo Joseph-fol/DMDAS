@@ -1,6 +1,7 @@
 const User = require("../models/user.model");
 const { fetchPaystackBanks } = require("./paystack");
 const { invalidateRepPortal } = require("../util/redis");
+const { getRepTier } = require("../util/tier");
 
 const normalizeAccountNumber = (accountNumber) =>
   String(accountNumber || "").replace(/\D/g, "");
@@ -46,11 +47,12 @@ const createOrUpdatePaystackSubaccount = async ({
   accountName,
   bankCode,
 }) => {
+  const tier = getRepTier();
   const payload = {
     business_name: `${rep.fullName} - DMDAS`,
     settlement_bank: bankCode,
     account_number: accountNumber,
-    percentage_charge: Number(process.env.REP_PLATFORM_FEE_PERCENT || 1.37),
+    percentage_charge: tier.feePercentage,
   };
 
   const existingCode = rep.settlementAccount?.subaccountCode;
@@ -203,6 +205,7 @@ const saveAccountDetail = async (req, res) => {
       subaccountId: subaccount.id,
       transferRecipientCode,
     };
+    user.subscriptionTier = getRepTier();
 
     await user.save();
     await invalidateRepPortal(req.user._id);
