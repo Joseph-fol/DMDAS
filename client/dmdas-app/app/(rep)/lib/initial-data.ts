@@ -356,7 +356,15 @@ export const fallbackBankAccount: BankAccount = {
   isVerified: true,
 };
 
+const fallbackSubscriptionTier = {
+  name: 'Paid tier' as const,
+  feePercentage: 1.37,
+  isFree: false,
+  activeSemester: 'Rain' as const,
+};
+
 export const fallbackDashboardStats: DashboardStats = {
+  subscriptionTier: fallbackSubscriptionTier,
   grossSales: 14600,
   systemDeduction: 200.02,
   systemDeductionRate: 1.37,
@@ -394,6 +402,7 @@ export const fallbackDashboardStats: DashboardStats = {
 };
 
 export const fallbackSettlementSummary: SettlementSummary = {
+  subscriptionTier: fallbackSubscriptionTier,
   grossSales: 14600,
   systemDeduction: 200.02,
   systemDeductionRate: 1.37,
