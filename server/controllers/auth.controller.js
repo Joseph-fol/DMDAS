@@ -61,7 +61,7 @@ const userSignup = async (req, res) => {
       console.error("Failed to send welcome email:", emailError.message);
     }
 
-    const token = jwt.sign({ matricNumber }, jwtSecretKey, { expiresIn: "15m" });
+    const token = jwt.sign({ matricNumber }, jwtSecretKey, { expiresIn: "30m" });
     return res.status(201).json({
       status: "Successful",
       message: "User details successfully saved",
@@ -101,7 +101,7 @@ const userSignin = async (req, res) => {
       return res.status(401).json({ message: "Invalid Matric Number or pin" });
     }
 
-    const token = jwt.sign({ matricNumber }, `${jwtSecretKey}`, { expiresIn: "15m" });
+    const token = jwt.sign({ matricNumber }, `${jwtSecretKey}`, { expiresIn: "30m" });
     console.log("User successfully sign in");
     return res.status(200).json({
       message: "User successfully signin",
