@@ -5,6 +5,7 @@ const Notification = require("../models/notification.model");
 const {
   getJson,
   setJson,
+  deleteKey,
   getManualCatalogVersion,
   getRepPortalVersion,
   invalidateManualCatalog,
@@ -333,7 +334,7 @@ const pickupResponse = (transaction) => ({
   id: transaction._id,
   keycode: transaction.keycode,
   studentName: transaction.student?.fullName,
-  matricNumber: transaction.matricNumber || transaction.student?.matricNumber,
+  matric: transaction.matricNumber || transaction.student?.matricNumber,
   courseCode: transaction.courseCode || transaction.manual?.courseCode,
   courseTitle: transaction.manual?.courseTitle,
   paystackRef: transaction.reference,
@@ -406,6 +407,13 @@ const lookupPickup = async (req, res) => {
   }
 
   try {
+    const normalizedKeycode = keycode.toUpperCase();
+    const cacheKey = `rep:pickup:keycode:${req.user._id}:${normalizedKeycode}`;
+    const cached = await getJson(cacheKey);
+    if (cached) {
+      return res.status(200).json({ success: true, data: cached });
+    }
+
     const transaction = await findPickupByKeycode(keycode, req.user._id);
     if (!transaction) {
       return res.status(404).json({
@@ -414,7 +422,9 @@ const lookupPickup = async (req, res) => {
       });
     }
 
-    return res.status(200).json({ success: true, data: pickupResponse(transaction) });
+    const response = pickupResponse(transaction);
+    await setJson(cacheKey, response, 30);
+    return res.status(200).json({ success: true, data: response });
   } catch (error) {
     console.error("[Pickup lookup error]", error);
     return res.status(500).json({ success: false, message: "Failed to look up pickup keycode." });
@@ -441,13 +451,22 @@ const confirmPickup = async (req, res) => {
     }
 
     if (transaction.dispatchStatus === "UNCLAIMED") {
-      await Transaction.updateOne(
+      const claimedTransaction = await Transaction.findOneAndUpdate(
         { _id: transaction._id, dispatchStatus: "UNCLAIMED" },
-        { $set: { dispatchStatus: "CLAIMED", collectedAt: new Date() } }
+        { $set: { dispatchStatus: "CLAIMED", collectedAt: new Date() } },
+        { returnDocument: "after" }
       );
-      await invalidateRepPortal(transaction.manual?.addedBy);
+
+      if (claimedTransaction && transaction.manual?._id) {
+        await AddManual.updateOne(
+          { _id: transaction.manual._id },
+          { $inc: { claimedCount: 1 } }
+        );
+      }
+      await invalidateRepPortal(req.user._id);
     }
 
+    await deleteKey(`rep:pickup:keycode:${req.user._id}:${keycode.toUpperCase()}`);
     const updatedTransaction = await findPickupByKeycode(keycode, req.user._id);
     return res.status(200).json({ success: true, data: pickupResponse(updatedTransaction) });
   } catch (error) {

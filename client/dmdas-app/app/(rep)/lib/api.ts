@@ -198,7 +198,8 @@ export async function lookupKeycode(code: string): Promise<{
 }> {
   const query = code ? `?code=${encodeURIComponent(code)}` : '';
   const response = await apiRequest<
-    { match?: KeycodeItem | null; awaitingPickup?: KeycodeItem[]; data?: KeycodeItem } | KeycodeItem
+    { match?: KeycodeItem | null; awaitingPickup?: KeycodeItem[]; data?: KeycodeItem } |
+      (KeycodeItem & { matricNumber?: string })
   >(
     `/api/keycode/verify${query}`,
     { method: 'GET' }
@@ -208,6 +209,15 @@ export async function lookupKeycode(code: string): Promise<{
   }
   if ("match" in response || "awaitingPickup" in response) {
     return { match: response.match ?? null, awaitingPickup: response.awaitingPickup ?? [] };
+  }
+  if ("id" in response && "keycode" in response) {
+    return {
+      match: {
+        ...response,
+        matric: response.matric ?? response.matricNumber ?? "",
+      },
+      awaitingPickup: [],
+    };
   }
   return { match: null, awaitingPickup: [] };
 }

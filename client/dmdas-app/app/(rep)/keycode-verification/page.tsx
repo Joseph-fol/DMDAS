@@ -62,9 +62,24 @@ export default function KeycodeVerificationPage() {
     }
   };
 
+  useEffect(() => {
+    const normalized = keyCodeInput.trim();
+    if (!/^DM-\d+$/i.test(normalized)) return;
+
+    const timeoutId = window.setTimeout(() => {
+      handleLookup(undefined, normalized);
+    }, 280);
+
+    return () => window.clearTimeout(timeoutId);
+  }, [keyCodeInput]);
+
   const handleConfirmCollection = async (itemToConfirm?: KeycodeItem) => {
     const target = itemToConfirm || matchedItem;
     if (!target) return false;
+    if (target.status === 'Collected') {
+      showToast('This manual has already been claimed', 'info');
+      return false;
+    }
     if (lookedUpItemId !== target.id) {
       showToast('Look up the student keycode before confirming collection', 'info');
       return false;
@@ -72,17 +87,14 @@ export default function KeycodeVerificationPage() {
 
     setConfirming(true);
     try {
-      await confirmKeycodeCollection(target.keycode);
+      const confirmedItem = await confirmKeycodeCollection(target.keycode);
       showToast(
         `Manual collection confirmed for ${target.studentName} (${target.courseCode})!`,
         'success'
       );
 
-      if (matchedItem && matchedItem.id === target.id) {
-        setMatchedItem(null);
-        setKeyCodeInput('');
-        setLookedUpItemId(null);
-      }
+      setMatchedItem(confirmedItem);
+      setLookedUpItemId(confirmedItem.id);
 
       await loadAwaitingList();
       return true;
@@ -96,6 +108,10 @@ export default function KeycodeVerificationPage() {
 
   const requestConfirmation = (itemToConfirm?: KeycodeItem) => {
     const target = itemToConfirm || matchedItem;
+    if (target?.status === 'Collected') {
+      showToast('This manual has already been claimed', 'info');
+      return;
+    }
     if (target && lookedUpItemId === target.id) {
       setPendingConfirmation(target);
     } else {
@@ -103,9 +119,8 @@ export default function KeycodeVerificationPage() {
     }
   };
 
-  const selectRow = async (item: KeycodeItem) => {
+  const selectRow = (item: KeycodeItem) => {
     setKeyCodeInput(item.keycode);
-    await handleLookup(undefined, item.keycode);
     window.scrollTo({ top: 0, behavior: 'smooth' });
   };
 
@@ -156,8 +171,14 @@ export default function KeycodeVerificationPage() {
               <span className="text-[11px] font-bold text-slate-400 tracking-wider uppercase">
                 Keycode Match Found
               </span>
-              <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-semibold bg-sky-50 text-sky-600 border border-sky-100/60">
-                <span className="w-1.5 h-1.5 rounded-full bg-sky-500" />
+              <span className={`inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-semibold border ${
+                matchedItem.status === 'Collected'
+                  ? 'bg-emerald-50 text-emerald-700 border-emerald-200'
+                  : 'bg-sky-50 text-sky-600 border-sky-100/60'
+              }`}>
+                <span className={`w-1.5 h-1.5 rounded-full ${
+                  matchedItem.status === 'Collected' ? 'bg-emerald-500' : 'bg-sky-500'
+                }`} />
                 {matchedItem.status}
               </span>
             </div>
@@ -212,21 +233,39 @@ export default function KeycodeVerificationPage() {
                   {matchedItem.paystackRef}
                 </span>
               </div>
+
+              {matchedItem.status === 'Collected' && (
+                <div className="bg-white p-3.5 rounded-xl border border-slate-100">
+                  <span className="text-[11px] font-medium text-slate-400 block">
+                    Collected At
+                  </span>
+                  <span className="text-sm font-bold text-slate-800 block mt-0.5">
+                    {matchedItem.collectedAt
+                      ? new Date(matchedItem.collectedAt).toLocaleString()
+                      : 'Collection timestamp unavailable'}
+                  </span>
+                </div>
+              )}
             </div>
 
-            {/* Confirm Manual Collection Button */}
-            <button
-              onClick={() => requestConfirmation()}
-              disabled={confirming}
-              className="w-full py-3.5 bg-[#E1193E] hover:bg-[#C20E30] text-white rounded-xl font-bold text-sm shadow-sm transition-all flex items-center justify-center gap-2 active:scale-[0.99] disabled:opacity-50"
-            >
-              {confirming ? (
-                <Loader2 className="w-4 h-4 animate-spin" />
-              ) : (
-                <Check className="w-4 h-4 stroke-[3]" />
-              )}
-              <span>Confirm Manual Collection</span>
-            </button>
+            {matchedItem.status === 'Collected' ? (
+              <div className="rounded-xl border border-emerald-200 bg-emerald-50 px-4 py-3 text-sm font-bold text-emerald-800">
+                This manual has already been claimed.
+              </div>
+            ) : (
+              <button
+                onClick={() => requestConfirmation()}
+                disabled={confirming}
+                className="w-full py-3.5 bg-[#E1193E] hover:bg-[#C20E30] text-white rounded-xl font-bold text-sm shadow-sm transition-all flex items-center justify-center gap-2 active:scale-[0.99] disabled:opacity-50"
+              >
+                {confirming ? (
+                  <Loader2 className="w-4 h-4 animate-spin" />
+                ) : (
+                  <Check className="w-4 h-4 stroke-[3]" />
+                )}
+                <span>Confirm Manual Collection</span>
+              </button>
+            )}
           </div>
         )}
       </div>
@@ -312,7 +351,10 @@ export default function KeycodeVerificationPage() {
                           requestConfirmation(item);
                         }}
                         disabled={
-                          lookedUpItemId !== item.id || confirming || lookingUp
+                          item.status === 'Collected' ||
+                          lookedUpItemId !== item.id ||
+                          confirming ||
+                          lookingUp
                         }
                         className="px-3.5 py-1.5 bg-[#E1193E] hover:bg-[#C20E30] text-white rounded-lg text-xs font-semibold shadow-xs transition-colors disabled:cursor-not-allowed disabled:opacity-40 disabled:hover:bg-[#E1193E]"
                         title={
