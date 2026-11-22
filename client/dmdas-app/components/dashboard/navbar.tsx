@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { usePathname } from "next/navigation";
+import { usePathname, useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
 import {
   getStudentNotifications,
@@ -38,6 +38,7 @@ function getStoredProfile(): StudentProfile {
 
 export default function DashboardNavbar({ isSidebarOpen, setIsSidebarOpen }: DashboardNavbarProps) {
   const pathname = usePathname();
+  const router = useRouter();
 
   let title = "Dashboard";
   if (!pathname) title = "Dashboard";
@@ -50,6 +51,7 @@ export default function DashboardNavbar({ isSidebarOpen, setIsSidebarOpen }: Das
   const [profile] = useState<StudentProfile>(() => getStoredProfile());
   const [notifications, setNotifications] = useState<StudentNotification[]>([]);
   const [isNotificationsOpen, setIsNotificationsOpen] = useState(false);
+  const [isProfileOpen, setIsProfileOpen] = useState(false);
 
   useEffect(() => {
     const loadNotifications = async () => {
@@ -144,12 +146,59 @@ export default function DashboardNavbar({ isSidebarOpen, setIsSidebarOpen }: Das
             )}
           </div>
 
-          <div className="flex items-center gap-3">
-            <div suppressHydrationWarning className="inline-flex h-8 w-8 items-center justify-center rounded-full bg-rose-600 text-white font-semibold">{initials}</div>
-            <div className="min-w-0 flex flex-col leading-tight">
-              <span suppressHydrationWarning className="text-sm font-semibold">{profile.firstName}</span>
-              <span suppressHydrationWarning className="text-xs text-slate-500">{profile.role}</span>
-            </div>
+          <div className="relative">
+            <button
+              type="button"
+              onClick={() => setIsProfileOpen((open) => !open)}
+              className="flex items-center gap-2 rounded-xl p-1 transition hover:bg-slate-50"
+              aria-haspopup="menu"
+              aria-expanded={isProfileOpen}
+            >
+              <div suppressHydrationWarning className="inline-flex h-8 w-8 items-center justify-center rounded-full bg-rose-600 text-xs font-semibold text-white">
+                {initials}
+              </div>
+              <div className="min-w-0 hidden flex-col leading-tight sm:flex">
+                <span suppressHydrationWarning className="text-sm font-semibold">{profile.firstName}</span>
+                <span suppressHydrationWarning className="text-xs text-slate-500">{profile.role}</span>
+              </div>
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" className="hidden h-3.5 w-3.5 text-slate-400 sm:block" aria-hidden="true">
+                <path d="m7 10 5 5 5-5" />
+              </svg>
+            </button>
+
+            {isProfileOpen && (
+              <div role="menu" className="absolute right-0 top-full mt-2 w-48 overflow-hidden rounded-xl border border-slate-200 bg-white py-1.5 shadow-xl">
+                <Link
+                  role="menuitem"
+                  href="/my-profile-settings"
+                  onClick={() => setIsProfileOpen(false)}
+                  className="flex items-center gap-2.5 px-4 py-2.5 text-sm font-semibold text-slate-700 transition hover:bg-slate-50"
+                >
+                  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" className="h-4 w-4" aria-hidden="true">
+                    <circle cx="12" cy="8" r="3" />
+                    <path d="M5.5 19a6.5 6.5 0 0 1 13 0" />
+                  </svg>
+                  Settings
+                </Link>
+                <button
+                  type="button"
+                  role="menuitem"
+                  onClick={() => {
+                    sessionStorage.removeItem("token");
+                    sessionStorage.removeItem("Student");
+                    router.replace("/signin");
+                  }}
+                  className="flex w-full items-center gap-2.5 px-4 py-2.5 text-sm font-semibold text-rose-600 transition hover:bg-rose-50"
+                >
+                  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" className="h-4 w-4" aria-hidden="true">
+                    <path d="M10 17l5-5-5-5" />
+                    <path d="M15 12H4" />
+                    <path d="M20 4v16" />
+                  </svg>
+                  Logout
+                </button>
+              </div>
+            )}
           </div>
         </div>
       </div>

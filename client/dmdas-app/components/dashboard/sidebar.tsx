@@ -92,36 +92,11 @@ const navigationItems = [
       </svg>
     ),
   },
-  {
-    label: "Profile",
-    href: "/my-profile-settings",
-    icon: (
-      <svg
-        viewBox="0 0 24 24"
-        fill="none"
-        stroke="currentColor"
-        strokeWidth="1.8"
-        strokeLinecap="round"
-        strokeLinejoin="round"
-        className="h-4 w-4"
-        aria-hidden="true"
-      >
-        <circle cx="12" cy="8" r="3" />
-        <path d="M5.5 19a6.5 6.5 0 0 1 13 0" />
-      </svg>
-    ),
-  },
 ];
 
 type DashboardSidebarProps = {
   isSidebarOpen: boolean;
   setIsSidebarOpen: (isOpen: boolean) => void;
-};
-
-const Logout = () => {
-  sessionStorage.removeItem("token");
-  sessionStorage.removeItem("Student");
-  window.location.href = "/signin";
 };
 
 export default function DashboardSidebar({
@@ -185,29 +160,6 @@ export default function DashboardSidebar({
         </div>
       </nav>
 
-      <div className="border-t border-slate-200 p-3">
-        <button
-          type="button"
-          onClick={Logout}
-          className="flex w-full items-center gap-3 rounded-xl px-3 py-3 text-left text-sm font-semibold text-rose-500 transition hover:bg-rose-50"
-        >
-          <svg
-            viewBox="0 0 24 24"
-            fill="none"
-            stroke="currentColor"
-            strokeWidth="1.8"
-            strokeLinecap="round"
-            strokeLinejoin="round"
-            className="h-4 w-4"
-            aria-hidden="true"
-          >
-            <path d="M10 17l5-5-5-5" />
-            <path d="M15 12H4" />
-            <path d="M20 4v16" />
-          </svg>
-          <span>Logout</span>
-        </button>
-      </div>
     </aside>
   );
 }

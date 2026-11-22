@@ -1,8 +1,8 @@
 "use client";
 
 import React, { useState } from 'react';
-import { usePathname } from 'next/navigation';
-import { Bell, Menu, Check } from 'lucide-react';
+import { usePathname, useRouter } from 'next/navigation';
+import { Bell, Menu, Check, ChevronDown, Settings, LogOut } from 'lucide-react';
 import Link from 'next/link';
 import { useRepProfile } from '@/app/lib/repProfile';
 
@@ -24,8 +24,10 @@ const pageTitles: Record<string, string> = {
 
 export default function PortalHeader({ onOpenMobileMenu }: PortalHeaderProps) {
   const pathname = usePathname();
+  const router = useRouter();
   const { firstName } = useRepProfile();
   const [showNotifications, setShowNotifications] = useState(false);
+  const [showProfileMenu, setShowProfileMenu] = useState(false);
   const [notifications, setNotifications] = useState([
     {
       id: '1',
@@ -56,6 +58,12 @@ export default function PortalHeader({ onOpenMobileMenu }: PortalHeaderProps) {
 
   const markAllRead = () => {
     setNotifications((prev) => prev.map((n) => ({ ...n, unread: false })));
+  };
+
+  const logout = () => {
+    sessionStorage.removeItem('token');
+    sessionStorage.removeItem('Student');
+    router.replace('/signin');
   };
 
   return (
@@ -135,18 +143,53 @@ export default function PortalHeader({ onOpenMobileMenu }: PortalHeaderProps) {
         </div>
 
         {/* User Profile */}
-        <div className="flex items-center gap-2.5 pl-2 border-l border-slate-100">
-          <div className="w-8 h-8 rounded-full bg-[#E1193E] text-white font-bold text-xs flex items-center justify-center shadow-xs">
-            {initials}
-          </div>
-          <div className="hidden sm:flex flex-col text-left">
-            <span className="text-xs font-bold text-slate-800 leading-tight">
-              {firstName}
-            </span>
-            <span className="text-[10px] text-slate-400 font-medium leading-none">
-              Course Rep
-            </span>
-          </div>
+        <div className="relative pl-2 border-l border-slate-100">
+          <button
+            type="button"
+            onClick={() => setShowProfileMenu((open) => !open)}
+            className="flex items-center gap-2.5 rounded-xl p-1 transition-colors hover:bg-slate-50"
+            aria-haspopup="menu"
+            aria-expanded={showProfileMenu}
+          >
+            <div className="w-8 h-8 rounded-full bg-[#E1193E] text-white font-bold text-xs flex items-center justify-center shadow-xs">
+              {initials}
+            </div>
+            <div className="hidden sm:flex flex-col text-left">
+              <span className="text-xs font-bold text-slate-800 leading-tight">
+                {firstName}
+              </span>
+              <span className="text-[10px] text-slate-400 font-medium leading-none">
+                Course Rep
+              </span>
+            </div>
+            <ChevronDown className="hidden sm:block w-3.5 h-3.5 text-slate-400" />
+          </button>
+
+          {showProfileMenu && (
+            <div
+              role="menu"
+              className="absolute right-0 top-full mt-2 w-48 overflow-hidden rounded-xl border border-slate-200 bg-white py-1.5 shadow-xl"
+            >
+              <Link
+                role="menuitem"
+                href="/settings"
+                onClick={() => setShowProfileMenu(false)}
+                className="flex items-center gap-2.5 px-4 py-2.5 text-sm font-semibold text-slate-700 transition-colors hover:bg-slate-50"
+              >
+                <Settings className="w-4 h-4" />
+                Settings
+              </Link>
+              <button
+                type="button"
+                role="menuitem"
+                onClick={logout}
+                className="flex w-full items-center gap-2.5 px-4 py-2.5 text-sm font-semibold text-rose-600 transition-colors hover:bg-rose-50"
+              >
+                <LogOut className="w-4 h-4" />
+                Logout
+              </button>
+            </div>
+          )}
         </div>
       </div>
     </header>

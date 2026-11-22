@@ -14,10 +14,7 @@ import {
   BarChart2,
   ChevronLeft,
   ChevronRight,
-  LogOut,
-  Settings,
 } from 'lucide-react';
-import { useRepProfile } from '@/app/lib/repProfile';
 import Image from 'next/image';
 
 interface PortalSidebarProps {
@@ -33,14 +30,11 @@ const navItems = [
   { name: 'Settlement & Payout', href: '/settlement', icon: CreditCard },
   { name: 'History', href: '/history', icon: Clock },
   { name: 'Reports', href: '/reports', icon: BarChart2 },
-  { name: 'Settings', href: '/settings', icon: Settings },
 ];
 
 export default function PortalSidebar({ onCloseMobile }: PortalSidebarProps) {
   const pathname = usePathname();
-  const { firstName, tierName, isFree } = useRepProfile();
   const [collapsed, setCollapsed] = useState(false);
-  const initials = firstName.charAt(0).toUpperCase();
 
   const toggleCollapsed = () => setCollapsed(!collapsed);
 
@@ -152,46 +146,6 @@ export default function PortalSidebar({ onCloseMobile }: PortalSidebarProps) {
           </div>
         )}
 
-        {/* User Card */}
-        <div className="pt-2 border-t border-slate-100">
-          <div className="flex items-center gap-2.5">
-            <div className="w-8 h-8 rounded-full bg-[#E1193E] text-white font-bold text-xs flex items-center justify-center shrink-0">
-              {initials}
-            </div>
-            {!collapsed && (
-              <div className="flex flex-col min-w-0">
-                <span className="text-xs font-semibold text-slate-800 truncate">
-                  {firstName}
-                </span>
-                <span
-                  className={`mt-1 inline-flex w-fit rounded-full px-2 py-0.5 text-[10px] font-bold leading-none ${
-                    isFree
-                      ? "bg-emerald-50 text-emerald-700"
-                      : "bg-amber-50 text-amber-700"
-                  }`}
-                >
-                  {tierName}
-                </span>
-              </div>
-            )}
-          </div>
-
-          {!collapsed && (
-            <button
-              onClick={() => {
-                if (typeof window !== 'undefined') {
-                  sessionStorage.removeItem('token');
-                  sessionStorage.removeItem('Student');
-                  window.location.href = '/signin';
-                }
-              }}
-              className="flex items-center gap-2 mt-3 text-xs text-slate-500 hover:text-[#E1193E] transition-colors pl-1 cursor-pointer"
-            >
-              <LogOut className="w-3.5 h-3.5" />
-              <span>Logout</span>
-            </button>
-          )}
-        </div>
       </div>
     </aside>
   );
