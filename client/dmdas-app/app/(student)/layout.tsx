@@ -8,6 +8,7 @@ import DashboardSidebar from "@/components/dashboard/sidebar";
 
 export default function StudentDashboardLayout({ children }: { children: ReactNode }) {
   const [isSidebarOpen, setIsSidebarOpen] = useState(false);
+  const [isSidebarCollapsed, setIsSidebarCollapsed] = useState(false);
   const router = useRouter();
 
   useEffect(() => {
@@ -18,9 +19,14 @@ export default function StudentDashboardLayout({ children }: { children: ReactNo
   }, [router]);
 
   return (
-    <div className="min-h-screen bg-[#F8FAFC] text-slate-900 lg:grid lg:grid-cols-[16rem_minmax(0,1fr)]">
+    <div className={`min-h-screen bg-[#F8FAFC] text-slate-900 lg:grid ${isSidebarCollapsed ? "lg:grid-cols-[5rem_minmax(0,1fr)]" : "lg:grid-cols-[16rem_minmax(0,1fr)]"} transition-[grid-template-columns] duration-300`}>
       <div className="hidden lg:block lg:sticky lg:top-0 lg:h-screen">
-        <DashboardSidebar isSidebarOpen={isSidebarOpen} setIsSidebarOpen={setIsSidebarOpen} />
+        <DashboardSidebar
+          isSidebarOpen={isSidebarOpen}
+          setIsSidebarOpen={setIsSidebarOpen}
+          collapsed={isSidebarCollapsed}
+          setCollapsed={setIsSidebarCollapsed}
+        />
       </div>
 
       <div className="flex min-w-0 flex-col">
@@ -40,7 +46,12 @@ export default function StudentDashboardLayout({ children }: { children: ReactNo
               isSidebarOpen ? "translate-x-0" : "-translate-x-full"
             }`}
           >
-            <DashboardSidebar isSidebarOpen={isSidebarOpen} setIsSidebarOpen={setIsSidebarOpen} />
+            <DashboardSidebar
+              isSidebarOpen={isSidebarOpen}
+              setIsSidebarOpen={setIsSidebarOpen}
+              collapsed={false}
+              setCollapsed={setIsSidebarCollapsed}
+            />
           </div>
         </div>
 

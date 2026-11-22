@@ -2,6 +2,8 @@
 
 import Link from "next/link";
 import { usePathname } from "next/navigation";
+import Image from "next/image";
+import { ChevronLeft, ChevronRight } from "lucide-react";
 
 const navigationItems = [
   {
@@ -92,50 +94,89 @@ const navigationItems = [
       </svg>
     ),
   },
+  {
+    label: "Settings",
+    href: "/my-profile-settings",
+    icon: (
+      <svg
+        viewBox="0 0 24 24"
+        fill="none"
+        stroke="currentColor"
+        strokeWidth="1.8"
+        strokeLinecap="round"
+        strokeLinejoin="round"
+        className="h-4 w-4"
+        aria-hidden="true"
+      >
+        <circle cx="12" cy="12" r="3" />
+        <path d="M19.4 15a1.7 1.7 0 0 0 .3 1.9l.1.1-1.8 1.8-.1-.1a1.7 1.7 0 0 0-1.9-.3 1.7 1.7 0 0 0-1 1.6v.2h-2.6V20a1.7 1.7 0 0 0-1-1.6 1.7 1.7 0 0 0-1.9.3l-.1.1L7.6 17l.1-.1a1.7 1.7 0 0 0 .3-1.9A1.7 1.7 0 0 0 6.4 14H6v-2.6h.4A1.7 1.7 0 0 0 8 10.4a1.7 1.7 0 0 0-.3-1.9L7.6 8.4l1.8-1.8.1.1a1.7 1.7 0 0 0 1.9.3A1.7 1.7 0 0 0 12.4 5v-.2H15V5a1.7 1.7 0 0 0 1 1.6 1.7 1.7 0 0 0 1.9-.3l.1-.1 1.8 1.8-.1.1a1.7 1.7 0 0 0-.3 1.9 1.7 1.7 0 0 0 1.6 1h.2V15H21a1.7 1.7 0 0 0-1.6 0Z" />
+      </svg>
+    ),
+  },
 ];
 
 type DashboardSidebarProps = {
   isSidebarOpen: boolean;
   setIsSidebarOpen: (isOpen: boolean) => void;
+  collapsed: boolean;
+  setCollapsed: (isCollapsed: boolean) => void;
 };
 
 export default function DashboardSidebar({
   setIsSidebarOpen,
+  collapsed,
+  setCollapsed,
 }: DashboardSidebarProps) {
   const pathname = usePathname();
 
-  return (
-    <aside className="flex h-full w-64 flex-col border-r border-slate-300 bg-white">
-      <div className="border-b border-slate-200 px-6 py-5">
-        <div className="flex items-center gap-3">
-          <div className="flex h-11 w-11 items-center justify-center rounded-2xl bg-[#FDE7ED] text-[#381E25] ring-1 ring-[#381E25]">
-            <svg
-              viewBox="0 0 24 24"
-              fill="none"
-              stroke="currentColor"
-              strokeWidth="1.8"
-              strokeLinecap="round"
-              strokeLinejoin="round"
-              className="h-5 w-5"
-              aria-hidden="true"
-            >
-              <path d="M4 8.5 12 4l8 4.5-8 4.5-8-4.5Z" />
-              <path d="M6 11v4.5c0 .8 2.7 2.5 6 2.5s6-1.7 6-2.5V11" />
-            </svg>
-          </div>
-          <div>
-            <p className="text-xl font-black tracking-tight text-[#381E25]">
-              DMDAS
-            </p>
-            <p className="text-[11px] font-semibold uppercase tracking-[0.18em] text-slate-500">
-              Student Portal
-            </p>
-          </div>
-        </div>
-      </div>
+  const logout = () => {
+    sessionStorage.removeItem("token");
+    sessionStorage.removeItem("Student");
+    setIsSidebarOpen(false);
+    window.location.href = "/signin";
+  };
 
-      <nav className="flex-1 px-3 py-2">
-        <div className="space-y-1">
+  return (
+    <aside
+      className={`flex h-screen flex-col justify-between border-r border-slate-100 bg-white transition-all duration-300 ${
+        collapsed ? "w-20" : "w-64"
+      }`}
+    >
+      <div className="p-4">
+        <div className="flex items-center justify-between">
+          <Link
+            href="/dashboard"
+            onClick={() => setIsSidebarOpen(false)}
+            className="flex items-center gap-2.5 overflow-hidden"
+          >
+            <div className="flex h-9 w-9 shrink-0 items-center justify-center">
+              <Image
+                src="/dmdas-logo.png"
+                alt="DMDAS logo"
+                width={36}
+                height={36}
+                className="h-9 w-9 object-contain"
+              />
+            </div>
+            {!collapsed && (
+              <div className="flex min-w-0 flex-col">
+                <span className="text-md font-bold leading-none tracking-tight text-slate-800">DMDAS</span>
+                <span className="mt-1 text-[10px] font-medium leading-none text-slate-400">STUDENT PORTAL</span>
+              </div>
+            )}
+          </Link>
+
+          <button
+            type="button"
+            onClick={() => setCollapsed(!collapsed)}
+            aria-label="Toggle sidebar collapse"
+            className="hidden h-6 w-6 items-center justify-center rounded-lg bg-slate-50 text-slate-400 transition-colors hover:bg-slate-100 hover:text-slate-600 md:flex"
+          >
+            {collapsed ? <ChevronRight className="h-3.5 w-3.5" /> : <ChevronLeft className="h-3.5 w-3.5" />}
+          </button>
+        </div>
+
+        <nav className="mt-6 space-y-1">
           {navigationItems.map((item) => {
             const isActive =
               item.href === "/dashboard"
@@ -146,20 +187,55 @@ export default function DashboardSidebar({
               <Link
                 key={item.href}
                 href={item.href}
-                className={`flex items-center gap-3 rounded-xl border px-3 py-2 text-[15px] font-semibold transition ${isActive ? "border-[#FDF8F9] bg-[#FDE7ED] text-[#C70036]" : "border-transparent text-slate-600 hover:border-slate-200 hover:bg-[#FDF8F9] hover:text-slate-900"}`}
+                title={collapsed ? item.label : undefined}
                 onClick={() => setIsSidebarOpen(false)}
                 aria-current={isActive ? "page" : undefined}
+                className={`group flex items-center gap-3 rounded-xl px-3.5 py-2.5 text-sm font-medium transition-all ${
+                  isActive
+                    ? "bg-[#FFF0F3] font-semibold text-[#E1193E]"
+                    : "text-[#64748B] hover:bg-slate-50 hover:text-[#1E293B]"
+                }`}
               >
-                <span className={isActive ? "text-rose-600" : "text-slate-600"}>
+                <span className={`h-4 w-4 shrink-0 ${isActive ? "text-[#E1193E]" : "text-[#64748B] group-hover:text-[#1E293B]"}`}>
                   {item.icon}
                 </span>
-                <span>{item.label}</span>
+                {!collapsed && <span className="truncate">{item.label}</span>}
               </Link>
             );
           })}
-        </div>
-      </nav>
+        </nav>
+      </div>
 
+      <div className="space-y-3 p-4">
+        {!collapsed && (
+          <div className="rounded-2xl border border-slate-100 bg-[#F8FAFC] p-3.5">
+            <h4 className="text-xs font-semibold text-slate-800">Need Help?</h4>
+            <p className="mt-0.5 text-[11px] leading-snug text-slate-500">
+              Contact support for assistance
+            </p>
+            <a
+              href="mailto:support@dmdas.com.ng"
+              className="mt-2 inline-flex items-center text-[11px] font-semibold text-[#E1193E] hover:underline"
+            >
+              Get Support &rarr;
+            </a>
+          </div>
+        )}
+
+        <button
+          type="button"
+          onClick={logout}
+          title={collapsed ? "Logout" : undefined}
+          className="flex w-full items-center gap-3 rounded-xl px-3.5 py-2.5 text-sm font-semibold text-rose-500 transition-colors hover:bg-rose-50"
+        >
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" className="h-4 w-4 shrink-0" aria-hidden="true">
+            <path d="M10 17l5-5-5-5" />
+            <path d="M15 12H4" />
+            <path d="M20 4v16" />
+          </svg>
+          {!collapsed && <span>Logout</span>}
+        </button>
+      </div>
     </aside>
   );
 }

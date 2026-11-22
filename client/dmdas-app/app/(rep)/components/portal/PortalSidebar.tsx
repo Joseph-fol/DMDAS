@@ -14,6 +14,7 @@ import {
   BarChart2,
   ChevronLeft,
   ChevronRight,
+  Settings,
 } from 'lucide-react';
 import Image from 'next/image';
 
@@ -30,6 +31,7 @@ const navItems = [
   { name: 'Settlement & Payout', href: '/settlement', icon: CreditCard },
   { name: 'History', href: '/history', icon: Clock },
   { name: 'Reports', href: '/reports', icon: BarChart2 },
+  { name: 'Settings', href: '/settings', icon: Settings },
 ];
 
 export default function PortalSidebar({ onCloseMobile }: PortalSidebarProps) {
