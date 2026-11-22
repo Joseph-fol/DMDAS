@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useRef } from 'react';
 import { Loader2, Check, X } from 'lucide-react';
 import { KeycodeItem } from '../types/portal';
 import { lookupKeycode, confirmKeycodeCollection } from '../lib/api';
@@ -16,6 +16,7 @@ export default function KeycodeVerificationPage() {
   const [initialLoading, setInitialLoading] = useState(true);
   const [pendingConfirmation, setPendingConfirmation] = useState<KeycodeItem | null>(null);
   const [lookedUpItemId, setLookedUpItemId] = useState<string | null>(null);
+  const lookupRequestRef = useRef(0);
 
   const loadAwaitingList = async () => {
     try {
@@ -42,8 +43,10 @@ export default function KeycodeVerificationPage() {
     }
 
     setLookingUp(true);
+    const requestId = ++lookupRequestRef.current;
     try {
       const res = await lookupKeycode(query);
+      if (requestId !== lookupRequestRef.current) return;
       if (res.match) {
         setMatchedItem(res.match);
         setLookedUpItemId(res.match.id);
@@ -55,10 +58,13 @@ export default function KeycodeVerificationPage() {
       }
       setAwaitingList(res.awaitingPickup);
     } catch (err: any) {
+      if (requestId !== lookupRequestRef.current) return;
       setLookedUpItemId(null);
       showToast(err.message || 'Error communicating with backend', 'error');
     } finally {
-      setLookingUp(false);
+      if (requestId === lookupRequestRef.current) {
+        setLookingUp(false);
+      }
     }
   };
 
@@ -68,7 +74,7 @@ export default function KeycodeVerificationPage() {
 
     const timeoutId = window.setTimeout(() => {
       handleLookup(undefined, normalized);
-    }, 280);
+    }, 150);
 
     return () => window.clearTimeout(timeoutId);
   }, [keyCodeInput]);
@@ -117,11 +123,6 @@ export default function KeycodeVerificationPage() {
     } else {
       showToast('Look up the student keycode before confirming collection', 'info');
     }
-  };
-
-  const selectRow = (item: KeycodeItem) => {
-    setKeyCodeInput(item.keycode);
-    window.scrollTo({ top: 0, behavior: 'smooth' });
   };
 
   return (
@@ -300,18 +301,16 @@ export default function KeycodeVerificationPage() {
                   <th className="py-3 px-4">Paystack Ref</th>
                   <th className="py-3 px-4">Amount</th>
                   <th className="py-3 px-4">Status</th>
-                  <th className="py-3 pl-4 text-right">Action</th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-slate-100 text-slate-700">
                 {awaitingList.map((item) => (
                   <tr
                     key={item.id}
-                    onClick={() => selectRow(item)}
-                    className="hover:bg-slate-50/70 cursor-pointer transition-colors group"
+                    className="transition-colors"
                   >
                     <td className="py-3.5 pr-4">
-                      <span className="font-bold text-slate-900 block group-hover:text-[#E1193E] transition-colors">
+                      <span className="font-bold text-slate-900 block">
                         {item.studentName}
                       </span>
                       <span className="text-[11px] text-slate-400 font-mono">
@@ -343,29 +342,6 @@ export default function KeycodeVerificationPage() {
                       </span>
                     </td>
 
-                    <td className="py-3.5 pl-4 text-right">
-                      <button
-                        type="button"
-                        onClick={(e) => {
-                          e.stopPropagation();
-                          requestConfirmation(item);
-                        }}
-                        disabled={
-                          item.status === 'Collected' ||
-                          lookedUpItemId !== item.id ||
-                          confirming ||
-                          lookingUp
-                        }
-                        className="px-3.5 py-1.5 bg-[#E1193E] hover:bg-[#C20E30] text-white rounded-lg text-xs font-semibold shadow-xs transition-colors disabled:cursor-not-allowed disabled:opacity-40 disabled:hover:bg-[#E1193E]"
-                        title={
-                          lookedUpItemId === item.id
-                            ? 'Confirm collection'
-                            : 'Look up this student keycode first'
-                        }
-                      >
-                        Confirm
-                      </button>
-                    </td>
                   </tr>
                 ))}
               </tbody>

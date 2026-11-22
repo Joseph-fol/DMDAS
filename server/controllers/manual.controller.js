@@ -450,25 +450,50 @@ const confirmPickup = async (req, res) => {
       });
     }
 
-    if (transaction.dispatchStatus === "UNCLAIMED") {
-      const claimedTransaction = await Transaction.findOneAndUpdate(
-        { _id: transaction._id, dispatchStatus: "UNCLAIMED" },
-        { $set: { dispatchStatus: "CLAIMED", collectedAt: new Date() } },
-        { returnDocument: "after" }
+    if (transaction.dispatchStatus === "CLAIMED") {
+      await setJson(
+        `rep:pickup:keycode:${req.user._id}:${keycode.toUpperCase()}`,
+        pickupResponse(transaction),
+        30
       );
-
-      if (claimedTransaction && transaction.manual?._id) {
-        await AddManual.updateOne(
-          { _id: transaction.manual._id },
-          { $inc: { claimedCount: 1 } }
-        );
-      }
-      await invalidateRepPortal(req.user._id);
+      return res.status(409).json({
+        success: false,
+        message: "This manual has already been claimed.",
+        data: pickupResponse(transaction),
+      });
     }
 
+    const claimedTransaction = await Transaction.findOneAndUpdate(
+      { _id: transaction._id, dispatchStatus: "UNCLAIMED" },
+      { $set: { dispatchStatus: "CLAIMED", collectedAt: new Date() } },
+      { returnDocument: "after" }
+    );
+
+    if (!claimedTransaction) {
+      const updatedTransaction = await findPickupByKeycode(keycode, req.user._id);
+      return res.status(409).json({
+        success: false,
+        message: "This manual has already been claimed.",
+        data: pickupResponse(updatedTransaction),
+      });
+    }
+
+    if (transaction.manual?._id) {
+      await AddManual.updateOne(
+        { _id: transaction.manual._id },
+        { $inc: { claimedCount: 1 } }
+      );
+    }
+    await invalidateRepPortal(req.user._id);
     await deleteKey(`rep:pickup:keycode:${req.user._id}:${keycode.toUpperCase()}`);
     const updatedTransaction = await findPickupByKeycode(keycode, req.user._id);
-    return res.status(200).json({ success: true, data: pickupResponse(updatedTransaction) });
+    const response = pickupResponse(updatedTransaction);
+    await setJson(
+      `rep:pickup:keycode:${req.user._id}:${keycode.toUpperCase()}`,
+      response,
+      30
+    );
+    return res.status(200).json({ success: true, data: response });
   } catch (error) {
     console.error("[Pickup confirmation error]", error);
     return res.status(500).json({ success: false, message: "Failed to confirm manual pickup." });
