@@ -340,6 +340,14 @@ const pickupResponse = (transaction) => ({
   paystackRef: transaction.reference,
   amount: transaction.amount,
   status: transaction.dispatchStatus === "CLAIMED" ? "Collected" : "Ready for Pickup",
+  representativeName:
+    transaction.manual?.addedBy?.fullName ||
+    transaction.representativeName ||
+    "",
+  department:
+    transaction.manual?.addedBy?.department ||
+    transaction.department ||
+    "",
   issuedAt: transaction.paymentDate || transaction.createdAt || transaction.date,
   collectedAt: transaction.collectedAt || null,
 });
@@ -351,7 +359,14 @@ const findPickupByKeycode = async (keycode, repId) => {
   })
     .select("_id keycode student matricNumber manual courseCode reference amount dispatchStatus paymentDate date collectedAt createdAt")
     .populate("student", "fullName matricNumber")
-    .populate("manual", "courseCode courseTitle addedBy")
+    .populate({
+      path: "manual",
+      select: "courseCode courseTitle addedBy",
+      populate: {
+        path: "addedBy",
+        select: "fullName department",
+      },
+    })
     .lean();
 
   if (!transaction) return null;

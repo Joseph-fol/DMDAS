@@ -50,13 +50,17 @@ export default function KeycodeVerificationPage() {
       if (res.match) {
         setMatchedItem(res.match);
         setLookedUpItemId(res.match.id);
+        if (res.match.status === 'Collected') {
+          setAwaitingList((current) =>
+            current.filter((item) => item.id !== res.match?.id)
+          );
+        }
         showToast('Keycode match found!', 'success');
       } else {
         setMatchedItem(null);
         setLookedUpItemId(null);
         showToast(`No match found for "${query}" on backend`, 'error');
       }
-      setAwaitingList(res.awaitingPickup);
     } catch (err: any) {
       if (requestId !== lookupRequestRef.current) return;
       setLookedUpItemId(null);
@@ -101,6 +105,9 @@ export default function KeycodeVerificationPage() {
 
       setMatchedItem(confirmedItem);
       setLookedUpItemId(confirmedItem.id);
+      setAwaitingList((current) =>
+        current.filter((item) => item.id !== confirmedItem.id)
+      );
 
       await loadAwaitingList();
       return true;
@@ -214,6 +221,27 @@ export default function KeycodeVerificationPage() {
                 </span>
                 <span className="text-xs text-slate-500 block truncate">
                   {matchedItem.courseTitle}
+                </span>
+              </div>
+
+              <div className="bg-white p-3.5 rounded-xl border border-slate-100">
+                <span className="text-[11px] font-medium text-slate-400 block">
+                  Paid To
+                </span>
+                <span className="text-sm font-bold text-slate-800 block mt-0.5">
+                  {matchedItem.representativeName || 'Representative unavailable'}
+                </span>
+                <span className="text-xs text-slate-500 block mt-0.5">
+                  Course Representative
+                </span>
+              </div>
+
+              <div className="bg-white p-3.5 rounded-xl border border-slate-100">
+                <span className="text-[11px] font-medium text-slate-400 block">
+                  Department
+                </span>
+                <span className="text-sm font-bold text-slate-800 block mt-0.5">
+                  {matchedItem.department || 'Department unavailable'}
                 </span>
               </div>
 

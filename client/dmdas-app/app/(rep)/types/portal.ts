@@ -36,6 +36,8 @@ export interface KeycodeItem {
   paystackRef: string;
   amount: number;
   status: 'Ready for Pickup' | 'Collected';
+  representativeName?: string;
+  department?: string;
   issuedAt?: string;
   collectedAt?: string;
 }
