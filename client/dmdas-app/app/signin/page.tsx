@@ -137,8 +137,8 @@ export default function Signin() {
   };
 
   return (
-    <main className="min-h-screen bg-[#fdf8f9] text-[#081124]">
-      <div className="grid min-h-screen lg:grid-cols-[1.05fr_0.95fr]">
+    <main className="min-h-[100dvh] w-full overflow-x-hidden bg-[#fdf8f9] text-[#081124]">
+      <div className="grid min-h-[100dvh] w-full lg:grid-cols-[1.05fr_0.95fr]">
         <section className="relative isolate hidden overflow-hidden border-r border-slate-200/70 bg-[#fde7ed] px-10 py-12 lg:flex lg:flex-col lg:justify-center">
           <div className="absolute inset-0">
             <div className="absolute left-[-10%] top-[8%] h-288 w-6xl rounded-full border border-[#381E25]" />
@@ -175,10 +175,10 @@ export default function Signin() {
           </div>
         </section>
 
-        <section className="flex items-center justify-center px-5 py-10 sm:px-8 lg:px-12">
-          <div className="w-full max-w-140 rounded-xl bg-white/90 p-7 ring-1 ring-slate-200/70">
+        <section className="flex min-w-0 items-center justify-center px-3 py-6 sm:px-8 sm:py-10 lg:px-12">
+          <div className="w-full max-w-140 rounded-xl bg-white/90 p-4 ring-1 ring-slate-200/70 sm:p-7">
             <div className="mb-8">
-              <h2 className="text-3xl font-extrabold tracking-tight text-[#0b1324]">
+              <h2 className="text-2xl font-extrabold tracking-tight text-[#0b1324] sm:text-3xl">
                 Access Portal
               </h2>
               <p className="mt-2 text-sm text-[#5d7597]">
@@ -283,7 +283,7 @@ export default function Signin() {
                     >
                       6-Digit Account PIN
                     </label>
-                    <div className="flex gap-3">
+                    <div className="grid w-full min-w-0 grid-cols-6 gap-1.5 sm:gap-3">
                       {Array.from({ length: 6 }).map((_, index) => (
                         <input
                           key={index}
@@ -346,7 +346,7 @@ export default function Signin() {
                               pinInputRefs.current[index - 1]?.focus();
                             }
                           }}
-                          className={`h-11 w-11 rounded-xl border bg-white text-center text-base font-semibold text-[#0b1324] outline-none transition focus:border-[#2f68f6] focus:ring-4 focus:ring-[#dfeaff] sm:h-12 sm:w-12 ${
+                          className={`h-11 w-full min-w-0 rounded-xl border bg-white text-center text-base font-semibold text-[#0b1324] outline-none transition focus:border-[#2f68f6] focus:ring-4 focus:ring-[#dfeaff] sm:h-12 ${
                             touched.pin && errors.pin
                               ? "border-rose-400"
                               : "border-[#d8e2f1]"

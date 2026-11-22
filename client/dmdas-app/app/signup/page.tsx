@@ -107,8 +107,8 @@ export default function Signup() {
   };
 
   return (
-    <main className="min-h-screen bg-[#fdf8f9] font-sans text-slate-900">
-      <div className="mx-auto grid min-h-screen max-w-375 lg:grid-cols-[1.05fr_0.95fr]">
+    <main className="min-h-[100dvh] w-full overflow-x-hidden bg-[#fdf8f9] font-sans text-slate-900">
+      <div className="mx-auto grid min-h-[100dvh] w-full max-w-375 lg:grid-cols-[1.05fr_0.95fr]">
         <section className="relative isolate hidden overflow-hidden border-r border-slate-200/70 bg-[#fde7ed] px-10 py-12 lg:flex lg:flex-col lg:justify-center">
           <div className="absolute inset-0">
             <div className="absolute left-[-10%] top-[8%] h-288 w-6xl rounded-full border border-[#381E25]" />
@@ -139,10 +139,10 @@ export default function Signup() {
           </div>
         </section>
 
-        <section className="flex items-center justify-center px-4 py-8 sm:px-6 lg:px-10">
-          <div className="w-full max-w-140 rounded-xl bg-white/90 p-6 ring-1 ring-slate-200/70 backdrop-blur md:p-8">
+        <section className="flex min-w-0 items-center justify-center px-3 py-6 sm:px-6 sm:py-8 lg:px-10">
+          <div className="w-full max-w-140 rounded-xl bg-white/90 p-4 ring-1 ring-slate-200/70 backdrop-blur sm:p-6 md:p-8">
             <div className="mb-8">
-              <h2 className="text-3xl font-black tracking-tight text-slate-950">Create DMDAS Account</h2>
+              <h2 className="text-2xl font-black tracking-tight text-slate-950 sm:text-3xl">Create DMDAS Account</h2>
               <p className="mt-2 text-sm text-[#F43F5E]">
                 Already registered? <Link href="/signin" className="font-semibold hover:underline">Login</Link>
               </p>
@@ -297,7 +297,7 @@ export default function Signup() {
                             key={option.value}
                             type="button"
                             onClick={() => setFieldValue("role", option.value)}
-                            className={`rounded-xl px-3 py-2 text-sm font-semibold transition ${
+                            className={`rounded-xl px-2 py-2 text-xs font-semibold transition sm:px-3 sm:text-sm ${
                               active
                                 ? "bg-white text-slate-950 ring-1 ring-slate-200"
                                 : "text-slate-500 hover:text-slate-800"
@@ -313,7 +313,7 @@ export default function Signup() {
 
                   <div>
                     <p className="mb-3 text-sm font-semibold text-slate-900">Create 6-Digit Security PIN</p>
-                    <div className="flex gap-3">
+                    <div className="grid w-full min-w-0 grid-cols-6 gap-1.5 sm:gap-3">
                       {Array.from({ length: 6 }).map((_, index) => (
                         <input
                           key={index}
@@ -339,7 +339,7 @@ export default function Signup() {
                               pinInputRefs.current[index - 1]?.focus();
                             }
                           }}
-                          className={`h-12 w-12 rounded-xl border text-center text-lg font-bold tracking-[0.25em] outline-none transition focus:border-blue-500 focus:ring-4 focus:ring-blue-100 ${
+                          className={`h-11 w-full min-w-0 rounded-xl border text-center text-base font-bold outline-none transition focus:border-blue-500 focus:ring-4 focus:ring-blue-100 sm:h-12 sm:text-lg ${
                             touched.pin && errors.pin ? "border-rose-400" : "border-slate-200"
                           }`}
                         />
