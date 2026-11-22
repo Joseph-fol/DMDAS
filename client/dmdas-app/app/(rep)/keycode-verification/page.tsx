@@ -15,6 +15,7 @@ export default function KeycodeVerificationPage() {
   const [awaitingList, setAwaitingList] = useState<KeycodeItem[]>([]);
   const [initialLoading, setInitialLoading] = useState(true);
   const [pendingConfirmation, setPendingConfirmation] = useState<KeycodeItem | null>(null);
+  const [lookedUpItemId, setLookedUpItemId] = useState<string | null>(null);
 
   const loadAwaitingList = async () => {
     try {
@@ -45,13 +46,16 @@ export default function KeycodeVerificationPage() {
       const res = await lookupKeycode(query);
       if (res.match) {
         setMatchedItem(res.match);
+        setLookedUpItemId(res.match.id);
         showToast('Keycode match found!', 'success');
       } else {
         setMatchedItem(null);
+        setLookedUpItemId(null);
         showToast(`No match found for "${query}" on backend`, 'error');
       }
       setAwaitingList(res.awaitingPickup);
     } catch (err: any) {
+      setLookedUpItemId(null);
       showToast(err.message || 'Error communicating with backend', 'error');
     } finally {
       setLookingUp(false);
@@ -61,6 +65,10 @@ export default function KeycodeVerificationPage() {
   const handleConfirmCollection = async (itemToConfirm?: KeycodeItem) => {
     const target = itemToConfirm || matchedItem;
     if (!target) return false;
+    if (lookedUpItemId !== target.id) {
+      showToast('Look up the student keycode before confirming collection', 'info');
+      return false;
+    }
 
     setConfirming(true);
     try {
@@ -73,6 +81,7 @@ export default function KeycodeVerificationPage() {
       if (matchedItem && matchedItem.id === target.id) {
         setMatchedItem(null);
         setKeyCodeInput('');
+        setLookedUpItemId(null);
       }
 
       await loadAwaitingList();
@@ -87,14 +96,16 @@ export default function KeycodeVerificationPage() {
 
   const requestConfirmation = (itemToConfirm?: KeycodeItem) => {
     const target = itemToConfirm || matchedItem;
-    if (target) {
+    if (target && lookedUpItemId === target.id) {
       setPendingConfirmation(target);
+    } else {
+      showToast('Look up the student keycode before confirming collection', 'info');
     }
   };
 
-  const selectRow = (item: KeycodeItem) => {
+  const selectRow = async (item: KeycodeItem) => {
     setKeyCodeInput(item.keycode);
-    setMatchedItem(item);
+    await handleLookup(undefined, item.keycode);
     window.scrollTo({ top: 0, behavior: 'smooth' });
   };
 
@@ -112,15 +123,19 @@ export default function KeycodeVerificationPage() {
 
       {/* Verify Student Keycode Card */}
       <div className="bg-white rounded-2xl p-6 border border-slate-100 shadow-xs space-y-4">
-        {/* <h3 className="text-sm font-bold text-slate-900">
+        <h3 className="text-sm font-bold text-slate-900">
           Verify Student Keycode
-        </h3> */}
+        </h3>
 
-        {/* <form onSubmit={handleLookup} className="flex flex-col sm:flex-row gap-3">
+        <form onSubmit={handleLookup} className="flex flex-col sm:flex-row gap-3">
           <input
             type="text"
             value={keyCodeInput}
-            onChange={(e) => setKeyCodeInput(e.target.value.toUpperCase())}
+            onChange={(e) => {
+              setKeyCodeInput(e.target.value.toUpperCase());
+              setMatchedItem(null);
+              setLookedUpItemId(null);
+            }}
             placeholder="ENTER KEYCODE (E.G. DM-1234)"
             className="flex-1 px-4 py-2.5 rounded-xl border border-slate-200 text-slate-900 placeholder:text-slate-400 font-mono text-sm tracking-wider uppercase focus:outline-none focus:ring-2 focus:ring-red-100 focus:border-[#E1193E]"
           />
@@ -132,7 +147,7 @@ export default function KeycodeVerificationPage() {
             {lookingUp && <Loader2 className="w-4 h-4 animate-spin" />}
             <span>Look Up</span>
           </button>
-        </form> */}
+        </form>
 
         {/* Keycode Match Found Card */}
         {matchedItem && (
@@ -243,7 +258,6 @@ export default function KeycodeVerificationPage() {
                 <tr className="border-b border-slate-100 text-slate-400 font-bold uppercase tracking-wider text-[11px]">
                   <th className="py-3 pr-4">Student</th>
                   <th className="py-3 px-4">Manual</th>
-                  <th className="py-3 px-4">Keycode</th>
                   <th className="py-3 px-4">Paystack Ref</th>
                   <th className="py-3 px-4">Amount</th>
                   <th className="py-3 px-4">Status</th>
@@ -275,12 +289,6 @@ export default function KeycodeVerificationPage() {
                       </span>
                     </td>
 
-                    <td className="py-3.5 px-4">
-                      <span className="font-mono font-bold text-[#E1193E] tracking-wide">
-                        {item.keycode}
-                      </span>
-                    </td>
-
                     <td className="py-3.5 px-4 font-mono text-slate-600">
                       {item.paystackRef}
                     </td>
@@ -298,11 +306,20 @@ export default function KeycodeVerificationPage() {
 
                     <td className="py-3.5 pl-4 text-right">
                       <button
+                        type="button"
                         onClick={(e) => {
                           e.stopPropagation();
                           requestConfirmation(item);
                         }}
-                        className="px-3.5 py-1.5 bg-[#E1193E] hover:bg-[#C20E30] text-white rounded-lg text-xs font-semibold shadow-xs transition-colors"
+                        disabled={
+                          lookedUpItemId !== item.id || confirming || lookingUp
+                        }
+                        className="px-3.5 py-1.5 bg-[#E1193E] hover:bg-[#C20E30] text-white rounded-lg text-xs font-semibold shadow-xs transition-colors disabled:cursor-not-allowed disabled:opacity-40 disabled:hover:bg-[#E1193E]"
+                        title={
+                          lookedUpItemId === item.id
+                            ? 'Confirm collection'
+                            : 'Look up this student keycode first'
+                        }
                       >
                         Confirm
                       </button>
