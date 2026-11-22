@@ -8,7 +8,9 @@ const {
   getJson,
   setJson,
   getRepPortalVersion,
-  invalidateRepPortal
+  invalidateRepPortal,
+  acquireKeyLock,
+  deleteKey
 } = require('../util/redis')
 
 const DAYS = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat']
@@ -422,9 +424,113 @@ const messages = async (req, res) => {
   return res.status(501).json({ message: 'Messaging is not available yet.' })
 }
 
+const csvValue = value => {
+  let text = value === null || value === undefined ? '' : String(value)
+  if (/^[=+\-@\t\r]/.test(text)) text = `'${text}`
+  return `"${text.replace(/"/g, '""')}"`
+}
+
+const exportStudentsCsv = async (req, res) => {
+  const repId = String(req.user._id)
+  const lockKey = `rep:student-export:lock:${repId}`
+  const lockAcquired = await acquireKeyLock(lockKey, 900)
+
+  if (!lockAcquired) {
+    return res.status(429).json({
+      message: 'A student export is already being generated. Please wait a moment.'
+    })
+  }
+
+  try {
+    const manualFilter = String(req.query.manualId || '').trim()
+    const statusFilter = String(req.query.status || 'all').trim().toLowerCase()
+    const manuals = await repManualIds(repId)
+
+    if (manualFilter) {
+      const owned = manuals.find(manual => String(manual._id) === manualFilter)
+      if (!owned) {
+        return res.status(404).json({ message: 'Manual not found for this representative.' })
+      }
+    }
+
+    if (!['all', 'issued', 'claimed', 'unclaimed'].includes(statusFilter)) {
+      return res.status(400).json({ message: 'Invalid export status filter.' })
+    }
+
+    const manualIds = manualFilter
+      ? [manualFilter]
+      : manuals.map(manual => manual._id)
+
+    const query = {
+      manual: { $in: manualIds },
+      status: 'PAID'
+    }
+    if (statusFilter === 'issued') query.keycode = { $exists: true, $ne: '' }
+    if (statusFilter === 'claimed') query.dispatchStatus = 'CLAIMED'
+    if (statusFilter === 'unclaimed') query.dispatchStatus = 'UNCLAIMED'
+
+    const filename = `dmdas-students-${manualFilter || 'all'}-${new Date().toISOString().slice(0, 10)}.csv`
+    res.setHeader('Content-Type', 'text/csv; charset=utf-8')
+    res.setHeader('Content-Disposition', `attachment; filename="${filename}"`)
+    res.setHeader('Cache-Control', 'no-store')
+    res.setHeader('X-Content-Type-Options', 'nosniff')
+
+    res.write([
+      'Student Name',
+      'Matric Number',
+      'Department',
+      'Level',
+      'Manual Code',
+      'Manual Title',
+      'Payment Reference',
+      'Keycode',
+      'Payment Status',
+      'Claim Status',
+      'Purchased At',
+      'Collected At'
+    ].map(csvValue).join(',') + '\r\n')
+
+    await Transaction.find(query)
+      .sort({ paymentDate: -1, createdAt: -1 })
+      .select('student matricNumber manual courseCode reference keycode dispatchStatus status paymentDate date collectedAt createdAt')
+      .populate('student', 'fullName matricNumber department level')
+      .populate('manual', 'courseCode courseTitle')
+      .lean()
+      .cursor({ batchSize: 500 })
+      .eachAsync(transaction => {
+        const row = [
+          transaction.student?.fullName || '',
+          transaction.matricNumber || transaction.student?.matricNumber || '',
+          transaction.student?.department || '',
+          transaction.student?.level || '',
+          transaction.courseCode || transaction.manual?.courseCode || '',
+          transaction.manual?.courseTitle || '',
+          transaction.reference || '',
+          transaction.keycode || '',
+          transaction.status === 'PAID' ? 'Paid' : transaction.status || '',
+          transaction.dispatchStatus === 'CLAIMED' ? 'Claimed' : 'Issued',
+          transaction.paymentDate || transaction.createdAt || transaction.date || '',
+          transaction.collectedAt || ''
+        ]
+        res.write(row.map(csvValue).join(',') + '\r\n')
+      }, { batchSize: 500 })
+
+    res.end()
+  } catch (error) {
+    console.error('Error exporting representative students:', error)
+    if (!res.headersSent) {
+      return res.status(500).json({ message: 'Unable to export student records.' })
+    }
+    res.destroy(error)
+  } finally {
+    await deleteKey(lockKey)
+  }
+}
+
 module.exports = {
   dashboard,
   students,
+  exportStudentsCsv,
   settlement,
   reports,
   history,

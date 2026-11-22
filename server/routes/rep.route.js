@@ -16,6 +16,7 @@ const overview = require("../controllers/repOverview.controller");
 
 router.get("/admin/dashboard", verifyToken, isRep, overview.dashboard);
 router.get("/students", verifyToken, isRep, overview.students);
+router.get("/students/export", verifyToken, isRep, overview.exportStudentsCsv);
 router.get("/settlement", verifyToken, isRep, overview.settlement);
 router.post("/settlement/withdraw", verifyToken, isRep, overview.withdraw);
 router.get("/reports", verifyToken, isRep, overview.reports);

@@ -1,9 +1,9 @@
 "use client";
 
 import React, { useState, useEffect } from 'react';
-import { Search, Loader2 } from 'lucide-react';
-import { Student } from '@/types/portal';
-import { getStudents } from '@/lib/api';
+import { Search, Loader2, Download } from 'lucide-react';
+import { Student, Manual } from '@/types/portal';
+import { getStudents, getManuals, exportStudentsCsv } from '@/lib/api';
 import { useToast } from '@/context/ToastContext';
 
 export default function StudentsPage() {
@@ -11,6 +11,10 @@ export default function StudentsPage() {
   const [students, setStudents] = useState<Student[]>([]);
   const [search, setSearch] = useState('');
   const [loading, setLoading] = useState(true);
+  const [manuals, setManuals] = useState<Manual[]>([]);
+  const [manualId, setManualId] = useState('');
+  const [status, setStatus] = useState<'all' | 'issued' | 'claimed' | 'unclaimed'>('all');
+  const [exporting, setExporting] = useState(false);
 
   const loadStudents = async (query = '') => {
     try {
@@ -25,7 +29,22 @@ export default function StudentsPage() {
 
   useEffect(() => {
     loadStudents();
+    getManuals()
+      .then(setManuals)
+      .catch((err: any) => showToast(err.message || 'Failed to load manuals', 'error'));
   }, []);
+
+  const handleExport = async () => {
+    setExporting(true);
+    try {
+      await exportStudentsCsv({ manualId: manualId || undefined, status });
+      showToast('Student export downloaded', 'success');
+    } catch (err: any) {
+      showToast(err.message || 'Failed to export students', 'error');
+    } finally {
+      setExporting(false);
+    }
+  };
 
   const handleSearchChange = (e: React.ChangeEvent<HTMLInputElement>) => {
     const val = e.target.value;
@@ -36,13 +55,57 @@ export default function StudentsPage() {
   return (
     <div className="space-y-6">
       {/* Title & Subtitle */}
-      <div>
-        <h2 className="text-2xl font-bold text-slate-900 tracking-tight">
-          Students
-        </h2>
-        <p className="text-sm text-slate-500 mt-1">
-          All students assigned to your manuals.
-        </p>
+      <div className="flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
+        <div>
+          <h2 className="text-2xl font-bold text-slate-900 tracking-tight">
+            Students
+          </h2>
+          <p className="text-sm text-slate-500 mt-1">
+            All students assigned to your manuals.
+          </p>
+        </div>
+
+        <div className="flex flex-col gap-2 sm:flex-row sm:items-center">
+          <select
+            value={manualId}
+            onChange={(event) => setManualId(event.target.value)}
+            className="h-10 min-w-44 rounded-xl border border-slate-200 bg-white px-3 text-xs font-semibold text-slate-700 outline-none focus:border-[#E1193E]"
+            aria-label="Filter export by manual"
+          >
+            <option value="">All Manuals</option>
+            {manuals.map((manual) => (
+              <option key={manual.id} value={manual.id}>
+                {manual.courseCode} - {manual.courseTitle}
+              </option>
+            ))}
+          </select>
+
+          <select
+            value={status}
+            onChange={(event) => setStatus(event.target.value as typeof status)}
+            className="h-10 rounded-xl border border-slate-200 bg-white px-3 text-xs font-semibold text-slate-700 outline-none focus:border-[#E1193E]"
+            aria-label="Filter export by status"
+          >
+            <option value="all">All Statuses</option>
+            <option value="issued">Keycode Issued</option>
+            <option value="claimed">Claimed</option>
+            <option value="unclaimed">Not Claimed</option>
+          </select>
+
+          <button
+            type="button"
+            onClick={handleExport}
+            disabled={exporting}
+            className="inline-flex h-10 items-center justify-center gap-2 rounded-xl bg-[#E1193E] px-4 text-xs font-bold text-white transition-colors hover:bg-[#C20E30] disabled:cursor-not-allowed disabled:opacity-50"
+          >
+            {exporting ? (
+              <Loader2 className="h-4 w-4 animate-spin" />
+            ) : (
+              <Download className="h-4 w-4" />
+            )}
+            Export CSV
+          </button>
+        </div>
       </div>
 
       {/* Search Bar */}

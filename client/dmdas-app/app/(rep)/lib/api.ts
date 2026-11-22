@@ -189,6 +189,41 @@ export async function getStudents(search = ''): Promise<Student[]> {
   return students;
 }
 
+export async function exportStudentsCsv(options?: {
+  manualId?: string;
+  status?: 'all' | 'issued' | 'claimed' | 'unclaimed';
+}): Promise<void> {
+  const params = new URLSearchParams();
+  if (options?.manualId) params.set('manualId', options.manualId);
+  if (options?.status) params.set('status', options.status);
+
+  const query = params.toString();
+  const url = `${API_BASE_URL}/api/students/export${query ? `?${query}` : ''}`;
+  const response = await fetch(url, {
+    method: 'GET',
+    headers: getAuthHeaders(),
+    cache: 'no-store',
+  });
+
+  if (!response.ok) {
+    const errorJson = await response.json().catch(() => null);
+    throw new Error(errorJson?.message || `Export failed with HTTP status ${response.status}`);
+  }
+
+  const blob = await response.blob();
+  const contentDisposition = response.headers.get('Content-Disposition') || '';
+  const filenameMatch = contentDisposition.match(/filename="?([^"]+)"?/i);
+  const filename = filenameMatch?.[1] || 'dmdas-students.csv';
+  const downloadUrl = URL.createObjectURL(blob);
+  const link = document.createElement('a');
+  link.href = downloadUrl;
+  link.download = filename;
+  document.body.appendChild(link);
+  link.click();
+  link.remove();
+  URL.revokeObjectURL(downloadUrl);
+}
+
 // ==========================================
 // 4. KEYCODE VERIFICATION API
 // ==========================================

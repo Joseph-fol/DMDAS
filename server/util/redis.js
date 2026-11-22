@@ -99,6 +99,23 @@ const deleteKey = async (key) => {
   }
 };
 
+const acquireKeyLock = async (key, ttlSeconds = 60) => {
+  const redis = getClient();
+  if (!redis) return true;
+
+  try {
+    if (!(await waitForConnection(redis))) return true;
+    const acquired = await redis.set(key, "1", {
+      NX: true,
+      EX: ttlSeconds,
+    });
+    return acquired === "OK";
+  } catch (error) {
+    console.error("Redis lock failed:", error.message);
+    return true;
+  }
+};
+
 const getManualCatalogVersion = async () => {
   const redis = getClient();
   if (!redis) return "0";
@@ -189,6 +206,7 @@ module.exports = {
   getJson,
   setJson,
   deleteKey,
+  acquireKeyLock,
   getManualCatalogVersion,
   getRepPortalVersion,
   invalidateManualCatalog,
