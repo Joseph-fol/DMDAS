@@ -176,19 +176,37 @@ export default function KeycodeVerificationPage() {
         {matchedItem && (
           <div className="mt-6 p-5 sm:p-6 bg-slate-50/70 border border-slate-200/80 rounded-2xl space-y-5 animate-in fade-in slide-in-from-top-2 duration-200">
             <div className="flex items-center justify-between">
-              <span className="text-[11px] font-bold text-slate-400 tracking-wider uppercase">
-                Keycode Match Found
-              </span>
-              <span className={`inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-semibold border ${
-                matchedItem.status === 'Collected'
-                  ? 'bg-emerald-50 text-emerald-700 border-emerald-200'
-                  : 'bg-sky-50 text-sky-600 border-sky-100/60'
-              }`}>
-                <span className={`w-1.5 h-1.5 rounded-full ${
-                  matchedItem.status === 'Collected' ? 'bg-emerald-500' : 'bg-sky-500'
-                }`} />
-                {matchedItem.status}
-              </span>
+              <div className="flex items-center gap-2">
+                <span className="text-[11px] font-bold text-slate-400 tracking-wider uppercase">
+                  Keycode Match Found
+                </span>
+                <span className={`inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-semibold border ${
+                  matchedItem.status === 'Collected'
+                    ? 'bg-emerald-50 text-emerald-700 border-emerald-200'
+                    : 'bg-sky-50 text-sky-600 border-sky-100/60'
+                }`}>
+                  <span className={`w-1.5 h-1.5 rounded-full ${
+                    matchedItem.status === 'Collected' ? 'bg-emerald-500' : 'bg-sky-500'
+                  }`} />
+                  {matchedItem.status}
+                </span>
+              </div>
+              <button
+                type="button"
+                onClick={() => {
+                  lookupRequestRef.current += 1;
+                  setKeyCodeInput('');
+                  setMatchedItem(null);
+                  setLookedUpItemId(null);
+                  setPendingConfirmation(null);
+                  setLookingUp(false);
+                }}
+                className="inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-full text-slate-400 transition-colors hover:bg-slate-200/70 hover:text-slate-700"
+                aria-label="Cancel lookup"
+                title="Cancel lookup"
+              >
+                <X className="h-4 w-4" />
+              </button>
             </div>
 
             {/* Red bold Keycode */}
