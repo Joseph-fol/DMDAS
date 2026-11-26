@@ -498,7 +498,6 @@ MONGO_URI=mongodb+srv://<username>:<password>@<cluster>/<database>
 jwtSecretKey=your_jwt_secret_key
 SQUAD_SECRET_KEY=your_squad_secret_key
 SQUAD_PUBLIC_KEY=your_squad_public_key
-SQUAD_MERCHANT_ID=your_squad_merchant_id
 SQUAD_BASE_URL=https://sandbox-api-d.squadco.com
 SQUAD_WEBHOOK_URL=https://your-api-domain/api/webhooks/squad
 SQUAD_CALLBACK_URL=https://your-frontend-domain/purchase-manual/checkout-success

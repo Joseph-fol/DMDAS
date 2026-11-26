@@ -277,98 +277,210 @@ const settlement = async (req, res) => {
 }
 
 const withdraw = async (req, res) => {
-  const amount = Number(req.body.amount)
-  if (!Number.isFinite(amount) || amount <= 0) {
+  const requestedAmount = Number(req.body.amount)
+  const amountInKobo = Math.round(requestedAmount * 100)
+  if (
+    !Number.isFinite(requestedAmount) ||
+    requestedAmount <= 0 ||
+    !Number.isSafeInteger(amountInKobo) ||
+    amountInKobo <= 0
+  ) {
     return res
       .status(400)
       .json({ message: 'A valid positive withdrawal amount is required.' })
   }
 
-  try {
-    const { transactions } = await repTransactions(req.user._id)
-    const withdrawals = await getWithdrawals(req.user._id)
-    const { availableBalance } = getFinancialSummary(transactions, withdrawals, getRepTier())
+  const amount = amountInKobo / 100
+  const repId = req.user._id
+  let withdrawalLockToken
 
+  try {
     const account = req.user.settlementAccount || {}
-    if (!account.accountNumber || !account.bankName || !account.accountName) {
+    const accountNumber = String(account.accountNumber || '').replace(/\D/g, '')
+    const bankCode = String(account.bankCode || '').trim()
+    if (!/^\d{10}$/.test(accountNumber) || !/^\d{6}$/.test(bankCode)) {
       return res
         .status(400)
         .json({
           message:
-            'Configure and verify a settlement account before withdrawing.'
+            'Configure a valid 10-digit account number and 6-digit bank code before withdrawing.'
         })
     }
 
-    if (amount > availableBalance) {
-      return res
-        .status(400)
-        .json({ message: 'Withdrawal amount exceeds your available balance.' })
-    }
-
-    const squadMerchantId =
-      process.env.SQUAD_MERCHANT_ID ||
-      transactions
-        .map(transaction =>
-          transaction.gatewayResponse?.Body?.merchant_id ||
-          transaction.gatewayResponse?.data?.merchant_id
-        )
-        .find(Boolean)
-    if (!squadMerchantId) {
-      return res.status(503).json({
-        message: 'Squad merchant ID is required to initiate a representative withdrawal.'
-      })
-    }
-
-    const withdrawal = await Withdrawal.create({
-      representative: req.user._id,
-      reference: `${squadMerchantId}_DMDASWD${crypto.randomBytes(8).toString('hex').toUpperCase()}`,
-      amount,
-      bankName: account.bankName,
-      accountNumber: account.accountNumber,
-      accountName: account.accountName,
-      status: 'Pending'
-    })
-
-    if (!account.bankCode) {
-      await Withdrawal.findByIdAndUpdate(withdrawal._id, {
-        $set: { status: 'Failed' }
-      })
-      await invalidateRepPortal(req.user._id)
-      return res
-        .status(400)
-        .json({ message: 'Withdrawals are not configured for this settlement account.' })
-    }
-
-    const transferData = await squadRequest('/payout/transfer', {
+    const accountLookup = await squadRequest('/payout/account/lookup', {
       method: 'POST',
       body: {
-        remark: 'DMDAS representative withdrawal',
-        bank_code: account.bankCode,
-        currency_id: 'NGN',
-        amount: String(amount),
-        account_number: account.accountNumber,
-        transaction_reference: withdrawal.reference,
-        account_name: account.accountName
+        bank_code: bankCode,
+        account_number: accountNumber
       }
-    }).catch(async error => {
-      await Withdrawal.findByIdAndUpdate(withdrawal._id, {
-        $set: { status: 'Failed' }
-      })
-      await invalidateRepPortal(req.user._id)
-      throw error
     })
+    const verifiedAccountName = String(accountLookup.data?.account_name || '').trim()
+    if (!verifiedAccountName) {
+      return res.status(422).json({
+        message: 'Squad could not verify the representative bank account.'
+      })
+    }
 
-    const transferStatus = String(
-      transferData.data?.transaction_status || transferData.data?.status || ''
+    withdrawalLockToken = crypto.randomBytes(16).toString('hex')
+    const now = new Date()
+    const lockedUser = await User.findOneAndUpdate(
+      {
+        _id: repId,
+        $or: [
+          { withdrawalLockExpiresAt: { $exists: false } },
+          { withdrawalLockExpiresAt: null },
+          { withdrawalLockExpiresAt: { $lte: now } }
+        ]
+      },
+      {
+        $set: {
+          withdrawalLockToken,
+          withdrawalLockExpiresAt: new Date(now.getTime() + 30000)
+        }
+      },
+      { new: true }
+    )
+    if (!lockedUser) {
+      return res.status(409).json({
+        message: 'Another withdrawal is being processed. Please try again shortly.'
+      })
+    }
+
+    let withdrawal
+    try {
+      const manuals = await repManualIds(repId)
+      const transactions = await Transaction.find({
+        manual: { $in: manuals.map(manual => manual._id) },
+        status: { $in: ['SUCCESS', 'PAID'] }
+      }).lean()
+      const withdrawals = await getWithdrawals(repId)
+      const { availableBalance } = getFinancialSummary(
+        transactions,
+        withdrawals,
+        getRepTier()
+      )
+
+      if (amount > availableBalance) {
+        return res
+          .status(400)
+          .json({ message: 'Withdrawal amount exceeds your available balance.' })
+      }
+
+      withdrawal = await Withdrawal.create({
+        representative: repId,
+        reference: `DMDAS_WD_${crypto.randomBytes(12).toString('hex').toUpperCase()}`,
+        amount,
+        bankName: account.bankName || verifiedAccountName,
+        accountNumber,
+        accountName: verifiedAccountName,
+        status: 'Pending'
+      })
+    } finally {
+      await User.updateOne(
+        { _id: repId, withdrawalLockToken },
+        {
+          $unset: {
+            withdrawalLockToken: 1,
+            withdrawalLockExpiresAt: 1
+          }
+        }
+      ).catch(error => {
+        console.error('Unable to release representative withdrawal lock:', error)
+      })
+      withdrawalLockToken = null
+    }
+
+    const refundWithdrawal = async () => {
+      const refundedWithdrawal = await Withdrawal.findOneAndUpdate(
+        {
+          _id: withdrawal._id,
+          representative: repId,
+          status: 'Pending'
+        },
+        { $set: { status: 'Failed' } },
+        { new: true }
+      )
+      if (!refundedWithdrawal) {
+        throw new Error('Pending withdrawal reservation could not be refunded.')
+      }
+      await invalidateRepPortal(repId)
+    }
+
+    let transferData
+    try {
+      transferData = await squadRequest('/payout/transfer', {
+        method: 'POST',
+        body: {
+          transaction_reference: withdrawal.reference,
+          amount: amountInKobo,
+          bank_code: bankCode,
+          account_number: accountNumber,
+          account_name: verifiedAccountName,
+          currency_id: 'NGN',
+          remark: 'DMDAS Rep Payout'
+        }
+      })
+    } catch (transferError) {
+      if (Number(transferError.statusCode) === 424) {
+        try {
+          transferData = await squadRequest('/payout/requery', {
+            method: 'POST',
+            body: { transaction_reference: withdrawal.reference }
+          })
+        } catch (requeryError) {
+          if (Number(requeryError.statusCode) === 404) {
+            await refundWithdrawal()
+            throw transferError
+          }
+          await invalidateRepPortal(repId)
+          return res.status(202).json({
+            reference: withdrawal.reference,
+            status: 'Pending',
+            message: 'Squad is still confirming this transfer. Your balance remains reserved.'
+          })
+        }
+      } else {
+        await refundWithdrawal()
+        throw transferError
+      }
+    }
+
+    const transferResult = transferData.data || {}
+    const transferStatus = String(transferResult.transaction_status || '').toLowerCase()
+    const responseDescription = String(
+      transferResult.response_description || ''
     ).toLowerCase()
+    const responseCode = String(transferResult.response_code || '')
+    const transferFailed =
+      transferResult.success === false ||
+      ['failed', 'reversed', 'declined'].includes(transferStatus) ||
+      responseDescription.includes('failed') ||
+      responseDescription.includes('reversed') ||
+      Boolean(responseCode && responseCode !== '000')
+
+    if (transferFailed) {
+      await refundWithdrawal()
+      return res.status(502).json({
+        message: 'Squad could not complete the transfer. The withdrawal amount has been refunded.'
+      })
+    }
+
+    const transferCompleted =
+      ['success', 'completed', 'approved'].includes(transferStatus) ||
+      responseCode === '000' ||
+      responseDescription.includes('approved or completed successfully') ||
+      responseDescription.includes('transaction success')
     const updatedWithdrawal = await Withdrawal.findByIdAndUpdate(withdrawal._id, {
       $set: {
-        status: ['success', 'completed', 'approved'].includes(transferStatus) ? 'Completed' : 'Pending'
+        status: transferCompleted ? 'Completed' : 'Pending'
       }
     }, { new: true })
-    await invalidateRepPortal(req.user._id)
+    if (!updatedWithdrawal) {
+      throw new Error('Squad accepted the payout, but its withdrawal record could not be updated.')
+    }
+    await invalidateRepPortal(repId)
 
-    return res.status(201).json({
+    return res.status(updatedWithdrawal.status === 'Pending' ? 202 : 201).json({
       id: String(withdrawal._id),
       reference: withdrawal.reference,
       bankName: withdrawal.bankName,
@@ -381,8 +493,22 @@ const withdraw = async (req, res) => {
   } catch (error) {
     console.error('Error creating representative withdrawal:', error)
     return res
-      .status(500)
-      .json({ message: 'Unable to create withdrawal request.' })
+      .status(error.statusCode || 500)
+      .json({ message: error.message || 'Unable to create withdrawal request.' })
+  } finally {
+    if (withdrawalLockToken) {
+      await User.updateOne(
+        { _id: repId, withdrawalLockToken },
+        {
+          $unset: {
+            withdrawalLockToken: 1,
+            withdrawalLockExpiresAt: 1
+          }
+        }
+      ).catch(error => {
+        console.error('Unable to release representative withdrawal lock:', error)
+      })
+    }
   }
 }
 

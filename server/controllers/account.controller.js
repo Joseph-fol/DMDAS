@@ -19,6 +19,8 @@ const banks = [
   { name: "Access Bank", code: "000014" },
   { name: "Zenith Bank", code: "000015" },
   { name: "First Bank of Nigeria", code: "000016" },
+  { name: "OPay", code: "100004" },
+  { name: "PalmPay", code: "100033" },
 ];
 
 const normalizeAccountNumber = (accountNumber) =>

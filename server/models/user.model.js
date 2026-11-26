@@ -69,6 +69,9 @@ let userSchema = mongoose.Schema({
         accountName: { type: String, trim: true, default: null },
         bankCode: { type: String, trim: true, default: null },
     },
+
+    withdrawalLockToken: { type: String, default: null, select: false },
+    withdrawalLockExpiresAt: { type: Date, default: null, select: false },
     
     subscriptionTier: {
         name: { type: String, enum: ["Free tier", "Paid tier"], default: "Free tier" },
