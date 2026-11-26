@@ -1,6 +1,6 @@
 # DMDAS
 
-Digital Manual Distribution and Accountability System (DMDAS) is a full-stack web application built to help students purchase academic course manuals and help course representatives manage and distribute manuals efficiently. The platform uses secure authentication, department-based access control, and Paystack for secure payment processing.
+Digital Manual Distribution and Accountability System (DMDAS) is a full-stack web application built to help students purchase academic course manuals and help course representatives manage and distribute manuals efficiently. The platform uses secure authentication, department-based access control, and Squad for secure payment processing.
 
 The project is split into three major parts:
 
@@ -16,7 +16,7 @@ DMDAS solves a common challenge in academic environments: students often need co
 
 - letting students browse available manuals by department and level
 - allowing representatives to upload and manage manuals
-- enabling students to pay securely with Paystack
+- enabling students to pay securely with Squad
 - issuing a unique keycode after successful payment
 - tracking transaction history, manual collection status, and payout details
 - keeping role-based access separate between students and reps
@@ -42,7 +42,7 @@ Key responsibilities:
 - role-based authorization (`student`, `rep`)
 - manual CRUD APIs for reps
 - search and filtering for manuals
-- Paystack integration for payment initialization and verification
+- Squad integration for payment initialization, verification, and webhooks
 - transaction status tracking
 - email and OTP-based PIN reset workflow
 
@@ -73,7 +73,7 @@ The marketing website in `client/dmdas-website` is a public-facing landing page 
 - Mongoose
 - JWT
 - Bcrypt
-- Paystack API
+- Squad REST API
 - Resend (email)
 - Twilio (optional/legacy WhatsApp OTP messaging path)
 - Cors and dotenv
@@ -178,18 +178,18 @@ Tracks each payment and keycode lifecycle.
 
 Primary fields:
 
-- `student`
-- `matricNumber`
-- `manual`
-- `courseCode`
-- `status` (`PENDING`, `PAID`, `FAILED`)
-- `reference`
+- `transactionRef` (unique Squad reference)
+- `studentId` / `matricNumber`
+- `manualId` / `courseCode`
+- optional `repId`
+- `amount` (Naira)
+- `status` (`PENDING`, `SUCCESS`, `FAILED`)
 - `keycode`
+- `gatewayResponse`
 - `channel`
-- `amount`
+- `isRedeemed` and `isPhysicalCollected`
 - `dispatchStatus` (`UNCLAIMED`, `CLAIMED`)
-- `claimToken`
-- `date`, `paymentDate`, `collectedAt`
+- `timestamps`, `paymentDate`, and `collectedAt`
 
 This model is central to the purchase and pickup flow.
 
@@ -218,13 +218,13 @@ All routes are mounted under `/api` in `server/index.js`.
 
 | Method | Route | Purpose |
 | --- | --- | --- |
-| POST | `/api/student/initializeTransaction` | Start Paystack payment |
-| GET | `/api/student/verifyPayment` | Verify a transaction against Paystack |
-| GET | `/api/student/transactionHistory` | Get paginated transaction history (`page`, `limit` up to 50, optional `status=PAID|FAILED`) |
+| POST | `/api/transaction/initiate` | Initialize a Squad checkout |
+| GET | `/api/transaction/verify/:transactionRef` | Verify and fulfill a Squad transaction |
+| GET | `/api/student/transactionHistory` | Get paginated transaction history (`page`, `limit` up to 50, optional `status=SUCCESS|FAILED`) |
 | GET | `/api/student/purchasedManuals` | Get manuals already paid for |
 | POST | `/api/student/searchManuals` | Search manuals in the student’s context |
 | GET | `/api/student/availableManuals` | Get department-level manuals available for purchase |
-| POST | `/api/student/paystack/webhook` | Process Paystack webhook events |
+| POST | `/api/webhooks/squad` | Process signed Squad webhook events |
 
 ### 6.3 Representative routes (`server/routes/rep.route.js`)
 
@@ -235,7 +235,7 @@ All routes are mounted under `/api` in `server/index.js`.
 | GET | `/api/rep/getManual` | Fetch rep-owned manuals |
 | PUT | `/api/rep/editManual/:id` | Update manual details |
 | DELETE | `/api/rep/deleteManual/:id` | Delete a manual |
-| POST | `/api/rep/resolveAccount` | Resolve bank account details via Paystack |
+| POST | `/api/rep/resolveAccount` | Resolve bank account details via Squad |
 | POST | `/api/rep/saveAccount` | Save settlement details |
 | POST | `/api/rep/editBankDetails` | Update saved bank account details |
 
@@ -243,7 +243,7 @@ All routes are mounted under `/api` in `server/index.js`.
 
 | Method | Route | Purpose |
 | --- | --- | --- |
-| GET | `/api/banks` | Fetch Nigerian banks from Paystack |
+| GET | `/api/banks` | Fetch supported Nigerian banks for Squad transfers |
 | POST | `/api/avatar/upload` | Upload profile avatar (protected) |
 
 ---
@@ -339,61 +339,71 @@ They are restricted to the content they created.
 The transaction lifecycle works like this:
 
 1. Student selects a manual and clicks purchase
-2. API calls Paystack to initialize a transaction
+2. API calls Squad to initialize a transaction
 3. Backend stores a pending transaction record with:
-   - Paystack reference
-   - generated unique keycode
-   - generated claim token
-4. Student is redirected to Paystack payment page
-5. Paystack sends a webhook to the backend after successful charge
-6. Backend verifies the transaction and updates the transaction status to `PAID`
+   - unique Squad transaction reference
+   - manual, student, rep, and expected amount
+   - no keycode until a successful payment is confirmed
+4. Student is redirected to Squad's `checkout_url`
+5. Squad sends a signed webhook to the backend after successful charge
+6. Backend verifies the amount and atomically updates the transaction to `SUCCESS`, issuing a keycode only once
 7. Student receives the keycode and can claim their manual from the rep
 
 ---
 
 ## 9. Payment Integration
 
-This project integrates with Paystack for secure payments.
+This project integrates with Squad's REST APIs for secure payments and representative transfers.
 
 ### Initialization flow
 
 The initialization endpoint uses:
 
 ```js
-POST /api/student/initializeTransaction
+POST /api/transaction/initiate
 ```
 
 It performs:
 
-- validation of `amount` and `manualId`
+- validation of the selected `manualId` and stored manual price
 - lookup of the selected manual
-- call to Paystack transaction initialization API
-- creation of a pending DB transaction record
+- call to Squad's `/transaction/initiate` endpoint using an integer kobo amount
+- creation of a pending Mongoose transaction record before returning `checkout_url`
 
 ### Webhook handling
 
 The webhook route is:
 
 ```js
-POST /api/student/paystack/webhook
+POST /api/webhooks/squad
 ```
 
-This is a critical server-side validation step. It verifies the Paystack request signature before processing. If the charge is successful, it marks the transaction as `PAID` and stores metadata such as payment channel and payment date.
+The handler validates the `x-squad-encrypted-body` HMAC-SHA512 signature. On `charge_successful`, it checks the expected amount and uses an atomic Mongoose update to set `SUCCESS`, assign a single-use keycode, and trigger the Email Clearance Pass. Duplicate webhooks and concurrent verification requests cannot fulfill the same transaction twice.
 
 ### Transaction verification
 
 ```js
-GET /api/student/verifyPayment?reference=...
+GET /api/transaction/verify/:transactionRef
 ```
 
-This endpoint confirms payment status with Paystack and returns summary data including:
+This endpoint confirms payment status with Squad and returns summary data including:
 
-- paystack reference
+- Squad transaction reference
 - amount paid
 - keycode
 - course code and title
 - rep name
 - pickup status
+
+### Squad Sandbox checklist
+
+1. Use sandbox API keys and set `SQUAD_BASE_URL=https://sandbox-api-d.squadco.com`.
+2. Configure Squad's webhook URL as `https://<backend-host>/api/webhooks/squad` and use the matching secret key.
+3. Set `SQUAD_CALLBACK_URL` to the frontend `/purchase-manual/checkout-success` page.
+4. Purchase a manual; confirm the pending MongoDB `Transaction` has the expected Naira amount and a unique `transactionRef`.
+5. Complete a sandbox checkout, then verify the transaction and confirm it is `SUCCESS` with one keycode and one Email Clearance Pass dispatch.
+6. Replay the same signed webhook and verify no second keycode is generated and the manual's `claimedCount` changes only after rep collection confirmation.
+7. For virtual-account transfer testing, call Squad sandbox `POST /virtual-account/simulate/payment` with the test account and amount from the sandbox account flow, then verify the signed webhook and transaction status.
 
 ---
 
@@ -486,7 +496,12 @@ The backend reads values from environment variables. A typical setup should incl
 PORT=5000
 MONGO_URI=mongodb+srv://<username>:<password>@<cluster>/<database>
 jwtSecretKey=your_jwt_secret_key
-PAYSTACK_SECRET_KEY=your_paystack_secret
+SQUAD_SECRET_KEY=your_squad_secret_key
+SQUAD_PUBLIC_KEY=your_squad_public_key
+SQUAD_MERCHANT_ID=your_squad_merchant_id
+SQUAD_BASE_URL=https://sandbox-api-d.squadco.com
+SQUAD_WEBHOOK_URL=https://your-api-domain/api/webhooks/squad
+SQUAD_CALLBACK_URL=https://your-frontend-domain/purchase-manual/checkout-success
 RESEND_API_KEY=your_resend_key
 TWILIO_ACCOUNT_SID=your_twilio_account_sid
 TWILIO_AUTH_TOKEN=your_twilio_auth_token
@@ -495,7 +510,7 @@ TWILIO_AUTH_TOKEN=your_twilio_auth_token
 Note:
 
 - `jwtSecretKey` is required for token issuance and validation
-- `PAYSTACK_SECRET_KEY` is required for Paystack API calls and webhook verification
+- `SQUAD_SECRET_KEY` is required for Squad API calls and webhook verification
 - `RESEND_API_KEY` is required for email notifications
 
 The frontend may also rely on environment variables for API base URL configuration, especially if deployed in different environments.
@@ -555,7 +570,7 @@ This project is designed for deployment in a full-stack environment, with:
 - backend hosted as an Express service
 - frontend deployed as a Next.js app
 - MongoDB hosted remotely
-- Paystack configured with a live secret key
+- Squad configured with production keys and `SQUAD_BASE_URL=https://api-d.squadco.com`
 - email provider configured in production
 
 Important deployment considerations:
@@ -574,7 +589,7 @@ DMDAS essentially follows this lifecycle:
 
 1. A rep uploads course manuals
 2. Students browse manuals by department/level
-3. Student selects a manual and pays through Paystack
+3. Student selects a manual and pays through Squad
 4. System records transaction and keycode
 5. Student receives a claim keycode
 6. Rep confirms manual collection and updates status
@@ -619,7 +634,7 @@ DMDAS is a practical academic marketplace and accountability system that combine
 
 - student purchasing workflows
 - rep manual management
-- secure payment processing with Paystack
+- secure payment processing with Squad
 - role-based access control
 - database-backed tracking of manual distribution and collection
 

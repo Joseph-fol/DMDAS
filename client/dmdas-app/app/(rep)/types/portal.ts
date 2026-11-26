@@ -33,7 +33,7 @@ export interface KeycodeItem {
   matric: string;
   courseCode: string;
   courseTitle: string;
-  paystackRef: string;
+  transactionRef: string;
   amount: number;
   status: 'Ready for Pickup' | 'Collected';
   representativeName?: string;
@@ -64,7 +64,7 @@ export interface WithdrawalRecord {
 
 export interface PaymentTransaction {
   id: string;
-  paystackRef: string;
+  transactionRef: string;
   studentName: string;
   matric: string;
   courseCode: string;

@@ -20,11 +20,7 @@ const sendPaymentConfirmationEmail = async ({
     paymentDate,
 }) => {
     if (!process.env.RESEND_API_KEY) {
-        console.error("RESEND_API_KEY not configured in environment variables");
-        return {
-            success: false,
-            error: "Resend API key not configured",
-        };
+        return Promise.reject(new Error("RESEND_API_KEY is not configured."));
     }
 
     const formattedAmount = `₦${Number(amount).toLocaleString("en-NG", {
@@ -85,6 +81,12 @@ const sendPaymentConfirmationEmail = async ({
             </body>
             </html>
         `,
+    }).then((result) => {
+        if (result?.error) {
+            throw new Error(result.error.message || "Payment confirmation email was rejected.");
+        }
+
+        return result;
     });
 };
 

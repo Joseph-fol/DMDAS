@@ -20,7 +20,8 @@ const serwist = new Serwist({
     {
       matcher: ({ url }) =>
         url.pathname.startsWith("/api/transactions") ||
-        url.pathname.startsWith("/api/paystack"),
+        url.pathname.startsWith("/api/transaction") ||
+        url.pathname.startsWith("/api/webhooks/squad"),
       handler: new NetworkOnly(),
     },
 

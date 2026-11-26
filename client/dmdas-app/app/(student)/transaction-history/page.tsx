@@ -155,7 +155,7 @@ export default function Page() {
       createdAt: `${firstActiveTransaction.date} ${firstActiveTransaction.time}`,
       studentName: "Student",
       studentId: "",
-      paystackRef: firstActiveTransaction.paystackRef,
+      transactionRef: firstActiveTransaction.transactionRef,
     });
   };
 

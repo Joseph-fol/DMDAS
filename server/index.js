@@ -4,6 +4,7 @@ const express = require("express");
 const app = express();
 const cors = require("cors");
 const mongoose = require("mongoose");
+const Transaction = require("./models/transaction.model");
 const authRoute = require("./routes/auth.route");
 const studentRoute = require("./routes/student.route");
 const repRoute = require("./routes/rep.route");
@@ -48,6 +49,46 @@ const port = process.env.PORT || 5000;
 
 let isConnected = false;
 
+const ensureTransactionIndexes = () =>
+  Transaction.collection
+    .indexes()
+    .catch((error) => {
+      if (error.code === 26) {
+        return [];
+      }
+
+      throw error;
+    })
+    .then((indexes) => {
+      const byName = new Map(indexes.map((index) => [index.name, index]));
+      const legacyIndexes = [
+        byName.has("keycode_1") && byName.get("keycode_1").sparse !== true
+          ? "keycode_1"
+          : null,
+        byName.has("claimToken_1") && byName.get("claimToken_1").sparse !== true
+          ? "claimToken_1"
+          : null,
+        byName.has("student_1_manual_1") &&
+        !byName
+          .get("student_1_manual_1")
+          .partialFilterExpression?.status?.$in?.includes("SUCCESS")
+          ? "student_1_manual_1"
+          : null,
+      ].filter(Boolean);
+
+      return Promise.all(
+        legacyIndexes.map((indexName) =>
+          Transaction.collection.dropIndex(indexName).catch((error) => {
+            if (error.code === 27) {
+              return null;
+            }
+
+            throw error;
+          }),
+        ),
+      ).then(() => Transaction.createIndexes());
+    });
+
 const connectToMongo = async () => {
   if (!URI) {
     throw new Error("MONGO_URI is not configured in Vercel environment variables.");
@@ -63,6 +104,7 @@ const connectToMongo = async () => {
       bufferCommands: false, // Prevents queries from buffering and hanging serverless execution
     });
     isConnected = db.connections[0].readyState === 1;
+    await ensureTransactionIndexes();
   }
 };
 

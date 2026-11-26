@@ -6,7 +6,7 @@ const jwt = require("jsonwebtoken");
 const { sendPinResetEmail } = require("../services/resetPin.service");
 const { sendWelcomeEmail } = require("../services/welcomeEmail.service");
 const { getJson, setJson } = require("../util/redis");
-const { getRepTier, syncRepTierSubaccount } = require("../util/tier");
+const { getRepTier } = require("../util/tier");
 
 require("dotenv").config();
 const jwtSecretKey = process.env.jwtSecretKey;
@@ -101,12 +101,6 @@ const userSignin = async (req, res) => {
     const isMatch = await bcrypt.compare(pin, foundUser.pin);
     if (!isMatch) {
       return res.status(401).json({ message: "Invalid Matric Number or pin" });
-    }
-
-    if (foundUser.role === "rep" || foundUser.role === "superRep") {
-      const subscriptionTier = await syncRepTierSubaccount(foundUser);
-      foundUser.subscriptionTier = subscriptionTier;
-      await foundUser.save();
     }
 
     const token = jwt.sign({ matricNumber }, `${jwtSecretKey}`, { expiresIn: "30m" });
@@ -322,14 +316,9 @@ const resetPasswordSetting = async (req, res) => {
 
 const getUserProfile = async (req, res) => {
   try {
-    if (req.user.role === "rep" || req.user.role === "superRep") {
-      req.user.subscriptionTier = await syncRepTierSubaccount(req.user);
-      await req.user.save();
-    }
-
     const paidTransactions = await Transaction.find({
       student: req.user._id,
-      status: "PAID",
+      status: { $in: ["SUCCESS", "PAID"] },
     })
       .select("amount")
       .lean();

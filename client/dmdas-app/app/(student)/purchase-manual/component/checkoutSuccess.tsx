@@ -23,7 +23,10 @@ type PaymentDetails = {
 function VerifyCheckoutContent() {
   const router = useRouter();
   const searchParams = useSearchParams();
-  const reference = searchParams.get('reference') || searchParams.get('trxref');
+  const reference =
+    searchParams.get('transaction_ref') ||
+    searchParams.get('reference') ||
+    searchParams.get('trxref');
   const [status, setStatus] = useState<'verifying' | 'verified' | 'failed'>(
     reference ? 'verifying' : 'failed',
   );
@@ -41,10 +44,10 @@ function VerifyCheckoutContent() {
     const token = sessionStorage.getItem('token');
 
     axios
-      .get(studentApiUrl("/student/verifyPayment"), {
-        params: { reference },
-        ...studentRequestConfig(token),
-      })
+      .get(
+        studentApiUrl(`/transaction/verify/${encodeURIComponent(reference)}`),
+        studentRequestConfig(token),
+      )
       .then((response) => {
         const responseData = isRecord(response.data) ? response.data : {};
         const data = isRecord(responseData.data) ? responseData.data : responseData;
@@ -116,10 +119,10 @@ function VerifyCheckoutContent() {
           ),
           reference: getString(
             data,
-            ['paystackRef', 'paystackReference', 'reference'],
+            ['transactionRef', 'transaction_ref', 'reference'],
             getString(
               transaction,
-              ['paystackRef', 'paystackReference', 'reference'],
+              ['transactionRef', 'transaction_ref', 'reference'],
               getString(payment, ['reference'], reference),
             ),
           ),
@@ -159,7 +162,7 @@ function VerifyCheckoutContent() {
 
           <h1 className="mt-5 text-[20px] font-bold text-[#071b3a]">Processing Payment</h1>
           <p className="mx-auto mt-1 max-w-61.25 text-sm leading-4.25 text-[#607492]">
-            Confirming your payment with Paystack. Please wait...
+            Confirming your payment with Squad. Please wait...
           </p>
 
           <div className="mt-5 space-y-2 text-left text-sm">
@@ -192,7 +195,7 @@ function VerifyCheckoutContent() {
             </div>
             <h2 className="mt-4 text-[16px] font-bold text-[#0d1b2a]">Payment Confirmed</h2>
             <p className="mx-auto mt-2 max-w-[290px] text-[15px] leading-5 text-[#495d73]">
-              Your payment was successful. Your keycode has been generated instantly.
+              Your payment is confirmed. Your keycode is ready; your Email Clearance Pass will be sent to your registered email.
             </p>
           </div>
 
@@ -213,7 +216,7 @@ function VerifyCheckoutContent() {
                 <span className="font-medium text-[#0d1b2a]">₦{details.amount.toLocaleString()}</span>
               </div>
               <div className="flex items-center justify-between px-4 py-3">
-                <span className="font-medium text-[#495d73]">Paystack Ref</span>
+                <span className="font-medium text-[#495d73]">Squad Reference</span>
                 <span className="max-w-[58%] truncate font-medium text-[#0d1b2a]">
                   {details.reference}
                 </span>

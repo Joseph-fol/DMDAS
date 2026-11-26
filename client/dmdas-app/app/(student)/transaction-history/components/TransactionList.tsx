@@ -83,7 +83,7 @@ export default function TransactionList({
                     </span>
                   </div>
                   <div className="flex flex-wrap items-center gap-x-2 gap-y-1 text-xs text-slate-400">
-                    <span className="break-all">{tx.paystackRef}</span>
+                    <span className="break-all">{tx.transactionRef}</span>
                     <span>•</span>
                     <span>{tx.channel}</span>
                     <span>•</span>
@@ -116,7 +116,7 @@ export default function TransactionList({
                     Payment Details
                   </h4>
                   <div className="space-y-3 text-xs">
-                    <Detail label="Paystack Ref" value={tx.paystackRef} />
+                    <Detail label="Squad Reference" value={tx.transactionRef} />
                     <Detail label="Channel" value={tx.channel} />
                     <Detail label="Date" value={`${tx.date} • ${tx.time}`} />
                     <Detail

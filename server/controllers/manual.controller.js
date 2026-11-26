@@ -208,7 +208,7 @@ const searchManual = async (req, res) => {
 
     const purchasedTransactions = await Transaction.find({
       student: req.user._id,
-      status: "PAID",
+      status: { $in: ["SUCCESS", "PAID"] },
     }).select("manual").lean();
     
     const purchasedManualIds = purchasedTransactions.map((transaction) => transaction.manual);
@@ -284,7 +284,7 @@ const getDepartmentLevelManuals = async (req, res) => {
 
     const purchasedTransactions = await Transaction.find({
       student: req.user._id,
-      status: "PAID",
+      status: { $in: ["SUCCESS", "PAID"] },
     }).select("manual").lean();
 
     const purchasedManualIds = purchasedTransactions.map((transaction) => transaction.manual);
@@ -337,9 +337,12 @@ const pickupResponse = (transaction) => ({
   matric: transaction.matricNumber || transaction.student?.matricNumber,
   courseCode: transaction.courseCode || transaction.manual?.courseCode,
   courseTitle: transaction.manual?.courseTitle,
-  paystackRef: transaction.reference,
+  transactionRef: transaction.transactionRef || transaction.reference,
   amount: transaction.amount,
-  status: transaction.dispatchStatus === "CLAIMED" ? "Collected" : "Ready for Pickup",
+  status:
+    transaction.isPhysicalCollected || transaction.dispatchStatus === "CLAIMED"
+      ? "Collected"
+      : "Ready for Pickup",
   representativeName:
     transaction.manual?.addedBy?.fullName ||
     transaction.representativeName ||
@@ -355,9 +358,9 @@ const pickupResponse = (transaction) => ({
 const findPickupByKeycode = async (keycode, repId) => {
   const transaction = await Transaction.findOne({
     keycode: keycode.toUpperCase(),
-    status: "PAID",
+    status: { $in: ["SUCCESS", "PAID"] },
   })
-    .select("_id keycode student matricNumber manual courseCode reference amount dispatchStatus paymentDate date collectedAt createdAt")
+    .select("_id keycode student matricNumber manual courseCode reference transactionRef amount dispatchStatus isRedeemed isPhysicalCollected paymentDate date collectedAt createdAt")
     .populate("student", "fullName matricNumber")
     .populate({
       path: "manual",
@@ -393,13 +396,14 @@ const lookupPickup = async (req, res) => {
       const manualIds = manuals.map((manual) => manual._id);
 
       const transactions = await Transaction.find({
-        status: "PAID",
+        status: { $in: ["SUCCESS", "PAID"] },
         dispatchStatus: "UNCLAIMED",
+        isPhysicalCollected: { $ne: true },
         manual: { $in: manualIds },
       })
         .sort({ paymentDate: -1, createdAt: -1 })
         .limit(100)
-        .select("_id keycode student matricNumber manual courseCode reference amount dispatchStatus paymentDate date collectedAt createdAt")
+        .select("_id keycode student matricNumber manual courseCode reference transactionRef amount dispatchStatus isRedeemed isPhysicalCollected paymentDate date collectedAt createdAt")
         .populate("student", "fullName matricNumber")
         .populate("manual", "courseCode courseTitle")
         .lean();
@@ -465,7 +469,7 @@ const confirmPickup = async (req, res) => {
       });
     }
 
-    if (transaction.dispatchStatus === "CLAIMED") {
+    if (transaction.isPhysicalCollected || transaction.dispatchStatus === "CLAIMED") {
       await setJson(
         `rep:pickup:keycode:${req.user._id}:${keycode.toUpperCase()}`,
         pickupResponse(transaction),
@@ -479,8 +483,19 @@ const confirmPickup = async (req, res) => {
     }
 
     const claimedTransaction = await Transaction.findOneAndUpdate(
-      { _id: transaction._id, dispatchStatus: "UNCLAIMED" },
-      { $set: { dispatchStatus: "CLAIMED", collectedAt: new Date() } },
+      {
+        _id: transaction._id,
+        dispatchStatus: "UNCLAIMED",
+        isPhysicalCollected: { $ne: true },
+      },
+      {
+        $set: {
+          isRedeemed: true,
+          isPhysicalCollected: true,
+          dispatchStatus: "CLAIMED",
+          collectedAt: new Date(),
+        },
+      },
       { returnDocument: "after" }
     );
 

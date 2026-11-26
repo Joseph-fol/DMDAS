@@ -5,7 +5,7 @@ export interface Transaction {
   courseCode: string;
   courseTitle: string;
   status: "Paid" | "Failed" | "Refunded";
-  paystackRef: string;
+  transactionRef: string;
   channel: string;
   date: string;
   time: string;

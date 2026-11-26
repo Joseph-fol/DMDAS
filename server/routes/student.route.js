@@ -10,8 +10,8 @@ const {
   verifyPayment,
   getTransactionHistory,
   getPurchasedManuals,
-  handlePaystackWebhook,
-} = require("../controllers/paystack");
+  handleSquadWebhook,
+} = require("../controllers/squad.controller");
 
 const idempotency = require("../middleware/idempotency");
 
@@ -19,10 +19,12 @@ const { paymentLimiter } = require("../middleware/ratelimiter")
 
 router.post("/student/initializeTransaction", paymentLimiter, verifyToken, idempotency(), initializeTransaction);
 router.get("/student/verifyPayment", verifyToken, verifyPayment);
+router.post("/transaction/initiate", paymentLimiter, verifyToken, isStudent, idempotency(), initializeTransaction);
+router.get("/transaction/verify/:transactionRef", verifyToken, verifyPayment);
 router.get("/student/transactionHistory", verifyToken, getTransactionHistory);
 router.get("/student/purchasedManuals", verifyToken, isStudent, getPurchasedManuals);
 router.post("/searchManuals", verifyToken, isStudent, searchManual);
 router.get("/student/availableManuals", verifyToken, isStudent, getDepartmentLevelManuals);
-router.post("/paystack/webhook", handlePaystackWebhook);
+router.post("/webhooks/squad", handleSquadWebhook);
 
 module.exports = router;

@@ -50,7 +50,7 @@ export const PaymentModal: React.FC<PaymentModalProps> = ({
               <span className="flex h-7 w-7 items-center justify-center rounded-lg bg-white/20">
                 P
               </span>{" "}
-              Paystack
+              Squad
             </div>
 
             <button
@@ -77,7 +77,7 @@ export const PaymentModal: React.FC<PaymentModalProps> = ({
           <div className="rounded-xl border border-slate-100 bg-slate-50 p-4 text-sm text-slate-600">
             <p className="font-bold text-slate-800 text-sm">Ready to pay?</p>
             <p className="mt-1 text-sm">
-              Continue to the secure Paystack checkout.
+              Continue to the secure Squad checkout.
             </p>
           </div>
           <button
@@ -98,7 +98,7 @@ export const PaymentModal: React.FC<PaymentModalProps> = ({
             </p>
           )}
           <p className="flex items-center justify-center gap-1 text-xs text-slate-400">
-            <LockKeyhole className="h-3 w-3" /> Secured by Paystack 
+            <LockKeyhole className="h-3 w-3" /> Secured by Squad
           </p>
           <button
             type="button"

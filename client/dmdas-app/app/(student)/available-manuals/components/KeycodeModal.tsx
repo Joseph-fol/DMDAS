@@ -57,7 +57,7 @@ export const KeycodeModal: React.FC<KeycodeModalProps> = ({ manual, onClose }) =
               <Check className="w-5 h-5 stroke-[2.5]" />
             </div>
             <p className="text-[11px] font-bold text-slate-400 tracking-wider uppercase mt-3">
-              Payment Confirmed via Paystack
+              Payment Confirmed via Squad
             </p>
           </div>
 
@@ -93,9 +93,9 @@ export const KeycodeModal: React.FC<KeycodeModalProps> = ({ manual, onClose }) =
               <span className="font-extrabold text-slate-900">{manual.price}</span>
             </div>
             <div className="flex items-center justify-between text-xs">
-              <span className="text-slate-500 font-medium">Paystack Ref</span>
+              <span className="text-slate-500 font-medium">Squad Reference</span>
               <span className="font-semibold text-slate-800 font-mono">
-                {manual.paystackRef}
+                {manual.transactionRef}
               </span>
             </div>
             <div className="flex items-center justify-between text-xs pt-1 border-t border-slate-200/50">

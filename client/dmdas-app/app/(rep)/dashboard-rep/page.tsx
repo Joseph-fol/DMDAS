@@ -119,7 +119,7 @@ export default function DashboardPage() {
             ₦{data.grossSales.toLocaleString()}
           </div>
           <p className="text-xs text-slate-400 mt-1 font-medium">
-            Total Paystack confirmations
+            Total Squad confirmations
           </p>
         </div>
 
@@ -164,7 +164,7 @@ export default function DashboardPage() {
               {data.confirmedToday}
             </span>
             <span className="text-[11px] text-slate-400 block mt-0.5">
-              Via Paystack
+              Via Squad
             </span>
           </div>
           <div className="w-8 h-8 rounded-lg bg-emerald-500 text-white flex items-center justify-center shrink-0">
@@ -257,7 +257,7 @@ export default function DashboardPage() {
         <div className="lg:col-span-7 bg-white rounded-2xl p-5 border border-slate-100 shadow-xs flex flex-col justify-between">
           <div>
             <h3 className="text-sm font-bold text-slate-800">
-              Paystack Confirmations — This Week
+              Squad Confirmations — This Week
             </h3>
           </div>
 

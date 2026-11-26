@@ -1,7 +1,7 @@
 const express = require("express");
 const router = express.Router();
 const { verifyToken } = require("../middleware/auth");
-const { getBankDetails } = require("../controllers/paystack");
+const { getBankDetails } = require("../controllers/account.controller");
 const { uploadProfilePicture } = require("../controllers/uploadProfilePicture");
 const { gmailService } = require("../controllers/contactwebsite");
 

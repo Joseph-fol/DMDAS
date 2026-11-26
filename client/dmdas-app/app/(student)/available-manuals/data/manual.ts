@@ -17,5 +17,5 @@ export interface Manual {
   collectedAt?: string;
   studentName: string;
   studentId: string;
-  paystackRef: string;
+  transactionRef: string;
 }

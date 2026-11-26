@@ -19,7 +19,7 @@ const getStudentOverview = async (req, res) => {
         // Count of total purchased manual by the student
         Transaction.countDocuments({
             student: studentId,
-            status: 'paid'
+            status: { $in: ['SUCCESS', 'PAID'] }
         }),
 
         // Count total available manuals matching student's level & department
@@ -29,7 +29,7 @@ const getStudentOverview = async (req, res) => {
             isAvailable: true
         }),
 
-        Transaction.find({ student: studentId, paymentStatus: 'PAID' })
-        .sort({ createdAt: -1 }).limit(5).select('courseCode claimToken createdAt paymentStatus dispatchStatus').lean()
+        Transaction.find({ student: studentId, status: { $in: ['SUCCESS', 'PAID'] } })
+        .sort({ createdAt: -1 }).limit(5).select('courseCode claimToken createdAt status dispatchStatus').lean()
     ])
 }

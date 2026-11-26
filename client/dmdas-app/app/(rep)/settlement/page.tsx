@@ -200,7 +200,7 @@ export default function SettlementPage() {
             ₦{data.grossSales.toLocaleString()}
           </div>
           <p className="text-xs text-slate-400 mt-1 font-medium">
-            All Paystack-confirmed student payments
+            All Squad-confirmed student payments
           </p>
           <span className="text-[11px] text-slate-400 block mt-2">
             {data.totalTransactions} transactions
@@ -253,7 +253,7 @@ export default function SettlementPage() {
               Settlement Account
             </h3>
             <p className="text-xs text-slate-400 mt-0.5">
-              Your registered bank account for withdrawals from Paystack.
+              Your registered bank account for withdrawals from Squad.
             </p>
           </div>
 
@@ -286,7 +286,7 @@ export default function SettlementPage() {
           </div>
 
           <div className="text-left sm:text-right text-xs text-slate-500">
-            <p className="font-semibold text-slate-700">Settlement via Paystack</p>
+            <p className="font-semibold text-slate-700">Settlement via Squad</p>
             <p className="text-slate-400 text-[11px] mt-0.5">Instant to next business day</p>
           </div>
         </div>
@@ -352,7 +352,7 @@ export default function SettlementPage() {
           <table className="w-full text-left border-collapse text-xs">
             <thead>
               <tr className="border-b border-slate-100 text-slate-400 font-bold uppercase tracking-wider text-[11px]">
-                <th className="py-3 pr-4">Paystack Ref</th>
+                <th className="py-3 pr-4">Squad Reference</th>
                 <th className="py-3 px-4">Student</th>
                 <th className="py-3 px-4">Manual</th>
                 <th className="py-3 px-4">Amount</th>
@@ -364,7 +364,7 @@ export default function SettlementPage() {
               {data.transactions.map((tx) => (
                 <tr key={tx.id} className="hover:bg-slate-50/50">
                   <td className="py-3.5 pr-4 font-mono font-medium text-slate-700">
-                    {tx.paystackRef}
+                    {tx.transactionRef}
                   </td>
                   <td className="py-3.5 px-4">
                     <span className="font-bold text-slate-900 block">

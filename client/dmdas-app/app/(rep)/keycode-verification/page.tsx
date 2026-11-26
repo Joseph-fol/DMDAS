@@ -274,10 +274,10 @@ export default function KeycodeVerificationPage() {
 
               <div className="bg-white p-3.5 rounded-xl border border-slate-100">
                 <span className="text-[11px] font-medium text-slate-400 block">
-                  Paystack Ref
+                  Squad Reference
                 </span>
                 <span className="text-xs font-mono font-semibold text-slate-700 block mt-0.5">
-                  {matchedItem.paystackRef}
+                  {matchedItem.transactionRef}
                 </span>
               </div>
 
@@ -344,7 +344,7 @@ export default function KeycodeVerificationPage() {
                 <tr className="border-b border-slate-100 text-slate-400 font-bold uppercase tracking-wider text-[11px]">
                   <th className="py-3 pr-4">Student</th>
                   <th className="py-3 px-4">Manual</th>
-                  <th className="py-3 px-4">Paystack Ref</th>
+                  <th className="py-3 px-4">Squad Reference</th>
                   <th className="py-3 px-4">Amount</th>
                   <th className="py-3 px-4">Status</th>
                 </tr>
@@ -374,7 +374,7 @@ export default function KeycodeVerificationPage() {
                     </td>
 
                     <td className="py-3.5 px-4 font-mono text-slate-600">
-                      {item.paystackRef}
+                      {item.transactionRef}
                     </td>
 
                     <td className="py-3.5 px-4 font-bold text-slate-900">

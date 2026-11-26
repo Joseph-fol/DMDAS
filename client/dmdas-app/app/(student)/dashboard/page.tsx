@@ -130,7 +130,7 @@ type StudentDetails = {
 
 function normalizeRecentPayment(record: Record<string, unknown>): RecentPayment {
   return {
-    id: getString(record, ["paystackReference", "id", "_id", "transactionId", "reference"]),
+    id: getString(record, ["transactionRef", "transaction_ref", "id", "_id", "transactionId", "reference"]),
     code: getString(record, ["courseCode", "code"], "MANUAL"),
     title: getString(record, ["courseTitle", "title", "manualName"], "Course Manual"),
     amount: toAmount(record.amount ?? record.amountPaid ?? record.paidAmount ?? record.price),

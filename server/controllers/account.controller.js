@@ -1,12 +1,30 @@
 const User = require("../models/user.model");
-const { fetchPaystackBanks } = require("./paystack");
+const { squadRequest } = require("../services/squadApi.service");
 const { invalidateRepPortal } = require("../util/redis");
 const { getRepTier } = require("../util/tier");
+
+const banks = [
+  { name: "Sterling Bank", code: "000001" },
+  { name: "Keystone Bank", code: "000002" },
+  { name: "FCMB", code: "000003" },
+  { name: "United Bank for Africa", code: "000004" },
+  { name: "JAIZ Bank", code: "000006" },
+  { name: "Fidelity Bank", code: "000007" },
+  { name: "Polaris Bank", code: "000008" },
+  { name: "Citibank", code: "000009" },
+  { name: "Ecobank", code: "000010" },
+  { name: "Unity Bank", code: "000011" },
+  { name: "Stanbic IBTC Bank", code: "000012" },
+  { name: "GTBank", code: "000013" },
+  { name: "Access Bank", code: "000014" },
+  { name: "Zenith Bank", code: "000015" },
+  { name: "First Bank of Nigeria", code: "000016" },
+];
 
 const normalizeAccountNumber = (accountNumber) =>
   String(accountNumber || "").replace(/\D/g, "");
 
-const findBank = (banks, bankCode, bankName) => {
+const findBank = (bankCode, bankName) => {
   const normalizedCode = String(bankCode || "").trim();
   const normalizedName = String(bankName || "").trim().toLowerCase();
 
@@ -17,104 +35,30 @@ const findBank = (banks, bankCode, bankName) => {
   );
 };
 
-const resolveWithPaystack = async ({ accountNumber, bankCode }) => {
-  const response = await fetch(
-    `https://api.paystack.co/bank/resolve?account_number=${encodeURIComponent(
-      accountNumber,
-    )}&bank_code=${encodeURIComponent(bankCode)}`,
-    {
-      headers: {
-        Authorization: `Bearer ${process.env.PAYSTACK_SECRET_KEY}`,
-      },
-    },
-  );
-  const data = await response.json();
-
-  if (!response.ok || !data.status || !data.data?.account_name) {
-    const error = new Error(
-      data.message || "Could not validate account details.",
-    );
-    error.statusCode = response.ok ? 422 : response.status;
-    throw error;
-  }
-
-  return data.data;
-};
-
-const createOrUpdatePaystackSubaccount = async ({
-  rep,
-  accountNumber,
-  accountName,
-  bankCode,
-}) => {
-  const tier = getRepTier();
-  const payload = {
-    business_name: `${rep.fullName} - DMDAS`,
-    settlement_bank: bankCode,
-    account_number: accountNumber,
-    percentage_charge: tier.feePercentage,
-  };
-
-  const existingCode = rep.settlementAccount?.subaccountCode;
-  const endpoint = existingCode
-    ? `https://api.paystack.co/subaccount/${encodeURIComponent(existingCode)}`
-    : "https://api.paystack.co/subaccount";
-
-  const response = await fetch(endpoint, {
-    method: existingCode ? "PUT" : "POST",
-    headers: {
-      Authorization: `Bearer ${process.env.PAYSTACK_SECRET_KEY}`,
-      "Content-Type": "application/json",
-    },
-    body: JSON.stringify(payload),
-  });
-  const data = await response.json();
-
-  if (!response.ok || !data.status || !data.data) {
-    const error = new Error(data.message || "Could not create Paystack split account.");
-    error.statusCode = response.ok ? 422 : response.status;
-    throw error;
-  }
-
-  return data.data;
-};
-
-const createTransferRecipient = async ({
-  accountNumber,
-  accountName,
-  bankCode,
-}) => {
-  const response = await fetch("https://api.paystack.co/transferrecipient", {
+const lookupBankAccount = ({ accountNumber, bankCode }) =>
+  squadRequest("/payout/account/lookup", {
     method: "POST",
-    headers: {
-      Authorization: `Bearer ${process.env.PAYSTACK_SECRET_KEY}`,
-      "Content-Type": "application/json",
-    },
-    body: JSON.stringify({
-      type: "nuban",
-      name: accountName,
-      account_number: accountNumber,
-      bank_code: bankCode,
-      currency: "NGN",
-    }),
+    body: { account_number: accountNumber, bank_code: bankCode },
+  }).then((response) => {
+    const account = response.data || {};
+    if (!account.account_name) {
+      const error = new Error("Squad could not validate the bank account.");
+      error.statusCode = 422;
+      throw error;
+    }
+
+    return account;
   });
-  const data = await response.json();
 
-  if (!response.ok || !data.status || !data.data?.recipient_code) {
-    const error = new Error(data.message || "Could not create Paystack withdrawal account.");
-    error.statusCode = response.ok ? 422 : response.status;
-    throw error;
-  }
+const getBankDetails = (req, res) =>
+  Promise.resolve(
+    res.json({
+      banks,
+      bankCodes: banks.map((bank) => bank.code),
+    }),
+  );
 
-  return data.data.recipient_code;
-};
-
-const getBankFromRequest = async ({ bankCode, bankName }) => {
-  const banks = await fetchPaystackBanks();
-  return findBank(banks, bankCode, bankName);
-};
-
-const resolveAccountDetail = async (req, res) => {
+const resolveAccountDetail = (req, res) => {
   const { accountNumber, bankName, bankCode } = req.body;
   const normalizedAccountNumber = normalizeAccountNumber(accountNumber);
 
@@ -124,33 +68,30 @@ const resolveAccountDetail = async (req, res) => {
     });
   }
 
-  try {
-    const bank = await getBankFromRequest({ bankCode, bankName });
-    if (!bank) {
-      return res.status(404).json({
-        message: "The selected bank was not found on Paystack.",
-      });
-    }
-
-    const account = await resolveWithPaystack({
-      accountNumber: normalizedAccountNumber,
-      bankCode: bank.code,
-    });
-
-    return res.status(200).json({
-      accountName: account.account_name,
-      accountNumber: account.account_number,
-      bankName: bank.name,
-      bankCode: bank.code,
-    });
-  } catch (error) {
-    const statusCode = error.statusCode || 502;
-    console.error("Error resolving account details:", error);
-    return res.status(statusCode).json({ message: error.message });
+  const bank = findBank(bankCode, bankName);
+  if (!bank) {
+    return res.status(404).json({ message: "The selected bank is not supported." });
   }
+
+  return lookupBankAccount({
+    accountNumber: normalizedAccountNumber,
+    bankCode: bank.code,
+  })
+    .then((account) =>
+      res.status(200).json({
+        accountName: account.account_name,
+        accountNumber: account.account_number || normalizedAccountNumber,
+        bankName: bank.name,
+        bankCode: bank.code,
+      }),
+    )
+    .catch((error) => {
+      console.error("Error resolving account details with Squad:", error);
+      return res.status(error.statusCode || 502).json({ message: error.message });
+    });
 };
 
-const saveAccountDetail = async (req, res) => {
+const saveAccountDetail = (req, res) => {
   const { accountNumber, bankName, bankCode } = req.body;
   const normalizedAccountNumber = normalizeAccountNumber(accountNumber);
 
@@ -160,83 +101,61 @@ const saveAccountDetail = async (req, res) => {
     });
   }
 
-  try {
-    const user = await User.findById(req.user._id);
-    if (!user) {
-      return res.status(404).json({ message: "User not found." });
-    }
-
-    const bank = await getBankFromRequest({ bankCode, bankName });
-    if (!bank) {
-      return res.status(404).json({
-        message: "The selected bank was not found on Paystack.",
-      });
-    }
-
-    const resolvedAccount = await resolveWithPaystack({
-      accountNumber: normalizedAccountNumber,
-      bankCode: bank.code,
-    });
-
-    const subaccount = await createOrUpdatePaystackSubaccount({
-      rep: user,
-      accountNumber: resolvedAccount.account_number,
-      accountName: resolvedAccount.account_name,
-      bankCode: bank.code,
-    });
-    const accountChanged =
-      user.settlementAccount?.accountNumber !== resolvedAccount.account_number ||
-      user.settlementAccount?.bankCode !== bank.code;
-    const transferRecipientCode =
-      !accountChanged && user.settlementAccount?.transferRecipientCode
-        ? user.settlementAccount.transferRecipientCode
-        : await createTransferRecipient({
-            accountNumber: resolvedAccount.account_number,
-            accountName: resolvedAccount.account_name,
-            bankCode: bank.code,
-          });
-
-    user.settlementAccount = {
-      accountNumber: resolvedAccount.account_number,
-      accountName: resolvedAccount.account_name,
-      bankName: bank.name,
-      bankCode: bank.code,
-      subaccountCode: subaccount.subaccount_code,
-      subaccountId: subaccount.id,
-      transferRecipientCode,
-    };
-    user.subscriptionTier = getRepTier();
-
-    await user.save();
-    await invalidateRepPortal(req.user._id);
-
-    return res.status(200).json({
-      message: "Account details saved successfully.",
-      accountDetails: user.settlementAccount,
-    });
-  } catch (error) {
-    const statusCode = error.statusCode || 502;
-    console.error("Error saving account details:", error);
-    return res.status(statusCode).json({ message: error.message });
+  const bank = findBank(bankCode, bankName);
+  if (!bank) {
+    return res.status(404).json({ message: "The selected bank is not supported." });
   }
+
+  return User.findById(req.user._id)
+    .then((user) => {
+      if (!user) {
+        const error = new Error("User not found.");
+        error.statusCode = 404;
+        throw error;
+      }
+
+      return lookupBankAccount({
+        accountNumber: normalizedAccountNumber,
+        bankCode: bank.code,
+      }).then((resolvedAccount) => {
+        user.settlementAccount = {
+          accountNumber: resolvedAccount.account_number || normalizedAccountNumber,
+          accountName: resolvedAccount.account_name,
+          bankName: bank.name,
+          bankCode: bank.code,
+        };
+        user.subscriptionTier = getRepTier();
+
+        return user.save().then(() =>
+          invalidateRepPortal(req.user._id).then(() =>
+            res.status(200).json({
+              message: "Account details saved successfully.",
+              accountDetails: user.settlementAccount,
+            }),
+          ),
+        );
+      });
+    })
+    .catch((error) => {
+      console.error("Error saving account details:", error);
+      return res.status(error.statusCode || 502).json({ message: error.message });
+    });
 };
 
 const editBankDetails = saveAccountDetail;
 
-const validateToken = async (req, res) => {
-  const { token } = req.body;
-  if (!token) {
+const validateToken = (req, res) => {
+  if (!req.body.token) {
     return res.status(400).json({ message: "Input field is required" });
   }
 
   return res.status(200).json({ message: "Token is valid." });
 };
 
-const deleteUserAccount = async () => {
-  // intentionally left as a placeholder for future implementation
-};
+const deleteUserAccount = () => Promise.resolve();
 
 module.exports = {
+  getBankDetails,
   resolveAccountDetail,
   saveAccountDetail,
   editBankDetails,

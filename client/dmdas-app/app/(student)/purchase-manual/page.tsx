@@ -79,6 +79,11 @@ function formatCurrency(n: number | string | undefined | null) {
     const parsed = parseFloat(n.replace(/[^0-9.-]+/g, ""));
     return isNaN(parsed) ? n : `₦${parsed.toLocaleString()}`;
   }
+  if (!keycode) {
+    throw new Error(
+      "Payment was confirmed, but the keycode is not available yet. Check your purchased manuals shortly.",
+    );
+  }
   return `₦${n.toLocaleString()}`;
 }
 
@@ -284,25 +289,28 @@ export default function PurchaseManual() {
   useEffect(() => {
     const confirmPayment = async () => {
       const query = new URLSearchParams(window.location.search);
-      const reference = query.get("reference") || query.get("trxref");
+      const reference =
+        query.get("transaction_ref") || query.get("reference") || query.get("trxref");
       if (!reference || query.get("status") === "cancelled") return;
 
       setIsConfirmingPayment(true);
       try {
         const response = await axios.get(
-          studentApiUrl("/student/verifyPayment"),
-          { params: { reference }, ...studentRequestConfig(token) },
+          studentApiUrl(`/transaction/verify/${encodeURIComponent(reference)}`),
+          studentRequestConfig(token),
         );
         
         // console.log("Verify payment response:", response.data);
         const responseData = (response.data ?? {}) as Record<string, unknown>;
         const data = (responseData.data ?? responseData) as Record<string, unknown>;
+        const transaction = (data.transaction ?? responseData.transaction ?? {}) as Record<string, unknown>;
         const payment = (data.payment ?? responseData.payment ?? {}) as Record<string, unknown>;
         const manual = (data.manual ?? responseData.manual ?? {}) as Record<string, unknown>;
 
         const status = String(
           data.status ??
             data.paymentStatus ??
+            transaction.status ??
             payment.status ??
             responseData.status ??
             ""
@@ -312,6 +320,8 @@ export default function PurchaseManual() {
           data.keycode ??
             data.keyCode ??
             data.key ??
+          transaction.keycode ??
+          transaction.keyCode ??
             payment.keycode ??
             payment.keyCode ??
             payment.key ??
@@ -323,7 +333,12 @@ export default function PurchaseManual() {
             ""
         );
 
-        const rawAmount = data.amount ?? payment.amount ?? responseData.amount;
+        const rawAmount =
+          data.amount ??
+          transaction.amountPaid ??
+          transaction.amount ??
+          payment.amount ??
+          responseData.amount;
         const isSuccess =
           responseData.success === true ||
           responseData.status === true ||
@@ -340,6 +355,9 @@ export default function PurchaseManual() {
           manual: String(
             data.manualName ??
               data.manualTitle ??
+            transaction.courseTitle ??
+            transaction.manualName ??
+            transaction.manualTitle ??
               manual.title ??
               manual.courseTitle ??
               "Course Manual",
@@ -350,12 +368,14 @@ export default function PurchaseManual() {
               : undefined,
           ),
           reference: String(
-            data.paystackRef ??
+            data.transactionRef ??
+              transaction.transactionRef ??
+              transaction.reference ??
               data.reference ??
               payment.reference ??
               reference,
           ),
-          keycode: keycode || "GENERATED", // Fallback display if keycode is generated later
+          keycode,
         });
         
         window.history.replaceState({}, "", window.location.pathname);
@@ -394,8 +414,7 @@ export default function PurchaseManual() {
           </div>
           <h1 className="mt-3 text-base font-bold">Payment Confirmed</h1>
           <p className="mt-1 text-xs text-slate-500">
-            Your Paystack payment was successful. Your keycode has been
-            generated instantly.
+            Your Squad payment is confirmed. Your keycode is ready; your Email Clearance Pass will be sent to your registered email.
           </p>
         </section>
 
@@ -417,7 +436,7 @@ export default function PurchaseManual() {
               </span>
             </div>
             <div className="flex justify-between border-b border-slate-100 py-3">
-              <span className="text-slate-500">Paystack Ref</span>
+              <span className="text-slate-500">Squad Reference</span>
               <span className="font-mono font-semibold">
                 {confirmation.reference}
               </span>
@@ -509,10 +528,9 @@ export default function PurchaseManual() {
 
     try {
       const response = await axios.post(
-        studentApiUrl("/student/initializeTransaction"),
+        studentApiUrl("/transaction/initiate"),
         {
-        manualId: getManualId(paymentManual),
-          callback_url: `${window.location.origin}/purchase-manual/checkout-success`,
+          manualId: getManualId(paymentManual),
         },
         studentRequestConfig(token),
       );
@@ -520,18 +538,16 @@ export default function PurchaseManual() {
       const responseData = response.data as {
         data?: {
           manual?: Manual;
-          authorization_url?: string;
-          payment?: { authorization_url?: string };
+          checkout_url?: string;
         };
 
         manual?: Manual;
-        authorization_url?: string;
-        payment?: { authorization_url?: string };
+        checkout_url?: string;
       };
       
       const data = responseData.data ?? responseData;
       const authorizationUrl =
-        data.authorization_url ?? data.payment?.authorization_url ?? "";
+        data.checkout_url ?? "";
       setPaymentManual(data.manual ?? paymentManual);
 
       if (!authorizationUrl) {
@@ -563,7 +579,7 @@ export default function PurchaseManual() {
             Purchase Manual
           </h1>
           <p className="mt-2 text-sm text-slate-600">
-            Select a manual and pay securely via Paystack. Your keycode is
+            Select a manual and pay securely via Squad. Your keycode is
             generated instantly.
           </p>
         </div>
@@ -590,7 +606,7 @@ export default function PurchaseManual() {
               <div
                 className={`text-sm ${selected ? "text-slate-700 font-medium" : "text-slate-400"}`}
               >
-                Pay with Paystack
+                Pay with Squad
               </div>
             </div>
             <div className="flex-1 h-0.5 bg-slate-200" />
@@ -805,10 +821,10 @@ export default function PurchaseManual() {
             {selected && (
               <div className="bg-white rounded-xl shadow-sm p-6 mt-6">
                 <h3 className="text-lg font-semibold text-slate-800">
-                  Step 2 — Pay with Paystack
+                  Step 2 — Pay with Squad
                 </h3>
                 <p className="mt-2 text-sm text-slate-600">
-                  Secure payment powered by Paystack. Supports card, bank
+                  Secure payment powered by Squad. Supports card, bank
                   transfer, and USSD. Your keycode is issued immediately after
                   payment.
                 </p>
@@ -866,7 +882,7 @@ export default function PurchaseManual() {
                     onClick={handleOpenPayment}
                     className="w-full rounded-lg py-3 text-white font-medium bg-linear-to-r from-cyan-500 to-blue-500"
                   >
-                    Pay {getManualPrice(selected)} with Paystack
+                    Pay {getManualPrice(selected)} with Squad
                   </button>
                 </div>
 
@@ -889,7 +905,7 @@ export default function PurchaseManual() {
                 </li>
                 <li className="flex items-start gap-3">
                   <span className="text-slate-400">💳</span> Pay securely via
-                  Paystack
+                  Squad
                 </li>
                 <li className="flex items-start gap-3">
                   <span className="text-slate-400">🔑</span> Get your keycode

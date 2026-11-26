@@ -4,6 +4,7 @@ const Transaction = require('../models/transaction.model')
 const Withdrawal = require('../models/withdrawal.model')
 const crypto = require('crypto')
 const { getRepTier } = require('../util/tier')
+const { squadRequest } = require('../services/squadApi.service')
 const {
   getJson,
   setJson,
@@ -40,7 +41,7 @@ const repTransactions = async repId => {
     const ids = manuals.map(manual => manual._id)
     const transactions = await Transaction.find({
       manual: { $in: ids },
-      status: 'PAID'
+      status: { $in: ['SUCCESS', 'PAID'] }
     })
       .sort({ paymentDate: -1, createdAt: -1 })
       .populate('student', 'fullName matricNumber department level')
@@ -188,7 +189,7 @@ const students = async (req, res) => {
       const manualIds = manuals.map(manual => manual._id)
       const transactions = await Transaction.find({
         manual: { $in: manualIds },
-        status: 'PAID'
+        status: { $in: ['SUCCESS', 'PAID'] }
       })
         .select('student keycode dispatchStatus')
         .lean()
@@ -239,7 +240,7 @@ const settlement = async (req, res) => {
     
     const transactionRows = transactions.map(transaction => ({
       id: String(transaction._id),
-      paystackRef: transaction.reference,
+      transactionRef: transaction.transactionRef || transaction.reference,
       studentName: transaction.student?.fullName || '',
       matric: transaction.matricNumber,
       courseCode: transaction.courseCode,
@@ -304,9 +305,23 @@ const withdraw = async (req, res) => {
         .json({ message: 'Withdrawal amount exceeds your available balance.' })
     }
 
+    const squadMerchantId =
+      process.env.SQUAD_MERCHANT_ID ||
+      transactions
+        .map(transaction =>
+          transaction.gatewayResponse?.Body?.merchant_id ||
+          transaction.gatewayResponse?.data?.merchant_id
+        )
+        .find(Boolean)
+    if (!squadMerchantId) {
+      return res.status(503).json({
+        message: 'Squad merchant ID is required to initiate a representative withdrawal.'
+      })
+    }
+
     const withdrawal = await Withdrawal.create({
       representative: req.user._id,
-      reference: `WD-${crypto.randomBytes(5).toString('hex').toUpperCase()}`,
+      reference: `${squadMerchantId}_DMDASWD${crypto.randomBytes(8).toString('hex').toUpperCase()}`,
       amount,
       bankName: account.bankName,
       accountNumber: account.accountNumber,
@@ -314,7 +329,7 @@ const withdraw = async (req, res) => {
       status: 'Pending'
     })
 
-    if (!account.transferRecipientCode) {
+    if (!account.bankCode) {
       await Withdrawal.findByIdAndUpdate(withdrawal._id, {
         $set: { status: 'Failed' }
       })
@@ -324,37 +339,31 @@ const withdraw = async (req, res) => {
         .json({ message: 'Withdrawals are not configured for this settlement account.' })
     }
 
-    const transferResponse = await fetch('https://api.paystack.co/transfer', {
+    const transferData = await squadRequest('/payout/transfer', {
       method: 'POST',
-      headers: {
-        Authorization: `Bearer ${process.env.PAYSTACK_SECRET_KEY}`,
-        'Content-Type': 'application/json'
-      },
-      body: JSON.stringify({
-        source: 'balance',
-        amount: Math.round(amount * 100),
-        recipient: account.transferRecipientCode,
-        reason: `DMDAS representative withdrawal`,
-        reference: withdrawal.reference,
-        currency: 'NGN'
-      })
-    })
-    const transferData = await transferResponse.json()
-
-    if (!transferResponse.ok || !transferData.status) {
+      body: {
+        remark: 'DMDAS representative withdrawal',
+        bank_code: account.bankCode,
+        currency_id: 'NGN',
+        amount: String(amount),
+        account_number: account.accountNumber,
+        transaction_reference: withdrawal.reference,
+        account_name: account.accountName
+      }
+    }).catch(async error => {
       await Withdrawal.findByIdAndUpdate(withdrawal._id, {
         $set: { status: 'Failed' }
       })
       await invalidateRepPortal(req.user._id)
-      return res.status(502).json({
-        message: transferData.message || 'Paystack could not initiate the withdrawal.'
-      })
-    }
+      throw error
+    })
 
-    const transferStatus = String(transferData.data?.status || '').toLowerCase()
+    const transferStatus = String(
+      transferData.data?.transaction_status || transferData.data?.status || ''
+    ).toLowerCase()
     const updatedWithdrawal = await Withdrawal.findByIdAndUpdate(withdrawal._id, {
       $set: {
-        status: transferStatus === 'success' ? 'Completed' : 'Pending'
+        status: ['success', 'completed', 'approved'].includes(transferStatus) ? 'Completed' : 'Pending'
       }
     }, { new: true })
     await invalidateRepPortal(req.user._id)
@@ -463,7 +472,7 @@ const exportStudentsCsv = async (req, res) => {
 
     const query = {
       manual: { $in: manualIds },
-      status: 'PAID'
+      status: { $in: ['SUCCESS', 'PAID'] }
     }
     if (statusFilter === 'issued') query.keycode = { $exists: true, $ne: '' }
     if (statusFilter === 'claimed') query.dispatchStatus = 'CLAIMED'
@@ -492,7 +501,7 @@ const exportStudentsCsv = async (req, res) => {
 
     await Transaction.find(query)
       .sort({ paymentDate: -1, createdAt: -1 })
-      .select('student matricNumber manual courseCode reference keycode dispatchStatus status paymentDate date collectedAt createdAt')
+      .select('student matricNumber manual courseCode reference transactionRef keycode dispatchStatus status paymentDate date collectedAt createdAt')
       .populate('student', 'fullName matricNumber department level')
       .populate('manual', 'courseCode courseTitle')
       .lean()
@@ -505,9 +514,9 @@ const exportStudentsCsv = async (req, res) => {
           transaction.student?.level || '',
           transaction.courseCode || transaction.manual?.courseCode || '',
           transaction.manual?.courseTitle || '',
-          transaction.reference || '',
+          transaction.transactionRef || transaction.reference || '',
           transaction.keycode || '',
-          transaction.status === 'PAID' ? 'Paid' : transaction.status || '',
+          ['SUCCESS', 'PAID'].includes(transaction.status) ? 'Paid' : transaction.status || '',
           transaction.dispatchStatus === 'CLAIMED' ? 'Claimed' : 'Issued',
           transaction.paymentDate || transaction.createdAt || transaction.date || '',
           transaction.collectedAt || ''

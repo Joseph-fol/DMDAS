@@ -96,14 +96,14 @@ function normalizeManual(record: Record<string, unknown>): Manual {
       getNestedString(record, ["studentId", "matricNumber", "student_id", "matric"]) ||
       getNestedString(nestedStudent, ["studentId", "matricNumber", "matric"]) ||
       "N/A",
-    paystackRef:
+    transactionRef:
       getNestedString(record, [
-        "paystackRef",
+        "transactionRef",
+        "transaction_ref",
         "reference",
         "transactionReference",
-        "paystack_reference",
       ]) ||
-      getNestedString(nestedPayment, ["reference", "paystackRef"]) ||
+      getNestedString(nestedPayment, ["reference", "transactionRef"]) ||
       "N/A",
   };
 }

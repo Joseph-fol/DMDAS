@@ -68,9 +68,6 @@ let userSchema = mongoose.Schema({
         bankName: { type: String, trim: true, default: null },
         accountName: { type: String, trim: true, default: null },
         bankCode: { type: String, trim: true, default: null },
-        subaccountCode: { type: String, trim: true, default: null },
-        subaccountId: { type: Number, default: null },
-        transferRecipientCode: { type: String, trim: true, default: null }
     },
     
     subscriptionTier: {
