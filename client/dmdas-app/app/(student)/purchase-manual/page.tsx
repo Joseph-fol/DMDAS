@@ -79,11 +79,6 @@ function formatCurrency(n: number | string | undefined | null) {
     const parsed = parseFloat(n.replace(/[^0-9.-]+/g, ""));
     return isNaN(parsed) ? n : `₦${parsed.toLocaleString()}`;
   }
-  if (!keycode) {
-    throw new Error(
-      "Payment was confirmed, but the keycode is not available yet. Check your purchased manuals shortly.",
-    );
-  }
   return `₦${n.toLocaleString()}`;
 }
 
@@ -348,6 +343,12 @@ export default function PurchaseManual() {
           throw new Error(
             (responseData.message as string) ||
               "Payment could not be confirmed. Please check your transaction history."
+          );
+        }
+
+        if (!keycode) {
+          throw new Error(
+            "Payment was confirmed, but the keycode is not available yet. Check your purchased manuals shortly.",
           );
         }
 
