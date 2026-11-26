@@ -4,7 +4,7 @@
 import axios from 'axios';
 import { Check, CreditCard, KeyRound } from 'lucide-react';
 import { useRouter, useSearchParams } from 'next/navigation';
-import { Suspense, useEffect, useRef, useState } from 'react';
+import { Suspense, useEffect, useState } from 'react';
 import {
   getString,
   isRecord,
@@ -20,6 +20,9 @@ type PaymentDetails = {
   keycode: string;
 };
 
+const maxAutomaticRetries = 4;
+const retryDelayMs = 3000;
+
 function VerifyCheckoutContent() {
   const router = useRouter();
   const searchParams = useSearchParams();
@@ -27,21 +30,19 @@ function VerifyCheckoutContent() {
     searchParams.get('transaction_ref') ||
     searchParams.get('reference') ||
     searchParams.get('trxref');
-  const [status, setStatus] = useState<'verifying' | 'verified' | 'failed'>(
+  const [status, setStatus] = useState<'verifying' | 'pending' | 'verified' | 'failed'>(
     reference ? 'verifying' : 'failed',
   );
+  const [verificationAttempt, setVerificationAttempt] = useState(0);
   const [failureMessage, setFailureMessage] = useState('');
   const [details, setDetails] = useState<PaymentDetails | null>(null);
   const [copied, setCopied] = useState(false);
-  const apiDispatched = useRef(false);
 
   useEffect(() => {
-    if (!reference || apiDispatched.current) {
-      return;
-    }
+    if (!reference) return;
 
-    apiDispatched.current = true;
-
+    let active = true;
+    let retryTimeout: number | undefined;
     const token = sessionStorage.getItem('token');
 
     axios
@@ -50,6 +51,8 @@ function VerifyCheckoutContent() {
         studentRequestConfig(token),
       )
       .then((response) => {
+        if (!active) return;
+
         const responseData = isRecord(response.data) ? response.data : {};
         const data = isRecord(responseData.data) ? responseData.data : responseData;
         const transaction = isRecord(data.transaction) ? data.transaction : {};
@@ -67,6 +70,27 @@ function VerifyCheckoutContent() {
         )
           .trim()
           .toLowerCase();
+
+        if (
+          response.status === 202 ||
+          ['pending', 'processing'].includes(paymentStatus)
+        ) {
+          setFailureMessage(
+            getString(
+              responseData,
+              ['message'],
+              'Squad is still processing your payment.',
+            ),
+          );
+          setStatus('pending');
+          if (verificationAttempt < maxAutomaticRetries) {
+            retryTimeout = window.setTimeout(
+              () => setVerificationAttempt((attempt) => attempt + 1),
+              retryDelayMs,
+            );
+          }
+          return;
+        }
 
         const keycode = getString(
           data,
@@ -139,6 +163,8 @@ function VerifyCheckoutContent() {
         setStatus('verified');
       })
       .catch((error) => {
+        if (!active) return;
+
         console.error('Axios Fetch Error:', error);
         const errorResponseData =
           axios.isAxiosError(error) && isRecord(error.response?.data)
@@ -153,7 +179,20 @@ function VerifyCheckoutContent() {
         );
         setStatus('failed');
       });
-  }, [reference]);
+
+    return () => {
+      active = false;
+      if (retryTimeout !== undefined) {
+        window.clearTimeout(retryTimeout);
+      }
+    };
+  }, [reference, verificationAttempt]);
+
+  const handleRetryVerification = () => {
+    setFailureMessage('');
+    setStatus('verifying');
+    setVerificationAttempt((attempt) => attempt + 1);
+  };
 
   const handleCopy = async () => {
     if (!details?.keycode) return;
@@ -194,6 +233,30 @@ function VerifyCheckoutContent() {
               <span>Generating keycode.....</span>
             </p>
           </div>
+        </div>
+      )}
+
+      {status === 'pending' && (
+        <div className="w-full max-w-md rounded-lg border border-amber-200 bg-white p-6 text-center shadow-sm">
+          <div className="mx-auto flex h-12 w-12 items-center justify-center rounded-full bg-amber-100">
+            <CreditCard className="h-6 w-6 text-amber-700" />
+          </div>
+          <h1 className="mt-4 text-lg font-bold text-amber-800">Payment is still processing</h1>
+          <p className="mt-2 text-sm text-gray-600">
+            {failureMessage} We’ll keep checking. Please don’t make another payment.
+          </p>
+          {verificationAttempt >= maxAutomaticRetries && (
+            <p className="mt-2 text-xs text-gray-500">
+              Squad has not confirmed the payment yet. You can check again shortly.
+            </p>
+          )}
+          <button
+            type="button"
+            onClick={handleRetryVerification}
+            className="mt-5 w-full rounded-lg bg-[#ed174b] px-4 py-3 text-sm font-bold text-white transition hover:bg-[#d91445]"
+          >
+            Check payment again
+          </button>
         </div>
       )}
 

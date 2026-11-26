@@ -385,6 +385,12 @@ const verifyPayment = (req, res) => {
               throw createHttpError("Transaction was not successful.", 400);
             });
           }
+          if (["pending", "processing"].includes(transactionStatus)) {
+            return {
+              pending: true,
+              message: "Squad is still processing this payment.",
+            };
+          }
           if (!["success", "processed"].includes(transactionStatus)) {
             throw createHttpError("Transaction was not successful.", 400);
           }
@@ -400,7 +406,17 @@ const verifyPayment = (req, res) => {
           });
         });
     })
-    .then(({ transaction, fulfilledNow }) => {
+    .then((verification) => {
+      if (verification.pending) {
+        return res.status(202).json({
+          success: true,
+          status: "Pending",
+          message: verification.message,
+          transactionRef,
+        });
+      }
+
+      const { transaction, fulfilledNow } = verification;
       const completion = fulfilledNow
         ? invalidatePaymentCaches(transaction)
             .then(() => populateFulfilledTransaction(transactionRef))
