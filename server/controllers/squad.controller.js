@@ -277,7 +277,7 @@ const initializeTransaction = (req, res) => {
             payment_channels: ["transfer", "card", "bank", "ussd"],
             pass_charge: true,
             metadata,
-            webhook_url: process.env.SQUAD_WEBHOOK_URL,
+            // webhook_url: process.env.SQUAD_WEBHOOK_URL,
           };
 
           return squadRequest("/transaction/initiate", {
