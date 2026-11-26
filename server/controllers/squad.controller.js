@@ -21,7 +21,7 @@ const generateTransactionRef = () =>
   `DMDAS${Date.now().toString(36)}${crypto.randomBytes(8).toString("hex")}`.toUpperCase();
 
 const generateKeycode = () =>
-  `DM-${crypto.randomInt(100000, 1000000)}`;
+  `DM-${crypto.randomInt(1000, 10000)}`;
 
 const createHttpError = (message, statusCode) => {
   const error = new Error(message);
