@@ -377,7 +377,7 @@ const verifyPayment = (req, res) => {
         .then((squadResponse) => {
           const paymentData = squadResponse.data || {};
           const transactionStatus = String(paymentData.transaction_status || "").toLowerCase();
-          if (squadResponse.status !== 200) {
+          if (Number(squadResponse.status) !== 200) {
             throw createHttpError("Squad could not verify this transaction.", 502);
           }
           if (["failed", "abandoned"].includes(transactionStatus)) {

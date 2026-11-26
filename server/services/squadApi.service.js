@@ -28,7 +28,10 @@ const squadRequest = (path, { method = "GET", body } = {}) => {
         throw error;
       }
 
-      return payload;
+      return {
+        ...payload,
+        status: payload?.status ?? response.status,
+      };
     }),
   );
 };

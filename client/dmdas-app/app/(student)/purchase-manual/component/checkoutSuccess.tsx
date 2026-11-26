@@ -30,6 +30,7 @@ function VerifyCheckoutContent() {
   const [status, setStatus] = useState<'verifying' | 'verified' | 'failed'>(
     reference ? 'verifying' : 'failed',
   );
+  const [failureMessage, setFailureMessage] = useState('');
   const [details, setDetails] = useState<PaymentDetails | null>(null);
   const [copied, setCopied] = useState(false);
   const apiDispatched = useRef(false);
@@ -95,6 +96,13 @@ function VerifyCheckoutContent() {
               .includes('successfully processed'));
 
         if (!backendSuccess) {
+          setFailureMessage(
+            getString(
+              responseData,
+              ['message'],
+              'Payment verification did not return a successful result.',
+            ),
+          );
           setStatus('failed');
           return;
         }
@@ -132,6 +140,17 @@ function VerifyCheckoutContent() {
       })
       .catch((error) => {
         console.error('Axios Fetch Error:', error);
+        const errorResponseData =
+          axios.isAxiosError(error) && isRecord(error.response?.data)
+            ? error.response.data
+            : {};
+        setFailureMessage(
+          getString(
+            errorResponseData,
+            ['message'],
+            error instanceof Error ? error.message : 'Unable to verify this payment.',
+          ),
+        );
         setStatus('failed');
       });
   }, [reference]);
@@ -270,7 +289,10 @@ function VerifyCheckoutContent() {
         <div className="w-full max-w-md rounded-lg border bg-white p-6 text-center shadow-sm">
           <h1 className="text-md font-bold text-red-600">Payment Verification Failed !!</h1>
           <p className="mt-2 text-sm text-gray-500">
-            Could not verify payment reference or retrieve keycode.
+            {failureMessage ||
+              (reference
+                ? 'Could not verify payment reference or retrieve keycode.'
+                : 'No payment reference was returned by Squad.')}
           </p>
         </div>
       )}
