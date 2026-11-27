@@ -314,6 +314,7 @@ const withdraw = async (req, res) => {
         account_number: accountNumber
       }
     })
+    
     const verifiedAccountName = String(accountLookup.data?.account_name || '').trim()
     if (!verifiedAccountName) {
       return res.status(422).json({

@@ -27,6 +27,7 @@ const sendPaymentConfirmationEmail = async ({
         minimumFractionDigits: 2,
         maximumFractionDigits: 2,
     })}`;
+    
     const formattedDate = new Date(paymentDate).toLocaleString("en-NG", {
         dateStyle: "medium",
         timeStyle: "short",

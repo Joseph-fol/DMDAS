@@ -239,6 +239,7 @@ export async function lookupKeycode(code: string): Promise<{
     `/api/keycode/verify${query}`,
     { method: 'GET' }
   );
+  
   if ("data" in response && response.data) {
     return { match: response.data, awaitingPickup: [] };
   }
