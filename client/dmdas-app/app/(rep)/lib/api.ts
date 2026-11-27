@@ -11,11 +11,11 @@ import {
   WithdrawalRecord,
 } from '@/types/portal';
 
+import { apiBaseUrl } from '@/app/lib/apiUrl';
+
 // Base URL of YOUR personal backend
-// Set in .env.local: NEXT_PUBLIC_API_URL=http://localhost:8000
-export const API_BASE_URL = (
-  process.env.NEXT_PUBLIC_API_URL || 'http://localhost:8000'
-).replace(/\/$/, '');
+// Set in .env.local: NEXT_PUBLIC_API_URL=http://localhost:5142
+export const API_BASE_URL = apiBaseUrl;
 
 // Helper to get auth token if user stores it in localStorage
 function getAuthHeaders(): HeadersInit {
