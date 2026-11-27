@@ -19,6 +19,7 @@ router.get("/students", verifyToken, isRep, overview.students);
 router.get("/students/export", verifyToken, isRep, overview.exportStudentsCsv);
 router.get("/settlement", verifyToken, isRep, overview.settlement);
 router.post("/settlement/withdraw", verifyToken, isRep, overview.withdraw);
+router.post("/rep/withdraw", verifyToken, isRep, overview.withdraw);
 router.get("/reports", verifyToken, isRep, overview.reports);
 router.get("/history", verifyToken, isRep, overview.history);
 router.get("/messages", verifyToken, isRep, overview.messages);

@@ -273,7 +273,7 @@ export async function getSettlementData(): Promise<SettlementSummary> {
 }
 
 export async function requestWithdrawal(amount: number): Promise<WithdrawalRecord> {
-  return apiRequest<WithdrawalRecord>('/api/settlement/withdraw', {
+  return apiRequest<WithdrawalRecord>('/api/rep/withdraw', {
     method: 'POST',
     body: JSON.stringify({ amount }),
   });

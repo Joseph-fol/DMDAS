@@ -180,14 +180,12 @@ export default function KeycodeVerificationPage() {
                 <span className="text-[11px] font-bold text-slate-400 tracking-wider uppercase">
                   Keycode Match Found
                 </span>
-                <span className={`inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-semibold border ${
-                  matchedItem.status === 'Collected'
+                <span className={`inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-semibold border ${matchedItem.status === 'Collected'
                     ? 'bg-emerald-50 text-emerald-700 border-emerald-200'
                     : 'bg-sky-50 text-sky-600 border-sky-100/60'
-                }`}>
-                  <span className={`w-1.5 h-1.5 rounded-full ${
-                    matchedItem.status === 'Collected' ? 'bg-emerald-500' : 'bg-sky-500'
-                  }`} />
+                  }`}>
+                  <span className={`w-1.5 h-1.5 rounded-full ${matchedItem.status === 'Collected' ? 'bg-emerald-500' : 'bg-sky-500'
+                    }`} />
                   {matchedItem.status}
                 </span>
               </div>
@@ -274,7 +272,7 @@ export default function KeycodeVerificationPage() {
 
               <div className="bg-white p-3.5 rounded-xl border border-slate-100">
                 <span className="text-[11px] font-medium text-slate-400 block">
-                  Squad Reference
+                  Payment Reference
                 </span>
                 <span className="text-xs font-mono font-semibold text-slate-700 block mt-0.5">
                   {matchedItem.transactionRef}
@@ -344,7 +342,7 @@ export default function KeycodeVerificationPage() {
                 <tr className="border-b border-slate-100 text-slate-400 font-bold uppercase tracking-wider text-[11px]">
                   <th className="py-3 pr-4">Student</th>
                   <th className="py-3 px-4">Manual</th>
-                  <th className="py-3 px-4">Squad Reference</th>
+                  <th className="py-3 px-4">Payment Reference</th>
                   <th className="py-3 px-4">Amount</th>
                   <th className="py-3 px-4">Status</th>
                 </tr>

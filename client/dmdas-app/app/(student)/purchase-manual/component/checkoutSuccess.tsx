@@ -27,6 +27,9 @@ function VerifyCheckoutContent() {
   const router = useRouter();
   const searchParams = useSearchParams();
   const reference =
+    searchParams.get('txnref') ||
+    searchParams.get('txn_ref') ||
+    searchParams.get('transactionRef') ||
     searchParams.get('transaction_ref') ||
     searchParams.get('reference') ||
     searchParams.get('trxref');
@@ -47,7 +50,7 @@ function VerifyCheckoutContent() {
 
     axios
       .get(
-        studentApiUrl(`/transaction/verify/${encodeURIComponent(reference)}`),
+        studentApiUrl(`/payments/verify/${encodeURIComponent(reference)}`),
         studentRequestConfig(token),
       )
       .then((response) => {
@@ -79,7 +82,7 @@ function VerifyCheckoutContent() {
             getString(
               responseData,
               ['message'],
-              'Squad is still processing your payment.',
+              'Interswitch is still processing your payment.',
             ),
           );
           setStatus('pending');
@@ -220,7 +223,7 @@ function VerifyCheckoutContent() {
 
           <h1 className="mt-5 text-[20px] font-bold text-[#071b3a]">Processing Payment</h1>
           <p className="mx-auto mt-1 max-w-61.25 text-sm leading-4.25 text-[#607492]">
-            Confirming your payment with Squad. Please wait...
+            Confirming your payment with Interswitch. Please wait...
           </p>
 
           <div className="mt-5 space-y-2 text-left text-sm">
@@ -247,7 +250,7 @@ function VerifyCheckoutContent() {
           </p>
           {verificationAttempt >= maxAutomaticRetries && (
             <p className="mt-2 text-xs text-gray-500">
-              Squad has not confirmed the payment yet. You can check again shortly.
+              Interswitch has not confirmed the payment yet. You can check again shortly.
             </p>
           )}
           <button
@@ -298,7 +301,7 @@ function VerifyCheckoutContent() {
                 <span className="font-medium text-[#0d1b2a]">₦{details.amount.toLocaleString()}</span>
               </div>
               <div className="flex items-center justify-between px-4 py-3">
-                <span className="font-medium text-[#495d73]">Squad Reference</span>
+                <span className="font-medium text-[#495d73]">Payment Reference</span>
                 <span className="max-w-[58%] truncate font-medium text-[#0d1b2a]">
                   {details.reference}
                 </span>
@@ -355,7 +358,7 @@ function VerifyCheckoutContent() {
             {failureMessage ||
               (reference
                 ? 'Could not verify payment reference or retrieve keycode.'
-                : 'No payment reference was returned by Squad.')}
+                : 'No payment reference was returned by Interswitch.')}
           </p>
         </div>
       )}

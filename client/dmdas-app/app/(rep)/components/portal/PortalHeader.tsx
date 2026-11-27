@@ -31,7 +31,7 @@ export default function PortalHeader({ onOpenMobileMenu }: PortalHeaderProps) {
   const [notifications, setNotifications] = useState([
     {
       id: '1',
-      title: 'Payment confirmed via Squad',
+      title: 'Payment confirmed via Interswitch',
       subtitle: 'Michael O. · CSC401',
       time: '16:02 today',
       unread: true,

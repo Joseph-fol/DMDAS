@@ -41,7 +41,7 @@ export default function HistoryPage() {
         </h2>
         <div className="flex flex-col sm:flex-row sm:items-center gap-3 sm:justify-between">
           <p className="text-sm text-slate-500">
-            All Squad-confirmed payments and keycode events.
+            All Interswitch-confirmed payments and keycode events.
           </p>
           <button
             type="button"

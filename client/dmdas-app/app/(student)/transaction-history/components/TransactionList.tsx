@@ -116,7 +116,7 @@ export default function TransactionList({
                     Payment Details
                   </h4>
                   <div className="space-y-3 text-xs">
-                    <Detail label="Squad Reference" value={tx.transactionRef} />
+                    <Detail label="Payment Reference" value={tx.transactionRef} />
                     <Detail label="Channel" value={tx.channel} />
                     <Detail label="Date" value={`${tx.date} • ${tx.time}`} />
                     <Detail

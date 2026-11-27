@@ -120,7 +120,7 @@ export default function ReportsPage() {
               ₦{data.grossSales.toLocaleString()}
             </span>
             <span className="text-[11px] text-slate-400 block mt-1">
-              Squad payments
+              Interswitch payments
             </span>
           </div>
           <div className="w-8 h-8 rounded-lg bg-amber-50 text-amber-600 flex items-center justify-center shrink-0">

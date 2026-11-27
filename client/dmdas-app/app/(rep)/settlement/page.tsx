@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useRef } from 'react';
 import {
   CreditCard,
   Building,
@@ -31,6 +31,7 @@ export default function SettlementPage() {
   const [accountModalOpen, setAccountModalOpen] = useState(false);
   const [updatingAccount, setUpdatingAccount] = useState(false);
   const [resolvingAccount, setResolvingAccount] = useState(false);
+  const [loadingBanks, setLoadingBanks] = useState(false);
   const [banks, setBanks] = useState<Array<{ name: string; code: string }>>([]);
   const [accountForm, setAccountForm] = useState<BankAccount>({
     accountName: '',
@@ -38,6 +39,7 @@ export default function SettlementPage() {
     accountNumber: '',
     isVerified: true,
   });
+  const lastResolvedKeyRef = useRef('');
 
   const loadData = async () => {
     try {
@@ -55,27 +57,51 @@ export default function SettlementPage() {
     loadData();
   }, []);
 
-  useEffect(() => {
-    if (!accountModalOpen || banks.length > 0) return;
+  const openAccountModal = () => {
+    lastResolvedKeyRef.current = '';
+    setAccountModalOpen(true);
+    if (banks.length === 0 && !loadingBanks) {
+      setLoadingBanks(true);
+      getBanks()
+        .then((loadedBanks) => {
+          setBanks(loadedBanks);
+          setAccountForm((current) => {
+            if (!current.bankName || current.bankCode) return current;
+            const matchedBank = loadedBanks.find(
+              (bank) => bank.name.toLowerCase() === current.bankName.trim().toLowerCase(),
+            );
+            return matchedBank ? { ...current, bankCode: matchedBank.code } : current;
+          });
+        })
+        .catch((err: unknown) => {
+          showToast(err instanceof Error ? err.message : 'Unable to load banks', 'error');
+        })
+        .finally(() => {
+          setLoadingBanks(false);
+        });
+    }
+  };
 
-    getBanks()
-      .then(setBanks)
-      .catch((err: any) => {
-        showToast(err.message || 'Unable to load banks', 'error');
-      });
-  }, [accountModalOpen, banks.length, showToast]);
-
   useEffect(() => {
+    const bankIdentifier = accountForm.bankCode || accountForm.bankName;
     if (
       !accountModalOpen ||
       accountForm.accountNumber.length !== 10 ||
-      !accountForm.bankName
+      !bankIdentifier
     ) {
       return;
     }
 
+    const lookupKey = `${bankIdentifier}:${accountForm.accountNumber}`;
+    if (lastResolvedKeyRef.current === lookupKey) {
+      return;
+    }
+    lastResolvedKeyRef.current = lookupKey;
+
     let cancelled = false;
     const resolve = async () => {
+      await Promise.resolve();
+      if (cancelled) return;
       setResolvingAccount(true);
       try {
         const resolvedAccount = await resolveAccountDetails(
@@ -84,20 +110,25 @@ export default function SettlementPage() {
           accountForm.bankCode,
         );
         if (!cancelled) {
+          lastResolvedKeyRef.current = `${resolvedAccount.bankCode || resolvedAccount.bankName}:${resolvedAccount.accountNumber}`;
           setAccountForm((current) => ({
             ...current,
             ...resolvedAccount,
             isVerified: true,
           }));
         }
-      } catch (err: any) {
+      } catch (err: unknown) {
         if (!cancelled) {
+          lastResolvedKeyRef.current = '';
           setAccountForm((current) => ({
             ...current,
             accountName: '',
             isVerified: false,
           }));
-          showToast(err.message || 'Unable to verify this account', 'error');
+          showToast(
+            err instanceof Error ? err.message : 'Unable to verify this account',
+            'error',
+          );
         }
       } finally {
         if (!cancelled) setResolvingAccount(false);
@@ -200,7 +231,7 @@ export default function SettlementPage() {
             ₦{data.grossSales.toLocaleString()}
           </div>
           <p className="text-xs text-slate-400 mt-1 font-medium">
-            All Squad-confirmed student payments
+            All Interswitch-confirmed student payments
           </p>
           <span className="text-[11px] text-slate-400 block mt-2">
             {data.totalTransactions} transactions
@@ -253,12 +284,13 @@ export default function SettlementPage() {
               Settlement Account
             </h3>
             <p className="text-xs text-slate-400 mt-0.5">
-              Your registered bank account for withdrawals from Squad.
+              Your registered bank account for withdrawals via Interswitch.
             </p>
           </div>
 
           <button
-            onClick={() => setAccountModalOpen(true)}
+            type="button"
+            onClick={openAccountModal}
             className="px-3 py-1.5 border border-slate-200 text-[#E1193E] hover:bg-red-50/60 rounded-xl text-xs font-semibold transition-colors self-start sm:self-auto"
           >
             Update Account
@@ -286,7 +318,7 @@ export default function SettlementPage() {
           </div>
 
           <div className="text-left sm:text-right text-xs text-slate-500">
-            <p className="font-semibold text-slate-700">Settlement via Squad</p>
+            <p className="font-semibold text-slate-700">Settlement via Interswitch</p>
             <p className="text-slate-400 text-[11px] mt-0.5">Instant to next business day</p>
           </div>
         </div>
@@ -352,7 +384,7 @@ export default function SettlementPage() {
           <table className="w-full text-left border-collapse text-xs">
             <thead>
               <tr className="border-b border-slate-100 text-slate-400 font-bold uppercase tracking-wider text-[11px]">
-                <th className="py-3 pr-4">Squad Reference</th>
+                <th className="py-3 pr-4">Payment Reference</th>
                 <th className="py-3 px-4">Student</th>
                 <th className="py-3 px-4">Manual</th>
                 <th className="py-3 px-4">Amount</th>
@@ -475,15 +507,22 @@ export default function SettlementPage() {
       {/* Update Bank Modal */}
       {accountModalOpen && (
         <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-900/40 backdrop-blur-xs">
-          <div className="bg-white rounded-2xl max-w-md w-full p-6 shadow-2xl border border-slate-100 animate-in zoom-in-95 duration-150">
+          <div
+            role="dialog"
+            aria-modal="true"
+            aria-labelledby="update-account-modal-title"
+            className="bg-white rounded-2xl max-w-md w-full p-6 shadow-2xl border border-slate-100 animate-in zoom-in-95 duration-150"
+          >
             <div className="flex items-center justify-between pb-3 border-b border-slate-100">
               <div className="flex items-center gap-2">
                 <Building className="w-5 h-5 text-[#E1193E]" />
-                <h3 className="text-base font-bold text-slate-900">
+                <h3 id="update-account-modal-title" className="text-base font-bold text-slate-900">
                   Update Settlement Account
                 </h3>
               </div>
               <button
+                type="button"
+                aria-label="Close update settlement account modal"
                 onClick={() => setAccountModalOpen(false)}
                 className="p-1 rounded-lg text-slate-400 hover:text-slate-600"
               >
@@ -491,26 +530,35 @@ export default function SettlementPage() {
               </button>
             </div>
 
-            <form onSubmit={handleUpdateAccount} className="mt-4 space-y-4">
+            <form onSubmit={handleUpdateAccount} aria-labelledby="update-account-modal-title" className="mt-4 space-y-4">
               <div>
-                <label className="block text-xs font-semibold text-slate-700 mb-1">
+                <label htmlFor="settlement-bank-name" className="block text-xs font-semibold text-slate-700 mb-1">
                   Bank Name
                 </label>
                 <select
+                  id="settlement-bank-name"
+                  name="bankName"
                   value={accountForm.bankName}
-                  onChange={(e) => setAccountForm({
-                    ...accountForm,
-                    bankName: e.target.value,
-                    bankCode: banks.find((bank) => bank.name === e.target.value)?.code,
-                    accountName: '',
-                    isVerified: false,
-                  })}
+                  disabled={loadingBanks}
+                  onChange={(e) => {
+                    lastResolvedKeyRef.current = '';
+                    const selectedBank = banks.find((bank) => bank.name === e.target.value);
+                    setAccountForm({
+                      ...accountForm,
+                      bankName: e.target.value,
+                      bankCode: selectedBank?.code,
+                      accountName: '',
+                      isVerified: false,
+                    });
+                  }}
                   className="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 text-slate-900 text-xs bg-white focus:outline-none focus:ring-2 focus:ring-red-100 focus:border-[#E1193E]"
                   required
                 >
-                  <option value="">Select a bank</option>
+                  <option value="">
+                    {loadingBanks ? 'Loading banks...' : 'Select a bank'}
+                  </option>
                   {banks.map((bank) => (
-                    <option key={bank.code} value={bank.name}>
+                    <option key={`${bank.code}-${bank.name}`} value={bank.name}>
                       {bank.name}
                     </option>
                   ))}
@@ -518,19 +566,25 @@ export default function SettlementPage() {
               </div>
 
               <div>
-                <label className="block text-xs font-semibold text-slate-700 mb-1">
+                <label htmlFor="settlement-account-number" className="block text-xs font-semibold text-slate-700 mb-1">
                   Account Number
                 </label>
                 <input
+                  id="settlement-account-number"
+                  name="accountNumber"
                   type="text"
+                  inputMode="numeric"
                   maxLength={10}
                   value={accountForm.accountNumber}
-                  onChange={(e) => setAccountForm({
-                    ...accountForm,
-                    accountNumber: e.target.value.replace(/\D/g, '').slice(0, 10),
-                    accountName: '',
-                    isVerified: false,
-                  })}
+                  onChange={(e) => {
+                    lastResolvedKeyRef.current = '';
+                    setAccountForm({
+                      ...accountForm,
+                      accountNumber: e.target.value.replace(/\D/g, '').slice(0, 10),
+                      accountName: '',
+                      isVerified: false,
+                    });
+                  }}
                   placeholder="0123456789"
                   className="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 text-slate-900 text-xs font-mono focus:outline-none focus:ring-2 focus:ring-red-100 focus:border-[#E1193E]"
                   required
@@ -538,17 +592,26 @@ export default function SettlementPage() {
               </div>
 
               <div>
-                <label className="block text-xs font-semibold text-slate-700 mb-1">
+                <label htmlFor="settlement-account-holder" className="block text-xs font-semibold text-slate-700 mb-1">
                   Account Holder Name
                 </label>
                 <input
+                  id="settlement-account-holder"
+                  name="accountName"
                   type="text"
                   value={accountForm.accountName}
                   readOnly
+                  aria-live="polite"
                   placeholder={resolvingAccount ? 'Verifying account...' : 'Account name appears after verification'}
                   className="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 text-slate-900 text-xs uppercase focus:outline-none focus:ring-2 focus:ring-red-100 focus:border-[#E1193E]"
                   required
                 />
+                {resolvingAccount && (
+                  <p role="status" className="mt-1 flex items-center gap-1.5 text-[11px] text-slate-500">
+                    <Loader2 className="w-3 h-3 animate-spin" />
+                    <span>Verifying account with Interswitch...</span>
+                  </p>
+                )}
               </div>
 
               <div className="pt-2 flex items-center justify-end gap-2.5">
