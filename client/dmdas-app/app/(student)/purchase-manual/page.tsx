@@ -319,7 +319,6 @@ export default function PurchaseManual() {
   
   const verifyPaymentOnBackend = useCallback(
     async (reference: string, fallbackManual?: Manual | null) => {
-      await Promise.resolve();
       setIsConfirmingPayment(true);
       setPaymentError("");
 
@@ -467,7 +466,7 @@ export default function PurchaseManual() {
       query.get("trxref");
     if (!reference || query.get("status") === "cancelled") return;
 
-    void verifyPaymentOnBackend(reference);
+    void Promise.resolve().then(() => verifyPaymentOnBackend(reference));
   }, [verifyPaymentOnBackend]);
 
 
