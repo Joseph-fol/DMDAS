@@ -68,6 +68,13 @@ const DEFAULT_CHIPS = [
   "How do I check my Digital Keycode?",
 ];
 
+let messageCounter = 0;
+
+function nextMessageId(prefix: ChatRole): string {
+  messageCounter += 1;
+  return `${prefix}-${messageCounter}`;
+}
+
 function inferRoleFromPath(pathname: string | null): "rep" | "student" | "visitor" {
   if (!pathname) return "visitor";
   if (REP_ROUTE_PREFIXES.some((prefix) => pathname.startsWith(prefix))) {
@@ -181,7 +188,7 @@ export default function DmdasAiAssistant() {
     if (!trimmed || isLoading) return;
 
     const userMsg: ChatMessage = {
-      id: `user-${Date.now()}`,
+      id: nextMessageId("user"),
       role: "user",
       text: trimmed,
     };
@@ -246,7 +253,7 @@ export default function DmdasAiAssistant() {
       setMessages((prev) => [
         ...prev,
         {
-          id: `assistant-${Date.now()}`,
+          id: nextMessageId("assistant"),
           role: "assistant",
           text: replyText,
           actionNotice,
