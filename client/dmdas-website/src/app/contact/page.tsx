@@ -23,7 +23,11 @@ export default function ContactPage() {
     setSubmitError("");
 
     try {
-      const response = await fetch("https://dmdas.vercel.app/api/sendFeedback", {
+      const apiBaseUrl = (process.env.NEXT_PUBLIC_API_URL || "")
+        .trim()
+        .replace(/\/+$/, "")
+        .replace(/\/api$/, "");
+      const response = await fetch(`${apiBaseUrl}/api/sendFeedback`, {
         method: "POST",
         headers: {
           "Content-Type": "application/json",
