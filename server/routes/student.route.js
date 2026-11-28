@@ -10,13 +10,12 @@ const {
   verifyPayment,
   getTransactionHistory,
   getPurchasedManuals,
-handleInterswitchWebhook,
+  handleInterswitchWebhook,
 } = require("../controllers/interswitch.controller");
 
 const idempotency = require("../middleware/idempotency");
 
 const { paymentLimiter } = require("../middleware/ratelimiter")
-
 router.post("/payments/initiate", paymentLimiter, verifyToken, isStudent, idempotency(), initializeTransaction);
 router.get("/payments/verify/:transactionRef", verifyToken, verifyPayment);
 router.post("/student/initializeTransaction", paymentLimiter, verifyToken, idempotency(), initializeTransaction);

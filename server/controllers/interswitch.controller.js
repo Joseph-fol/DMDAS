@@ -18,7 +18,7 @@ const { verifyWebCheckoutTransaction } = require("../services/interswitchApi.ser
 const successfulStatuses = ["SUCCESS", "PAID"];
 
 const generateTransactionRef = () =>
-  `DMDAS${Date.now().toString(36)}${crypto.randomBytes(8).toString("hex")}`.toUpperCase();
+  `DMDAS-${Date.now().toString(36)}${crypto.randomBytes(8).toString("hex")}`.toUpperCase();
 
 const generateKeycode = () => `DM-${crypto.randomInt(1000, 10000)}`;
 
@@ -33,9 +33,9 @@ const getCheckoutConfig = () => {
   const payItemId = String(process.env.INTERSWITCH_PAY_ITEM_ID || "").trim();
   const redirectUrl = String(
     process.env.INTERSWITCH_REDIRECT_URL ||
-      (process.env.FRONTEND_URL
-        ? `${process.env.FRONTEND_URL.replace(/\/+$/, "")}/purchase-manual/checkout-success`
-        : ""),
+    (process.env.FRONTEND_URL
+      ? `${process.env.FRONTEND_URL.replace(/\/+$/, "")}/purchase-manual/checkout-success`
+      : ""),
   ).trim();
 
   if (!merchantCode || !payItemId) {
@@ -189,19 +189,19 @@ const formatPaymentResponse = (transaction) => {
 const fulfillTransaction = ({ transactionRef, transaction, fulfilledNow }) => {
   const completion = fulfilledNow
     ? invalidatePaymentCaches(transaction)
-        .then(() => populateFulfilledTransaction(transactionRef))
-        .then((populatedTransaction) => {
-          if (!populatedTransaction) {
-            throw createHttpError("Transaction details are unavailable.", 500);
-          }
+      .then(() => populateFulfilledTransaction(transactionRef))
+      .then((populatedTransaction) => {
+        if (!populatedTransaction) {
+          throw createHttpError("Transaction details are unavailable.", 500);
+        }
 
-          return sendFulfillmentEmail(populatedTransaction)
-            .then(() => populatedTransaction)
-            .catch((error) => {
-              console.error("Failed to send payment confirmation email:", error.message);
-              return populatedTransaction;
-            });
-        })
+        return sendFulfillmentEmail(populatedTransaction)
+          .then(() => populatedTransaction)
+          .catch((error) => {
+            console.error("Failed to send payment confirmation email:", error.message);
+            return populatedTransaction;
+          });
+      })
     : populateFulfilledTransaction(transactionRef);
 
   return completion.then((fulfilledTransaction) => {
@@ -488,15 +488,15 @@ const handleInterswitchWebhook = (req, res) => {
   const payloadData = event.data || event.Body || event.body || event;
   const transactionRef = String(
     payloadData.merchantReference ||
-      payloadData.transactionReference ||
-      payloadData.txnRef ||
-      payloadData.txn_ref ||
-      payloadData.transaction_ref ||
-      event.merchantReference ||
-      event.transactionReference ||
-      event.txnRef ||
-      event.txn_ref ||
-      "",
+    payloadData.transactionReference ||
+    payloadData.txnRef ||
+    payloadData.txn_ref ||
+    payloadData.transaction_ref ||
+    event.merchantReference ||
+    event.transactionReference ||
+    event.txnRef ||
+    event.txn_ref ||
+    "",
   ).trim();
 
   if (!transactionRef) {
