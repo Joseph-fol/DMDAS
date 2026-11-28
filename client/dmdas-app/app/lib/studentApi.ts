@@ -1,15 +1,21 @@
-import axios, { AxiosRequestConfig } from "axios";
+import axios, { AxiosRequestConfig, AxiosResponse } from "axios";
 import { apiBaseUrl } from "./apiUrl";
 
 export const studentApiBaseUrl = apiBaseUrl;
 
-export function studentApiUrl(path: string): string {
+export const studentAxios = axios.create({
+  baseURL: studentApiBaseUrl || undefined,
+});
+
+export function studentApiPath(path: string): string {
   const normalizedPath = path.startsWith("/") ? path : `/${path}`;
-  const apiPath = normalizedPath.startsWith("/api/")
+  return normalizedPath.startsWith("/api/")
     ? normalizedPath
     : `/api${normalizedPath}`;
+}
 
-  return `${studentApiBaseUrl}${apiPath}`;
+export function studentApiUrl(path: string): string {
+  return `${studentApiBaseUrl}${studentApiPath(path)}`;
 }
 
 export function studentRequestConfig(token: string | null): AxiosRequestConfig {
@@ -62,10 +68,32 @@ export async function getStudentRecords(
   path: string,
   token: string | null,
 ): Promise<Record<string, unknown>[]> {
-  const response = await axios.get(studentApiUrl(path), studentRequestConfig(token));
-  if (path === "/student/transactionHistory" || path === "/api/student/transactionHistory") {
-  }
+  const response = await studentAxios.get(
+    studentApiPath(path),
+    studentRequestConfig(token),
+  );
   return responseRecords(response.data);
+}
+
+export function initiateStudentPayment<T = Record<string, unknown>>(
+  manualId: string,
+  token: string | null,
+): Promise<AxiosResponse<T>> {
+  return studentAxios.post<T>(
+    studentApiPath("/api/payments/initiate"),
+    { manualId },
+    studentRequestConfig(token),
+  );
+}
+
+export function verifyStudentPayment<T = Record<string, unknown>>(
+  transactionRef: string,
+  token: string | null,
+): Promise<AxiosResponse<T>> {
+  return studentAxios.get<T>(
+    studentApiPath(`/api/payments/verify/${encodeURIComponent(transactionRef)}`),
+    studentRequestConfig(token),
+  );
 }
 
 export function getStudentTransactions(
@@ -94,8 +122,8 @@ export async function getStudentTransactionPage(
   });
   if (status && status !== "All") params.set("status", status.toUpperCase());
 
-  const response = await axios.get(
-    studentApiUrl(`/api/student/transactionHistory?${params.toString()}`),
+  const response = await studentAxios.get(
+    studentApiPath(`/api/student/transactionHistory?${params.toString()}`),
     studentRequestConfig(token),
   );
   const data = isRecord(response.data) ? response.data : {};

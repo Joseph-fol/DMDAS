@@ -8,9 +8,8 @@ import { Suspense, useEffect, useState } from 'react';
 import {
   getString,
   isRecord,
-  studentApiUrl,
-  studentRequestConfig,
   toAmount,
+  verifyStudentPayment,
 } from '../../../lib/studentApi';
 
 type PaymentDetails = {
@@ -48,11 +47,7 @@ function VerifyCheckoutContent() {
     let retryTimeout: number | undefined;
     const token = sessionStorage.getItem('token');
 
-    axios
-      .get(
-        studentApiUrl(`/api/payments/verify/${encodeURIComponent(reference)}`),
-        studentRequestConfig(token),
-      )
+    verifyStudentPayment(reference, token)
       .then((response) => {
         if (!active) return;
 

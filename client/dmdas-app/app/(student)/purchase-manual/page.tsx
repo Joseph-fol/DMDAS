@@ -14,9 +14,9 @@ import {
 import { PaymentModal } from "./component/paymentModal";
 import {
   getStudentRecords,
+  initiateStudentPayment,
   studentApiBaseUrl,
-  studentApiUrl,
-  studentRequestConfig,
+  verifyStudentPayment,
 } from "../../lib/studentApi";
 
 type CourseRep = {
@@ -376,17 +376,11 @@ export default function PurchaseManual() {
 
       try {
         const maxAttempts = 3;
-        let response = await axios.get(
-          studentApiUrl(`/api/payments/verify/${encodeURIComponent(reference)}`),
-          studentRequestConfig(token),
-        );
+        let response = await verifyStudentPayment(reference, token);
 
         for (let attempt = 1; attempt < maxAttempts && response.status === 202; attempt += 1) {
           await new Promise((resolve) => window.setTimeout(resolve, 2000));
-          response = await axios.get(
-            studentApiUrl(`/api/payments/verify/${encodeURIComponent(reference)}`),
-            studentRequestConfig(token),
-          );
+          response = await verifyStudentPayment(reference, token);
         }
 
         const responseData = (response.data ?? {}) as Record<string, unknown>;
@@ -658,17 +652,13 @@ export default function PurchaseManual() {
         );
       }
 
-      const response = await axios.post(
-        studentApiUrl("/api/payments/initiate"),
-        {
-          manualId: getManualId(paymentManual),
-        },
-        studentRequestConfig(token),
-      );
+      const response = await initiateStudentPayment<
+        InterswitchInitiatePayload & {
+          data?: InterswitchInitiatePayload;
+        }
+      >(getManualId(paymentManual), token);
 
-      const responseData = response.data as InterswitchInitiatePayload & {
-        data?: InterswitchInitiatePayload;
-      };
+      const responseData = response.data;
       const checkout = responseData.data ?? responseData;
       const merchantCode = checkout.merchant_code;
       const payItemId = checkout.pay_item_id;
