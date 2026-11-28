@@ -310,10 +310,11 @@ const lookupBankAccount = ({ accountNumber, bankCode, transactionReference }) =>
 };
 
 /**
- * Executes a single-call NGN bank transfer via Interswitch Payouts API.
+ * Executes a single-call NGN bank transfer via Interswitch Payouts API (amount in kobo).
  */
 const initiateBankTransfer = ({
   transactionReference,
+  amountInKobo,
   amountInNaira,
   accountNumber,
   bankCode,
@@ -329,12 +330,15 @@ const initiateBankTransfer = ({
 
   const normalizedAccountNumber = String(accountNumber || "").replace(/\D/g, "");
   const normalizedBankCode = String(bankCode || "").trim();
-  const amount = Number(amountInNaira);
+  const resolvedAmountKobo =
+    amountInKobo !== undefined && amountInKobo !== null
+      ? Math.round(Number(amountInKobo))
+      : Math.round(Number(amountInNaira) * 100);
 
   if (
     !transactionReference ||
-    !Number.isFinite(amount) ||
-    amount <= 0 ||
+    !Number.isSafeInteger(resolvedAmountKobo) ||
+    resolvedAmountKobo <= 0 ||
     !/^\d{10}$/.test(normalizedAccountNumber) ||
     !normalizedBankCode
   ) {
@@ -348,7 +352,7 @@ const initiateBankTransfer = ({
     singleCall: true,
     payoutChannel: "BANK_TRANSFER",
     currencyCode: "NGN",
-    amount,
+    amount: resolvedAmountKobo,
     narration,
     walletDetails: {
       walletId,

@@ -406,7 +406,7 @@ const withdraw = async (req, res) => {
     try {
       transferData = await initiateBankTransfer({
         transactionReference: withdrawal.reference,
-        amountInNaira: amount,
+        amountInKobo,
         accountNumber,
         bankCode,
         narration: 'DMDAS Rep Payout'

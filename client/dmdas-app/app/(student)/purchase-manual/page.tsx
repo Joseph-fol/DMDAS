@@ -663,7 +663,7 @@ export default function PurchaseManual() {
       const merchantCode = checkout.merchant_code;
       const payItemId = checkout.pay_item_id;
       const txnRef = checkout.txn_ref;
-      const amount = Number(checkout.amount);
+      const amount = Math.round(Number(checkout.amount));
       const currency = Number(checkout.currency || 566);
       const siteRedirectUrl =
         checkout.site_redirect_url ||
