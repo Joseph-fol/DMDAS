@@ -4,6 +4,7 @@ import { satoshi } from "./fonts";
 import NextTopLoader from 'nextjs-toploader';
 import InstallPrompt from "./components/portal/InstallPrompt";
 import ServiceWorkerRegistration from "./components/portal/ServiceWorkerRegistration";
+import DmdasAiAssistant from "@/components/DmdasAiAssistant";
 
 export const metadata: Metadata = {
   title: "DMDAS | Student Portal",
@@ -41,6 +42,7 @@ export default function RootLayout({
         {children}
         <ServiceWorkerRegistration />
         <InstallPrompt />
+        <DmdasAiAssistant />
         <NextTopLoader color="#EC003F" showSpinner={false} height={3} />
       </body>
     </html>

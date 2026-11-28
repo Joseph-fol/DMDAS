@@ -9,6 +9,7 @@ const authRoute = require("./routes/auth.route");
 const studentRoute = require("./routes/student.route");
 const repRoute = require("./routes/rep.route");
 const generalRoute = require("./routes/general.route");
+const aiRoute = require("./routes/aiRoutes");
 const { checkInternetConnection } = require("./middleware/network");
 const mongoSanitize = require("express-mongo-sanitize");
 
@@ -128,6 +129,7 @@ app.use("/api", checkInternetConnection, authRoute);
 app.use("/api", checkInternetConnection, studentRoute);
 app.use("/api", checkInternetConnection, repRoute);
 app.use("/api", checkInternetConnection, generalRoute);
+app.use("/api/ai", checkInternetConnection, aiRoute);
 
 // 5. Catch-all 404 handler
 app.use((req, res) => {
