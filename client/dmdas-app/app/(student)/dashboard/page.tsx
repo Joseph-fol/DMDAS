@@ -6,6 +6,7 @@ import { useRouter } from "next/navigation";
 // import { useRouter } from "next/router";
 import { useEffect, useState } from "react";
 import DashboardSkeleton from "@/components/dashboard/DashboardSkeleton";
+import { apiUrl } from "../../lib/apiUrl";
 import { getString, getStudentRecords, toAmount } from "../../lib/studentApi";
 
 type UserProfile = {
@@ -232,10 +233,8 @@ export default function Dashboard() {
       }
 
       try {
-        const apiBaseUrl = process.env.NEXT_PUBLIC_API_URL?.replace(/\/$/, "") ?? "";
-        const profileUrl = `${apiBaseUrl}/api/student/profile`;
         const response = await axios.get<UserProfile>(
-          apiBaseUrl ? profileUrl : "/api/student/profile",
+          apiUrl("/api/student/profile"),
           { headers: { Authorization: `Bearer ${token}` } },
         );
         const nameToSet = getNestedString(response.data as unknown as Record<string, unknown>, [

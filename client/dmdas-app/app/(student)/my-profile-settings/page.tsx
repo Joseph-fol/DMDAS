@@ -250,8 +250,6 @@ export default function Page() {
     setProfileError(null);
     setIsSubmittingProfile(true);
 
-    const baseURL = process.env.NEXT_PUBLIC_API_URL?.replace(/\/$/, "") ?? "";
-    const requestUrl = `${baseURL}/api/updateProfileSetting`;
     const token =
       typeof window !== "undefined" ? sessionStorage.getItem("token") : null;
 
@@ -268,7 +266,7 @@ export default function Page() {
       const response = await axios.put<{
         message?: string;
         user?: Partial<StudentProfile>;
-      }>(baseURL ? requestUrl : "/api/updateProfileSetting", payload, {
+      }>(apiUrl("/api/updateProfileSetting"), payload, {
         headers: token ? { Authorization: `Bearer ${token}` } : {},
       });
 
@@ -340,8 +338,6 @@ export default function Page() {
     }
 
     setIsSubmittingPassword(true);
-    const baseURL = process.env.NEXT_PUBLIC_API_URL?.replace(/\/$/, "") ?? "";
-    const requestUrl = `${baseURL}/api/updatePinSetting`;
     const token =
       typeof window !== "undefined" ? sessionStorage.getItem("token") : null;
 
@@ -355,7 +351,7 @@ export default function Page() {
 
     try {
       const response = await axios.put<{ message?: string }>(
-        baseURL ? requestUrl : "/api/updatePinSetting",
+        apiUrl("/api/updatePinSetting"),
         payload,
         {
           headers: token ? { Authorization: `Bearer ${token}` } : {},

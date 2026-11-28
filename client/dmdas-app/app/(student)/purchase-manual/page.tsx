@@ -377,14 +377,14 @@ export default function PurchaseManual() {
       try {
         const maxAttempts = 3;
         let response = await axios.get(
-          studentApiUrl(`/payments/verify/${encodeURIComponent(reference)}`),
+          studentApiUrl(`/api/payments/verify/${encodeURIComponent(reference)}`),
           studentRequestConfig(token),
         );
 
         for (let attempt = 1; attempt < maxAttempts && response.status === 202; attempt += 1) {
           await new Promise((resolve) => window.setTimeout(resolve, 2000));
           response = await axios.get(
-            studentApiUrl(`/payments/verify/${encodeURIComponent(reference)}`),
+            studentApiUrl(`/api/payments/verify/${encodeURIComponent(reference)}`),
             studentRequestConfig(token),
           );
         }
@@ -659,7 +659,7 @@ export default function PurchaseManual() {
       }
 
       const response = await axios.post(
-        studentApiUrl("/payments/initiate"),
+        studentApiUrl("/api/payments/initiate"),
         {
           manualId: getManualId(paymentManual),
         },

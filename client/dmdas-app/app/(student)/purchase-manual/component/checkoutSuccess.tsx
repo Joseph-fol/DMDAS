@@ -50,7 +50,7 @@ function VerifyCheckoutContent() {
 
     axios
       .get(
-        studentApiUrl(`/payments/verify/${encodeURIComponent(reference)}`),
+        studentApiUrl(`/api/payments/verify/${encodeURIComponent(reference)}`),
         studentRequestConfig(token),
       )
       .then((response) => {

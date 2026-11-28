@@ -6,6 +6,7 @@ import { ErrorMessage, Field, Form, Formik, type FormikHelpers } from "formik";
 import * as Yup from "yup";
 import { useRouter } from "next/navigation";
 import Link from "next/link";
+import { apiUrl } from "../lib/apiUrl";
 
 type ForgotPinValues = {
   email: string;
@@ -90,11 +91,9 @@ export default function ForgotPassword() {
       email: values.email,
     };
 
-    const baseURL = process.env.NEXT_PUBLIC_API_URL?.replace(/\/$/, "") ?? "";
-    const requestUrl = `${baseURL}/api/requestPin`;
     try {
       const response = await axios.post<{ message?: string }>(
-        baseURL ? requestUrl : "/api/requestPin",
+        apiUrl("/api/requestPin"),
         payload,
       );
 
@@ -145,11 +144,9 @@ export default function ForgotPassword() {
 
     // console.log("Reset PIN payload:", resetPayload);
 
-    const baseURL = process.env.NEXT_PUBLIC_API_URL?.replace(/\/$/, "") ?? "";
-    const requestUrl = `${baseURL}/api/resetPin`;
     try {
       const response = await axios.post<{ message?: string }>(
-        baseURL ? requestUrl : "/api/resetPin",
+        apiUrl("/api/resetPin"),
         resetPayload,
       );
 
