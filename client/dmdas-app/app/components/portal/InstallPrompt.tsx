@@ -58,13 +58,13 @@ export default function InstallPrompt() {
 
   if (!isInstallable && !isIos) return null;
 
-  if (isIos && !isInstallable) {
-    return (
-      <p className="fixed bottom-4 left-4 right-4 z-50 rounded-lg bg-slate-900 px-4 py-3 text-center text-sm font-medium text-white shadow-md">
-        To install DMDAS, tap Share, then &quot;Add to Home Screen&quot;.
-      </p>
-    );
-  }
+  // if (isIos && !isInstallable) {
+  //   return (
+  //     <p className="fixed bottom-4 left-4 right-4 z-50 rounded-lg bg-slate-900 px-4 py-3 text-center text-sm font-medium text-white shadow-md">
+  //       To install DMDAS, tap Share, then &quot;Add to Home Screen&quot;.
+  //     </p>
+  //   );
+  // }
 
   return (
     <button
