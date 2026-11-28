@@ -14,6 +14,7 @@ import {
 import { PaymentModal } from "./component/paymentModal";
 import {
   getStudentRecords,
+  studentApiBaseUrl,
   studentApiUrl,
   studentRequestConfig,
 } from "../../lib/studentApi";
@@ -183,6 +184,57 @@ const getRepLevel = (m: Manual | null): string => {
   if (typeof m.courseRep === "object" && m.courseRep?.level)
     return m.courseRep.level;
   return asText(m.repLevel || m.courseRepLevel || m.level, "N/A");
+};
+
+const INTERSWITCH_INLINE_SCRIPT_SRC =
+  "https://newwebpay-sandbox.interswitchng.com/inline-checkout.js";
+
+const ensureWebpayCheckoutLoaded = async (): Promise<
+  NonNullable<Window["webpayCheckout"]>
+> => {
+  if (typeof window.webpayCheckout === "function") {
+    return window.webpayCheckout;
+  }
+
+  await new Promise<void>((resolve, reject) => {
+    const existingScript = document.querySelector<HTMLScriptElement>(
+      `script[src="${INTERSWITCH_INLINE_SCRIPT_SRC}"]`,
+    );
+
+    if (!existingScript) {
+      const script = document.createElement("script");
+      script.src = INTERSWITCH_INLINE_SCRIPT_SRC;
+      script.async = true;
+      script.onload = () => resolve();
+      script.onerror = () =>
+        reject(new Error("Unable to load Interswitch checkout script."));
+      document.body.appendChild(script);
+      return;
+    }
+
+    const startedAt = Date.now();
+    const timer = window.setInterval(() => {
+      if (typeof window.webpayCheckout === "function") {
+        window.clearInterval(timer);
+        resolve();
+      } else if (Date.now() - startedAt > 5000) {
+        window.clearInterval(timer);
+        reject(
+          new Error(
+            "Interswitch checkout script did not finish loading. Please try again.",
+          ),
+        );
+      }
+    }, 100);
+  });
+
+  if (typeof window.webpayCheckout !== "function") {
+    throw new Error(
+      "Interswitch checkout script is still loading. Please try again in a moment.",
+    );
+  }
+
+  return window.webpayCheckout;
 };
 
 export default function PurchaseManual() {
@@ -600,6 +652,12 @@ export default function PurchaseManual() {
     setIsInitializingPayment(true);
 
     try {
+      if (!studentApiBaseUrl) {
+        throw new Error(
+          "Backend API URL (NEXT_PUBLIC_API_URL) is not configured for this build.",
+        );
+      }
+
       const response = await axios.post(
         studentApiUrl("/payments/initiate"),
         {
@@ -631,24 +689,20 @@ export default function PurchaseManual() {
         );
       }
 
-      if (typeof window.webpayCheckout !== "function") {
-        throw new Error(
-          "Interswitch checkout script is still loading. Please try again in a moment.",
-        );
-      }
+      const webpayCheckout = await ensureWebpayCheckoutLoaded();
 
       const activeManual = checkout.manual ?? paymentManual;
       setIsPaymentOpen(false);
 
-      window.webpayCheckout({
+      webpayCheckout({
         merchant_code: merchantCode,
         pay_item_id: payItemId,
         txn_ref: txnRef,
         amount,
         currency,
         site_redirect_url: siteRedirectUrl,
-        cust_email: studentDetails.email || undefined,
-        cust_name: studentDetails.fullName || undefined,
+        ...(studentDetails.email ? { cust_email: studentDetails.email } : {}),
+        ...(studentDetails.fullName ? { cust_name: studentDetails.fullName } : {}),
         pay_item_name: `${getManualCode(activeManual)} - ${getManualTitle(activeManual)}`,
         mode: "TEST",
         onComplete: (checkoutResponse) => {
@@ -662,14 +716,24 @@ export default function PurchaseManual() {
         },
       });
     } catch (error) {
-      setPaymentError(
-        axios.isAxiosError(error)
-          ? ((error.response?.data as { message?: string } | undefined)
-              ?.message ?? error.message)
-          : error instanceof Error
+      if (axios.isAxiosError(error)) {
+        const errorData = error.response?.data as
+          | { message?: string; error?: string }
+          | undefined;
+        setPaymentError(
+          errorData?.message ||
+            errorData?.error ||
+            (error.response?.status === 404
+              ? "Payment initiation endpoint (/api/payments/initiate) was not found on the configured backend server."
+              : error.message),
+        );
+      } else {
+        setPaymentError(
+          error instanceof Error
             ? error.message
             : "Unable to initialize payment.",
-      );
+        );
+      }
     } finally {
       setIsInitializingPayment(false);
     }
@@ -678,7 +742,7 @@ export default function PurchaseManual() {
   return (
     <div className="py-2">
       <Script
-        src="https://newwebpay-sandbox.interswitchng.com/inline-checkout.js"
+        src={INTERSWITCH_INLINE_SCRIPT_SRC}
         strategy="afterInteractive"
       />
       <div className="max-w-7xl mx-auto">

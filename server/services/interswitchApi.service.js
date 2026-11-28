@@ -78,15 +78,20 @@ const getInterswitchAccessToken = ({ forceRefresh = false } = {}) => {
   const basicAuth = Buffer.from(`${clientId}:${clientSecret}`).toString("base64");
   const passportUrl = getPassportUrl();
   const separator = passportUrl.includes("?") ? "&" : "?";
+  const scope = String(process.env.INTERSWITCH_PASSPORT_SCOPE || "profile").trim();
+  const tokenParams = new URLSearchParams({
+    grant_type: "client_credentials",
+    ...(scope ? { scope } : {}),
+  });
 
-  inFlightTokenPromise = fetch(`${passportUrl}${separator}grant_type=client_credentials`, {
+  inFlightTokenPromise = fetch(`${passportUrl}${separator}${tokenParams.toString()}`, {
     method: "POST",
     headers: {
       Authorization: `Basic ${basicAuth}`,
       "Content-Type": "application/x-www-form-urlencoded",
       Accept: "application/json",
     },
-    body: "grant_type=client_credentials",
+    body: tokenParams.toString(),
   })
     .then((response) =>
       parseJsonResponse(response).then((payload) => {
