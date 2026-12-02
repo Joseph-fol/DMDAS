@@ -7,6 +7,8 @@ import * as Yup from "yup";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { apiUrl } from "../lib/apiUrl";
+import { resolvePostAuthRedirect, useAuth } from "../context/AuthContext";
+import type { AuthUser } from "../(rep)/types/portal";
 import {
   isValidNigerianPhone,
   NIGERIAN_PHONE_ERROR,
@@ -75,6 +77,7 @@ function InputError({ name }: { name: keyof RegistrationValues }) {
 
 export default function Signup() {
   const router = useRouter();
+  const { setAuthSession } = useAuth();
   const pinInputRefs = useRef<Array<HTMLInputElement | null>>([]);
   const [successMessage, setSuccessMessage] = useState<string | null>(null);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
@@ -92,16 +95,57 @@ export default function Signup() {
     };
     // console.log("Registration payload:", payload);
     try {
-      const response = await axios.post<{ message?: string }>(apiUrl("/api/signup"), payload);
+      const response = await axios.post<
+        Partial<AuthUser> & {
+          message?: string;
+          token?: string;
+          user?: Partial<AuthUser>;
+        }
+      >(apiUrl("/api/signup"), payload);
       const data = response.data;
 
       setRemainingAttempts(
         getVisibleRemainingAttempts(response.headers["ratelimit-remaining"]),
       );
-      setSuccessMessage(data.message ?? "Registration request received successfully.");
-      setTimeout(() => {
-        router.push("/signin")
-      }, 2000);
+
+      const registeredUser: AuthUser = {
+        fullName: values.fullName.trim(),
+        email: values.email.trim().toLowerCase(),
+        matricNumber: values.matricNumber.trim().toUpperCase(),
+        department: values.department,
+        phoneNumber: normalizedPhone,
+        level: values.level,
+        role: values.role,
+        verificationMethod: null,
+        verificationStatus: "unverified",
+        faceCaptureUrl: null,
+        repUpgradeStatus: "none",
+        ...(data.user || {}),
+        ...(data.verificationStatus ? { verificationStatus: data.verificationStatus } : {}),
+        ...(data.token ? { token: data.token } : {}),
+      };
+
+      if (data.token) {
+        setAuthSession(registeredUser, data.token);
+        setSuccessMessage(
+          data.message ??
+          "Account created! Redirecting to complete your student verification...",
+        );
+        const destination =
+          registeredUser.role === "student" &&
+            (registeredUser.verificationStatus === "unverified" ||
+              !registeredUser.faceCaptureUrl)
+            ? "/verify-account"
+            : resolvePostAuthRedirect(registeredUser);
+        setTimeout(() => {
+          router.replace(destination);
+        }, 800);
+      } else {
+        setSuccessMessage(data.message ?? "Registration request received successfully.");
+        setTimeout(() => {
+          router.replace("/signin");
+        }, 1500);
+      }
     } catch (error) {
       if (axios.isAxiosError(error)) {
         setRemainingAttempts(
@@ -336,8 +380,8 @@ export default function Signup() {
                             type="button"
                             onClick={() => setFieldValue("role", option.value)}
                             className={`rounded-xl px-2 py-2 text-xs font-semibold transition sm:px-3 sm:text-sm ${active
-                                ? "bg-white text-slate-950 ring-1 ring-slate-200"
-                                : "text-slate-500 hover:text-slate-800"
+                              ? "bg-white text-slate-950 ring-1 ring-slate-200"
+                              : "text-slate-500 hover:text-slate-800"
                               }`}
                           >
                             {option.label}

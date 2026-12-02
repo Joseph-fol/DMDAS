@@ -19,6 +19,7 @@ type SigninResponse = Partial<AuthUser> & {
   message?: string;
   token?: string;
   role?: UserRole;
+  user?: Partial<AuthUser>;
   [key: string]: unknown;
 };
 
@@ -100,6 +101,22 @@ export default function Signin() {
         response.data.message ?? "Access granted successfully.",
       );
       const userData = response.data;
+      const mergedUser: AuthUser = {
+        ...(userData as Partial<AuthUser>),
+        ...(userData.user || {}),
+        role: userData.user?.role || userData.role || "student",
+        verificationStatus:
+          userData.user?.verificationStatus ||
+          userData.verificationStatus ||
+          "unverified",
+        verificationMethod:
+          userData.user?.verificationMethod ?? userData.verificationMethod ?? null,
+        faceCaptureUrl:
+          userData.user?.faceCaptureUrl ?? userData.faceCaptureUrl ?? null,
+        repUpgradeStatus:
+          userData.user?.repUpgradeStatus || userData.repUpgradeStatus || "none",
+      };
+
       actions.resetForm();
       pinInputRefs.current[0]?.focus();
 
@@ -107,16 +124,19 @@ export default function Signin() {
         sessionStorage.setItem("token", userData.token);
       }
 
-      if (userData) {
-        sessionStorage.setItem("Student", JSON.stringify(userData));
-        setAuthSession(
-          { ...userData, role: userData.role || "student" },
-          userData.token,
-        );
+      sessionStorage.setItem("Student", JSON.stringify(mergedUser));
+      setAuthSession(mergedUser, userData.token);
+
+      if (
+        mergedUser.role === "student" &&
+        (mergedUser.verificationStatus !== "verified" ||
+          !mergedUser.faceCaptureUrl)
+      ) {
+        router.replace("/verify-account");
+        return;
       }
 
-      const destination = resolvePostAuthRedirect(userData);
-      router.push(destination);
+      router.replace(resolvePostAuthRedirect(mergedUser));
       
     } catch (error) {
       if (axios.isAxiosError(error)) {

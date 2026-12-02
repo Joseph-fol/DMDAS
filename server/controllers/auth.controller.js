@@ -14,6 +14,30 @@ const PIN_RESET_OTP_TTL_SECONDS = 600; // 10 minutes in seconds
 const getPinResetOtpKey = (otp) => `pin-reset:otp:${otp}`;
 const isSixDigitPin = (pin) => typeof pin === "string" && /^\d{6}$/.test(pin);
 
+const buildAuthUserPayload = (user) => ({
+  id: user._id,
+  _id: user._id,
+  name: user.fullName,
+  fullName: user.fullName,
+  matricNumber: user.matricNumber ?? null,
+  email: user.email,
+  schoolEmail: user.schoolEmail ?? null,
+  level: user.level,
+  department: user.department,
+  role: user.role,
+  phoneNumber: user.phoneNumber,
+  verificationMethod: user.verificationMethod ?? null,
+  verificationStatus: user.verificationStatus || "unverified",
+  idCardUrl: user.idCardUrl ?? null,
+  faceCaptureUrl: user.faceCaptureUrl ?? null,
+  repUpgradeStatus: user.repUpgradeStatus || "none",
+  repRequestDetails: user.repRequestDetails || {
+    courseCodes: [],
+    level: "",
+    reason: "",
+  },
+});
+
 const userSignup = async (req, res) => {
   const { fullName, email, matricNumber, department, phoneNumber, level, pin, role } = req.body;
 
@@ -63,10 +87,21 @@ const userSignup = async (req, res) => {
       console.error("Failed to send welcome email:", emailError.message);
     }
 
-    const token = jwt.sign({ matricNumber }, jwtSecretKey, { expiresIn: "30m" });
+    const token = jwt.sign(
+      {
+        id: newUserInformation._id,
+        matricNumber,
+        role: newUserInformation.role,
+      },
+      jwtSecretKey,
+      { expiresIn: "30m" },
+    );
+    const safeUser = buildAuthUserPayload(newUserInformation);
     return res.status(201).json({
       status: "Successful",
       message: "User details successfully saved",
+      ...safeUser,
+      user: safeUser,
       token,
     });
   } catch (error) {
@@ -112,29 +147,12 @@ const userSignin = async (req, res) => {
       `${jwtSecretKey}`,
       { expiresIn: "30m" },
     );
+    const safeUser = buildAuthUserPayload(foundUser);
     console.log("User successfully sign in");
     return res.status(200).json({
       message: "User successfully signin",
-      name: foundUser.fullName,
-      fullName: foundUser.fullName,
-      matricNumber: foundUser.matricNumber,
-      id: foundUser._id,
-      email: foundUser.email,
-      schoolEmail: foundUser.schoolEmail ?? null,
-      level: foundUser.level,
-      department: foundUser.department,
-      role: foundUser.role,
-      phoneNumber: foundUser.phoneNumber,
-      verificationMethod: foundUser.verificationMethod ?? null,
-      verificationStatus: foundUser.verificationStatus || "unverified",
-      idCardUrl: foundUser.idCardUrl ?? null,
-      faceCaptureUrl: foundUser.faceCaptureUrl ?? null,
-      repUpgradeStatus: foundUser.repUpgradeStatus || "none",
-      repRequestDetails: foundUser.repRequestDetails || {
-        courseCodes: [],
-        level: "",
-        reason: "",
-      },
+      ...safeUser,
+      user: safeUser,
       subscriptionTier: getRepTier(),
       token,
     });
@@ -288,7 +306,7 @@ const resetPinWithOTP = async (req, res) => {
     if (res.headersSent) {
       return;
     }
-    
+
     res.status(500).json({ message: "Internal Server Error" });
   }
 };
@@ -348,8 +366,12 @@ const getUserProfile = async (req, res) => {
       0,
     );
 
+    const safeUser = buildAuthUserPayload(req.user);
+
     res.status(200).json({
       ...req.user.toObject(),
+      ...safeUser,
+      user: safeUser,
       subscriptionTier: getRepTier(),
       purchasedManuals: paidTransactions.length,
       totalSpent: `₦${totalSpent.toLocaleString("en-NG")}`,
