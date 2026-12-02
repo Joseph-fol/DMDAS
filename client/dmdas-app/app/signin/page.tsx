@@ -7,16 +7,18 @@ import * as Yup from "yup";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { apiUrl } from "../lib/apiUrl";
+import { resolvePostAuthRedirect, useAuth } from "../context/AuthContext";
+import type { AuthUser, UserRole } from "../(rep)/types/portal";
 
 type SigninValues = {
   matricNumber: string;
   pin: string;
 };
 
-type SigninResponse = {
+type SigninResponse = Partial<AuthUser> & {
   message?: string;
   token?: string;
-  role?: string;
+  role?: UserRole;
   [key: string]: unknown;
 };
 
@@ -51,6 +53,7 @@ function InputError({ name }: { name: keyof SigninValues }) {
 
 export default function Signin() {
   const router = useRouter();
+  const { setAuthSession } = useAuth();
   const pinInputRefs = useRef<Array<HTMLInputElement | null>>([]);
   const [successMessage, setSuccessMessage] = useState<string | null>(null);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
@@ -106,13 +109,14 @@ export default function Signin() {
 
       if (userData) {
         sessionStorage.setItem("Student", JSON.stringify(userData));
+        setAuthSession(
+          { ...userData, role: userData.role || "student" },
+          userData.token,
+        );
       }
 
-      const destination =
-        userData.role === "rep" || userData.role === "superRep"
-          ? "/dashboard-rep"
-          : "/dashboard";
-      router.replace(destination);
+      const destination = resolvePostAuthRedirect(userData);
+      router.push(destination);
       
     } catch (error) {
       if (axios.isAxiosError(error)) {

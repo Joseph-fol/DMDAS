@@ -16,10 +16,30 @@ let userSchema = mongoose.Schema({
     
     matricNumber: {
         type: String,
-        required: [true, "Matric Number is required"],
         unique: true,
+        sparse: true,
         trim: true,
         uppercase: true
+    },
+
+    schoolEmail: {
+        type: String,
+        unique: true,
+        sparse: true,
+        lowercase: true,
+        trim: true
+    },
+
+    emailOtp: {
+        type: String,
+        default: null,
+        select: false
+    },
+
+    emailOtpExpires: {
+        type: Date,
+        default: null,
+        select: false
     },
 
     insitution: {
@@ -35,15 +55,19 @@ let userSchema = mongoose.Schema({
 
     phoneNumber: {
         type: String,
-        required: [true, "Phone number is required"],
+        required: function () {
+            return this.role === "student" || this.role === "rep";
+        },
         trim: true,
-        max: 11,
-        min: 11
+        default: null
     },
     level: {
         type: String,
-        required: [true, "Academic level is required"],
+        required: function () {
+            return this.role === "student" || this.role === "rep";
+        },
         enum: ["100", "200", "300", "400", "500"],
+        default: undefined,
         index: true
     },
     pin: {
@@ -53,10 +77,44 @@ let userSchema = mongoose.Schema({
     },
     role: {
         type: String,
-        enum: ["rep", "student", "superRep"],
+        enum: ["student", "rep", "super_rep", "superRep", "admin"],
         default: "student",
-        // required: true,
         index: true
+    },
+    verificationMethod: {
+        type: String,
+        enum: ["matric", "school_email", "id_card", null],
+        default: null
+    },
+    verificationStatus: {
+        type: String,
+        enum: ["unverified", "pending_review", "verified", "rejected"],
+        default: "unverified",
+        index: true
+    },
+    idCardUrl: {
+        type: String,
+        default: null
+    },
+    faceCaptureUrl: {
+        type: String,
+        default: null
+    },
+    repUpgradeStatus: {
+        type: String,
+        enum: ["none", "pending", "approved", "rejected"],
+        default: "none",
+        index: true
+    },
+    repRequestDetails: {
+        courseCodes: { type: [String], default: [] },
+        level: { type: String, default: "" },
+        reason: { type: String, default: "" }
+    },
+    approvedBy: {
+        type: mongoose.Schema.Types.ObjectId,
+        ref: "User",
+        default: null
     },
     superRepPasscode: {
         type: String,

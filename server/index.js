@@ -10,6 +10,10 @@ const studentRoute = require("./routes/student.route");
 const repRoute = require("./routes/rep.route");
 const generalRoute = require("./routes/general.route");
 const aiRoute = require("./routes/aiRoutes");
+const verificationRoutes = require("./routes/verificationRoutes");
+const repRequestRoutes = require("./routes/repRequestRoutes");
+const adminRoutes = require("./routes/adminRoutes");
+const superRepRoutes = require("./routes/superRepRoutes");
 const { checkInternetConnection } = require("./middleware/network");
 const mongoSanitize = require("express-mongo-sanitize");
 
@@ -20,7 +24,7 @@ app.use(express.json({ limit: "10kb" }));
 app.use(
   cors({
     origin: true, // Dynamically mirrors the requesting origin, allowing credentials
-    methods: ["GET", "POST", "PUT", "DELETE", "OPTIONS"],
+    methods: ["GET", "POST", "PUT", "PATCH", "DELETE", "OPTIONS"],
     credentials: true,
     exposedHeaders: ["RateLimit-Remaining", "RateLimit-Limit", "RateLimit-Reset", "Retry-After"],
   })
@@ -70,9 +74,9 @@ const ensureTransactionIndexes = () =>
           ? "claimToken_1"
           : null,
         byName.has("student_1_manual_1") &&
-        !byName
-          .get("student_1_manual_1")
-          .partialFilterExpression?.status?.$in?.includes("SUCCESS")
+          !byName
+            .get("student_1_manual_1")
+            .partialFilterExpression?.status?.$in?.includes("SUCCESS")
           ? "student_1_manual_1"
           : null,
       ].filter(Boolean);
@@ -130,6 +134,10 @@ app.use("/api", checkInternetConnection, studentRoute);
 app.use("/api", checkInternetConnection, repRoute);
 app.use("/api", checkInternetConnection, generalRoute);
 app.use("/api/ai", checkInternetConnection, aiRoute);
+app.use("/api", checkInternetConnection, verificationRoutes);
+app.use("/api", checkInternetConnection, repRequestRoutes);
+app.use("/api", checkInternetConnection, adminRoutes);
+app.use("/api", checkInternetConnection, superRepRoutes);
 
 // 5. Catch-all 404 handler
 app.use((req, res) => {

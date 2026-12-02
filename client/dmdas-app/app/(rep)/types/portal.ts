@@ -1,5 +1,44 @@
 // TypeScript models for DMDAS Course Rep Portal
 
+export type UserRole = "student" | "rep" | "super_rep" | "superRep" | "admin";
+
+export type VerificationMethod = "matric" | "school_email" | "id_card" | null;
+
+export type VerificationStatus =
+  | "unverified"
+  | "pending_review"
+  | "verified"
+  | "rejected";
+
+export type RepUpgradeStatus = "none" | "pending" | "approved" | "rejected";
+
+export interface RepRequestDetails {
+  courseCodes: string[];
+  level: string;
+  reason: string;
+}
+
+export interface AuthUser {
+  id?: string;
+  _id?: string;
+  name?: string;
+  fullName?: string;
+  email?: string;
+  schoolEmail?: string | null;
+  matricNumber?: string | null;
+  department?: string;
+  level?: string;
+  phoneNumber?: string;
+  role: UserRole;
+  verificationMethod?: VerificationMethod;
+  verificationStatus?: VerificationStatus;
+  idCardUrl?: string | null;
+  faceCaptureUrl?: string | null;
+  repUpgradeStatus?: RepUpgradeStatus;
+  repRequestDetails?: RepRequestDetails;
+  token?: string;
+}
+
 export interface Student {
   id: string;
   name: string;

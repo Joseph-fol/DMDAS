@@ -103,18 +103,38 @@ const userSignin = async (req, res) => {
       return res.status(401).json({ message: "Invalid Matric Number or pin" });
     }
 
-    const token = jwt.sign({ matricNumber }, `${jwtSecretKey}`, { expiresIn: "30m" });
+    const token = jwt.sign(
+      {
+        id: foundUser._id,
+        matricNumber: foundUser.matricNumber,
+        role: foundUser.role,
+      },
+      `${jwtSecretKey}`,
+      { expiresIn: "30m" },
+    );
     console.log("User successfully sign in");
     return res.status(200).json({
       message: "User successfully signin",
       name: foundUser.fullName,
+      fullName: foundUser.fullName,
       matricNumber: foundUser.matricNumber,
       id: foundUser._id,
       email: foundUser.email,
+      schoolEmail: foundUser.schoolEmail ?? null,
       level: foundUser.level,
       department: foundUser.department,
       role: foundUser.role,
       phoneNumber: foundUser.phoneNumber,
+      verificationMethod: foundUser.verificationMethod ?? null,
+      verificationStatus: foundUser.verificationStatus || "unverified",
+      idCardUrl: foundUser.idCardUrl ?? null,
+      faceCaptureUrl: foundUser.faceCaptureUrl ?? null,
+      repUpgradeStatus: foundUser.repUpgradeStatus || "none",
+      repRequestDetails: foundUser.repRequestDetails || {
+        courseCodes: [],
+        level: "",
+        reason: "",
+      },
       subscriptionTier: getRepTier(),
       token,
     });

@@ -5,6 +5,8 @@ import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 import DashboardNavbar from "@/components/dashboard/navbar";
 import DashboardSidebar from "@/components/dashboard/sidebar";
+import type { AuthUser } from "@/app/(rep)/types/portal";
+import { resolvePostAuthRedirect } from "@/app/context/AuthContext";
 
 export default function StudentDashboardLayout({ children }: { children: ReactNode }) {
   const [isSidebarOpen, setIsSidebarOpen] = useState(false);
@@ -15,6 +17,30 @@ export default function StudentDashboardLayout({ children }: { children: ReactNo
     const token = sessionStorage.getItem("token");
     if (!token) {
       router.push("/signin");
+      return;
+    }
+
+    const rawUser = sessionStorage.getItem("Student");
+    if (!rawUser) {
+      router.replace("/verify-account");
+      return;
+    }
+
+    try {
+      const parsedUser = JSON.parse(rawUser) as Partial<AuthUser>;
+      if (parsedUser.role && parsedUser.role !== "student") {
+        router.replace(resolvePostAuthRedirect(parsedUser));
+        return;
+      }
+
+      if (
+        parsedUser.verificationStatus !== "verified" ||
+        !parsedUser.faceCaptureUrl
+      ) {
+        router.replace("/verify-account");
+      }
+    } catch {
+      router.replace("/signin");
     }
   }, [router]);
 
