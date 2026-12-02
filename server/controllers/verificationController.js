@@ -172,7 +172,7 @@ const sendSchoolEmailOtp = async (req, res) => {
     return res.status(500).json({
       success: false,
       message:
-        error?.message && error.message.includes("EMAIL_USER")
+        error?.message && error.message.includes("RESEND_API_KEY")
           ? "Email delivery service is not configured yet on the server."
           : "Unable to send verification OTP right now.",
     });
