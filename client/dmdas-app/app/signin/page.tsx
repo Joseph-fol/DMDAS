@@ -54,7 +54,7 @@ function InputError({ name }: { name: keyof SigninValues }) {
 
 export default function Signin() {
   const router = useRouter();
-  const { setAuthSession } = useAuth();
+  const { login } = useAuth();
   const pinInputRefs = useRef<Array<HTMLInputElement | null>>([]);
   const [successMessage, setSuccessMessage] = useState<string | null>(null);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
@@ -125,11 +125,12 @@ export default function Signin() {
       }
 
       sessionStorage.setItem("Student", JSON.stringify(mergedUser));
-      setAuthSession(mergedUser, userData.token);
+      login(mergedUser, userData.token);
 
       if (
         mergedUser.role === "student" &&
-        (mergedUser.verificationStatus !== "verified" ||
+        (mergedUser.verificationStatus === "unverified" ||
+          mergedUser.verificationStatus !== "verified" ||
           !mergedUser.faceCaptureUrl)
       ) {
         router.replace("/verify-account");

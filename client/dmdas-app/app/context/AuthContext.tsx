@@ -7,6 +7,7 @@ interface AuthContextValue {
   user: AuthUser | null;
   token: string | null;
   isHydrated: boolean;
+  login: (user: AuthUser, token?: string) => void;
   setAuthSession: (user: AuthUser, token?: string) => void;
   updateUser: (partial: Partial<AuthUser>) => AuthUser | null;
   clearAuthSession: () => void;
@@ -113,6 +114,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
         user: authState.user,
         token: authState.token,
         isHydrated: true,
+        login: setAuthSession,
         setAuthSession,
         updateUser,
         clearAuthSession,

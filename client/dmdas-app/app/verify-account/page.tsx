@@ -152,10 +152,17 @@ export default function VerifyAccountPage() {
       }
 
       try {
-        const res = await axios.get<AuthUser>(apiUrl("/api/student/profile"), {
-          headers: { Authorization: `Bearer ${token}` },
-        });
-        const freshUser = res.data;
+        const res = await axios.get<AuthUser & { user?: Partial<AuthUser> }>(
+          apiUrl("/api/student/profile"),
+          {
+            headers: { Authorization: `Bearer ${token}` },
+          },
+        );
+        const freshUser: AuthUser = {
+          ...(res.data as AuthUser),
+          ...(res.data.user || {}),
+          role: res.data.user?.role || res.data.role || "student",
+        };
         syncUserSession(freshUser);
 
         if (freshUser.role !== "student") {

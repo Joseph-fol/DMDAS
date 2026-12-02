@@ -15,7 +15,19 @@ export default function StudentDashboardLayout({ children }: { children: ReactNo
   const [isSidebarCollapsed, setIsSidebarCollapsed] = useState(false);
   const [isAuthorized, setIsAuthorized] = useState(false);
   const router = useRouter();
-  const { setAuthSession, clearAuthSession } = useAuth();
+  const { user, setAuthSession, clearAuthSession } = useAuth();
+
+  useEffect(() => {
+    if (
+      user &&
+      user.role === "student" &&
+      (user.verificationStatus === "unverified" ||
+        user.verificationStatus !== "verified" ||
+        !user.faceCaptureUrl)
+    ) {
+      router.replace("/verify-account");
+    }
+  }, [router, user]);
 
   useEffect(() => {
     let active = true;

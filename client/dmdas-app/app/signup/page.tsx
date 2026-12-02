@@ -77,7 +77,7 @@ function InputError({ name }: { name: keyof RegistrationValues }) {
 
 export default function Signup() {
   const router = useRouter();
-  const { setAuthSession } = useAuth();
+  const { login } = useAuth();
   const pinInputRefs = useRef<Array<HTMLInputElement | null>>([]);
   const [successMessage, setSuccessMessage] = useState<string | null>(null);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
@@ -126,7 +126,7 @@ export default function Signup() {
       };
 
       if (data.token) {
-        setAuthSession(registeredUser, data.token);
+        login(registeredUser, data.token);
         setSuccessMessage(
           data.message ??
           "Account created! Redirecting to complete your student verification...",
@@ -137,9 +137,7 @@ export default function Signup() {
               !registeredUser.faceCaptureUrl)
             ? "/verify-account"
             : resolvePostAuthRedirect(registeredUser);
-        setTimeout(() => {
-          router.replace(destination);
-        }, 800);
+        router.replace(destination);
       } else {
         setSuccessMessage(data.message ?? "Registration request received successfully.");
         setTimeout(() => {
