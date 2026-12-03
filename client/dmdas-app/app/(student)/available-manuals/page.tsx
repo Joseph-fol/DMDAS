@@ -71,6 +71,14 @@ function normalizeManual(record: Record<string, unknown>): Manual {
     nestedManual.price ??
     0;
 
+  const normalizedPickup = pickupStatus.trim().toLowerCase();
+  const normalizedStatus: Manual["pickupStatus"] =
+    normalizedPickup === "collected" || normalizedPickup === "claimed"
+      ? "Collected"
+      : normalizedPickup === "failed"
+        ? "Failed"
+        : "Ready for Pickup";
+
   return {
     id: manualId || getString(record, ["manualId", "id", "_id"]),
     code: code || "MANUAL",
@@ -79,12 +87,7 @@ function normalizeManual(record: Record<string, unknown>): Manual {
     level: level || "N/A",
     price: `₦${toAmount(priceValue).toLocaleString()}`,
     paymentStatus: "Paid",
-    pickupStatus:
-      pickupStatus === "Collected"
-        ? "Collected"
-        : pickupStatus === "Failed"
-          ? "Failed"
-          : "Ready for Pickup",
+    pickupStatus: normalizedStatus,
     keycode: getNestedString(record, ["keycode", "keyCode", "key", "generatedKey"]) || getNestedString(nestedManual, ["keycode", "keyCode", "key"]),
     createdAt: getNestedString(record, ["createdAt", "date", "paidAt"]) || "Recently purchased",
     collectedAt: getNestedString(record, ["collectedAt", "pickupDate"]),

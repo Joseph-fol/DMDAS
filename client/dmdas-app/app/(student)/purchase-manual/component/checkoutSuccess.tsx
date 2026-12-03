@@ -2,7 +2,8 @@
 'use client';
 
 import axios from 'axios';
-import { Check, CreditCard, KeyRound } from 'lucide-react';
+import { Check, Copy, CreditCard, KeyRound } from 'lucide-react';
+import { QRCodeSVG } from 'qrcode.react';
 import { useRouter, useSearchParams } from 'next/navigation';
 import { Suspense, useEffect, useState } from 'react';
 import {
@@ -314,23 +315,42 @@ function VerifyCheckoutContent() {
           <div className="mt-5 rounded-[12px] border border-[#dfe6ee] bg-white px-5 py-6 text-center shadow-[0_1px_2px_rgba(15,23,42,0.05)]">
             <div className="flex items-center justify-center gap-2 text-[11px] font-bold uppercase tracking-[0.12em] text-[#596f89]">
               <KeyRound className="h-3.5 w-3.5" />
-              <span>Your keycode</span>
+              <span>Your Pickup QR &amp; Keycode</span>
             </div>
+
+            {details.keycode && (
+              <div className="mt-4 inline-flex items-center justify-center rounded-2xl border border-slate-200 bg-white p-3 shadow-xs">
+                <QRCodeSVG
+                  value={details.keycode}
+                  size={160}
+                  level="M"
+                  includeMargin
+                />
+              </div>
+            )}
 
             <div className="mt-3 font-mono text-[28px] font-extrabold tracking-[0.05em] text-[#ed174b]">
               {details.keycode}
             </div>
 
+            <div className="mt-2 flex justify-center">
+              <span className="inline-flex items-center gap-1.5 rounded-full border border-blue-200 bg-blue-50 px-3 py-1 text-[11px] font-bold uppercase tracking-wide text-blue-700">
+                <span className="h-1.5 w-1.5 rounded-full bg-blue-500" />
+                READY FOR PICKUP
+              </span>
+            </div>
+
             <p className="mx-auto mt-3 max-w-[260px] text-[13px] text-[#7a8aa0]">
-              Present this keycode to your Course Representative to collect your manual.
+              Present this QR code or keycode to your Course Representative to collect your manual.
             </p>
 
             <button
               type="button"
               onClick={handleCopy}
-              className="mt-4 w-full rounded-lg border border-[#f6a2b4] bg-transparent px-4 py-2.5 text-[13px] font-semibold text-[#ed174b] transition hover:bg-[#fff0f3]"
+              className="mt-4 inline-flex w-full items-center justify-center gap-2 rounded-lg border border-[#f6a2b4] bg-transparent px-4 py-2.5 text-[13px] font-semibold text-[#ed174b] transition hover:bg-[#fff0f3]"
             >
-              {copied ? 'Copied' : 'Copy Keycode'}
+              {copied ? <Check className="h-4 w-4" /> : <Copy className="h-4 w-4" />}
+              <span>{copied ? 'Copied' : 'Copy Code'}</span>
             </button>
           </div>
 

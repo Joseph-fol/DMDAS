@@ -1,11 +1,14 @@
-import React from "react";
+import React, { useState } from "react";
 import {
+  Check,
   ChevronDown,
   ChevronUp,
+  Copy,
   CreditCard,
   Download,
   Share2,
 } from "lucide-react";
+import { QRCodeSVG } from "qrcode.react";
 import {
   createTransactionReceipt,
   downloadTransaction,
@@ -22,6 +25,16 @@ export default function TransactionList({
   openId: string | null;
   onToggle: (id: string) => void;
 }) {
+  const [copiedId, setCopiedId] = useState<string | null>(null);
+
+  const handleCopyCode = async (id: string, keyCode: string) => {
+    if (!keyCode) return;
+    await navigator.clipboard.writeText(keyCode);
+    setCopiedId(id);
+    setTimeout(() => {
+      setCopiedId((prev) => (prev === id ? null : prev));
+    }, 2000);
+  };
 
   const shareTransaction = async (transaction: Transaction) => {
     const receipt = await createTransactionReceipt(transaction);
@@ -127,21 +140,58 @@ export default function TransactionList({
                 </div>
                 <div className="space-y-4">
                   <h4 className="text-[11px] font-bold uppercase tracking-wider text-slate-400">
-                    Keycode
+                    Pickup QR &amp; Keycode
                   </h4>
-                  <div className="flex items-center justify-center rounded-xl border border-rose-100 bg-rose-50/70 px-4 py-3">
-                    <span className="text-base font-bold tracking-wider text-rose-500 sm:text-lg">
+                  <div className="flex flex-col items-center justify-center gap-3 rounded-xl border border-rose-100 bg-rose-50/70 px-4 py-4">
+                    {tx.keyCode && (
+                      <div className="inline-flex items-center justify-center rounded-xl border border-slate-200 bg-white p-2.5 shadow-xs">
+                        <QRCodeSVG
+                          value={tx.keyCode}
+                          size={160}
+                          level="M"
+                          includeMargin
+                        />
+                      </div>
+                    )}
+                    <span className="font-mono text-base font-extrabold tracking-wider text-rose-600 sm:text-lg">
                       {tx.keyCode}
                     </span>
+                    {tx.keyCode && (
+                      <button
+                        type="button"
+                        onClick={() => void handleCopyCode(tx.id, tx.keyCode)}
+                        className="inline-flex items-center gap-1.5 rounded-lg border border-rose-200 bg-white px-3 py-1.5 text-xs font-semibold text-rose-600 transition hover:bg-rose-50"
+                      >
+                        {copiedId === tx.id ? (
+                          <>
+                            <Check className="h-3.5 w-3.5" />
+                            Copied
+                          </>
+                        ) : (
+                          <>
+                            <Copy className="h-3.5 w-3.5" />
+                            Copy Code
+                          </>
+                        )}
+                      </button>
+                    )}
                   </div>
                   <div className="pt-1">
                     <p className="mb-1.5 text-xs font-medium text-slate-400">
                       Pickup Status
                     </p>
-                    <span className="inline-flex items-center gap-1.5 rounded-full border border-blue-100 bg-blue-50 px-2.5 py-1 text-xs font-semibold text-blue-600">
-                      <span className="h-1.5 w-1.5 rounded-full bg-blue-600" />
-                      {tx.pickupStatus}
-                    </span>
+                    {tx.pickupStatus?.toLowerCase().includes("collect") ||
+                    tx.pickupStatus?.toLowerCase().includes("claim") ? (
+                      <span className="inline-flex items-center gap-1.5 rounded-full border border-emerald-200 bg-emerald-50 px-2.5 py-1 text-[11px] font-bold uppercase tracking-wide text-emerald-700">
+                        <span className="h-1.5 w-1.5 rounded-full bg-emerald-500" />
+                        COLLECTED
+                      </span>
+                    ) : (
+                      <span className="inline-flex items-center gap-1.5 rounded-full border border-blue-200 bg-blue-50 px-2.5 py-1 text-[11px] font-bold uppercase tracking-wide text-blue-700">
+                        <span className="h-1.5 w-1.5 rounded-full bg-blue-600" />
+                        READY FOR PICKUP
+                      </span>
+                    )}
                   </div>
                   <div className="flex flex-col gap-2 pt-2 sm:flex-row">
                     <button

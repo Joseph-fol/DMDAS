@@ -8,6 +8,7 @@ import {
   Inbox,
   Package,
   Loader2,
+  QrCode,
   RefreshCw,
   X,
   CreditCard,
@@ -17,6 +18,7 @@ import { DashboardStats } from '../types/portal';
 import { getDashboardData, requestWithdrawal } from '../lib/api';
 import { useToast } from '../context/ToastContext';
 import { useRepProfile } from '@/app/lib/repProfile';
+import { VerifyHandoverModal } from '../components/VerifyHandoverModal';
 
 export default function DashboardPage() {
   const { showToast } = useToast();
@@ -29,6 +31,7 @@ export default function DashboardPage() {
   const [withdrawModalOpen, setWithdrawModalOpen] = useState(false);
   const [withdrawAmount, setWithdrawAmount] = useState('');
   const [withdrawing, setWithdrawing] = useState(false);
+  const [verifyHandoverOpen, setVerifyHandoverOpen] = useState(false);
 
   const loadData = useCallback(async (isRefresh = false) => {
     if (isRefresh) setRefreshing(true);
@@ -82,14 +85,14 @@ export default function DashboardPage() {
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
         <div>
           <h2 className="text-2xl font-bold text-slate-900 tracking-tight flex items-center gap-2">
-            Good morning, {firstName} 
+            Good morning, {firstName}
           </h2>
           <p className="text-sm text-slate-500 mt-1">
             Here is what is happening with your course manuals today.
           </p>
         </div>
 
-        <div className="flex items-center gap-2.5">
+        <div className="flex flex-wrap items-center gap-2.5">
           <button
             onClick={() => loadData(true)}
             disabled={refreshing}
@@ -97,6 +100,15 @@ export default function DashboardPage() {
             title="Refresh from personal backend"
           >
             <RefreshCw className={`w-4 h-4 ${refreshing ? 'animate-spin text-[#E1193E]' : ''}`} />
+          </button>
+
+          <button
+            type="button"
+            onClick={() => setVerifyHandoverOpen(true)}
+            className="px-4 py-2.5 bg-slate-900 hover:bg-slate-800 text-white rounded-xl text-sm font-semibold transition-all shadow-sm flex items-center gap-2 active:scale-95"
+          >
+            <QrCode className="w-4 h-4 text-rose-400" />
+            <span>Verify &amp; Handover Manual</span>
           </button>
 
           <button
@@ -300,17 +312,16 @@ export default function DashboardPage() {
             {data.recentActivity.map((activity) => (
               <div key={activity.id} className="flex items-start gap-3">
                 <span
-                  className={`w-2 h-2 rounded-full mt-1.5 shrink-0 ${
-                    activity.color === 'green'
+                  className={`w-2 h-2 rounded-full mt-1.5 shrink-0 ${activity.color === 'green'
                       ? 'bg-emerald-500'
                       : activity.color === 'blue'
-                      ? 'bg-blue-500'
-                      : activity.color === 'red'
-                      ? 'bg-red-500'
-                      : activity.color === 'purple'
-                      ? 'bg-purple-500'
-                      : 'bg-amber-500'
-                  }`}
+                        ? 'bg-blue-500'
+                        : activity.color === 'red'
+                          ? 'bg-red-500'
+                          : activity.color === 'purple'
+                            ? 'bg-purple-500'
+                            : 'bg-amber-500'
+                    }`}
                 />
                 <div className="min-w-0 flex-1">
                   <p className="text-xs font-semibold text-slate-800 leading-snug">
@@ -442,6 +453,12 @@ export default function DashboardPage() {
           </div>
         </div>
       )}
+
+      <VerifyHandoverModal
+        isOpen={verifyHandoverOpen}
+        onClose={() => setVerifyHandoverOpen(false)}
+        onHandoverSuccess={() => void loadData(true)}
+      />
     </div>
   );
 }

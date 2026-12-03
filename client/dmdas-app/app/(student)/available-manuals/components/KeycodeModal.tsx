@@ -1,7 +1,8 @@
 'use client';
 
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import { Check, X, Copy } from 'lucide-react';
+import { QRCodeSVG } from 'qrcode.react';
 import { Manual } from '../data/manual';
 
 interface KeycodeModalProps {
@@ -12,18 +13,38 @@ interface KeycodeModalProps {
 export const KeycodeModal: React.FC<KeycodeModalProps> = ({ manual, onClose }) => {
   const [copied, setCopied] = useState(false);
 
+  useEffect(() => {
+    if (!manual) return;
+    const handleKeyDown = (event: KeyboardEvent) => {
+      if (event.key === 'Escape') {
+        onClose();
+      }
+    };
+    window.addEventListener('keydown', handleKeyDown);
+    return () => window.removeEventListener('keydown', handleKeyDown);
+  }, [manual, onClose]);
+
   if (!manual) return null;
 
-  const handleCopy = () => {
-    navigator.clipboard.writeText(manual.keycode);
+  const isCollected = manual.pickupStatus === 'Collected';
+
+  const handleCopy = async () => {
+    if (!manual.keycode) return;
+    await navigator.clipboard.writeText(manual.keycode);
     setCopied(true);
     setTimeout(() => setCopied(false), 2000);
   };
 
   return (
-    <div className="fixed inset-0 z-50 bg-slate-900/40 backdrop-blur-xs flex items-center justify-center p-4 animate-fade-in overflow-y-auto">
+    <div
+      className="fixed inset-0 z-50 bg-slate-900/40 backdrop-blur-xs flex items-center justify-center p-4 animate-fade-in overflow-y-auto"
+      onClick={onClose}
+      role="dialog"
+      aria-modal="true"
+      aria-labelledby="keycode-modal-title"
+    >
       {/* Modal Card */}
-      <div 
+      <div
         className="relative max-w-md w-full bg-white rounded-2xl shadow-2xl border border-slate-100 overflow-hidden my-8 animate-fade-in"
         onClick={(e) => e.stopPropagation()}
       >
@@ -35,14 +56,18 @@ export const KeycodeModal: React.FC<KeycodeModalProps> = ({ manual, onClose }) =
           {/* Header */}
           <div className="flex items-start justify-between">
             <div>
-              <h2 className="text-xl font-extrabold text-slate-900 tracking-tight">
-                My Keycode
+              <h2
+                id="keycode-modal-title"
+                className="text-xl font-extrabold text-slate-900 tracking-tight"
+              >
+                Collection Receipt &amp; QR
               </h2>
               <p className="text-sm text-slate-500 mt-1">
-                Present this to your Course Representative to collect your manual.
+                Present this QR code or keycode to your Course Representative to collect your manual.
               </p>
             </div>
             <button
+              type="button"
               onClick={onClose}
               className="text-slate-400 hover:text-slate-600 p-1 rounded-lg transition-colors"
               aria-label="Close modal"
@@ -61,15 +86,25 @@ export const KeycodeModal: React.FC<KeycodeModalProps> = ({ manual, onClose }) =
             </p>
           </div>
 
-          {/* Keycode Display Box */}
+          {/* QR Code & Keycode Display Box */}
           <div className="bg-[#FFF5F7] border border-dashed border-pink-300 rounded-2xl p-5 text-center mt-4">
-            <span className="text-[11px] font-bold tracking-widest text-slate-400 uppercase">
-              Keycode
+            <span className="text-[11px] font-bold tracking-widest text-slate-400 uppercase block mb-3">
+              Scan to Verify &amp; Collect
             </span>
+            {manual.keycode && (
+              <div className="inline-flex items-center justify-center bg-white p-3 rounded-2xl border border-slate-200 shadow-xs mb-3">
+                <QRCodeSVG
+                  value={manual.keycode}
+                  size={160}
+                  level="M"
+                  includeMargin
+                />
+              </div>
+            )}
             <div className="text-2xl sm:text-3xl font-extrabold text-[#E51749] tracking-wider my-1.5 font-mono">
-              {manual.keycode}
+              {manual.keycode || 'N/A'}
             </div>
-            <span className="text-xs text-slate-400 font-normal">
+            <span className="text-xs text-slate-500 font-normal block">
               Single-use · Valid until collected
             </span>
           </div>
@@ -100,28 +135,36 @@ export const KeycodeModal: React.FC<KeycodeModalProps> = ({ manual, onClose }) =
             </div>
             <div className="flex items-center justify-between text-xs pt-1 border-t border-slate-200/50">
               <span className="text-slate-500 font-medium">Pickup Status</span>
-              <span className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-xs font-semibold bg-blue-50 text-blue-600 border border-blue-100">
-                <span className="w-1.5 h-1.5 rounded-full bg-blue-500"></span>
-                {manual.pickupStatus}
-              </span>
+              {isCollected ? (
+                <span className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-[11px] font-bold uppercase tracking-wide bg-emerald-50 text-emerald-700 border border-emerald-200">
+                  <span className="w-1.5 h-1.5 rounded-full bg-emerald-500"></span>
+                  COLLECTED{manual.collectedAt ? ` · ${manual.collectedAt}` : ''}
+                </span>
+              ) : (
+                <span className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-[11px] font-bold uppercase tracking-wide bg-blue-50 text-blue-700 border border-blue-200">
+                  <span className="w-1.5 h-1.5 rounded-full bg-blue-500"></span>
+                  READY FOR PICKUP
+                </span>
+              )}
             </div>
           </div>
 
           {/* Action Buttons */}
           <div className="mt-6">
             <button
+              type="button"
               onClick={handleCopy}
-              className="w-full py-2.5 px-4 rounded-xl border border-slate-200 bg-white hover:bg-slate-50 text-slate-700 text-xs font-semibold transition-all flex items-center justify-center gap-1.5 shadow-xs active:scale-[0.98]"
+              className="w-full py-2.5 px-4 rounded-xl bg-[#E51749] hover:bg-[#D0103F] text-white text-xs font-semibold transition-all flex items-center justify-center gap-1.5 shadow-xs active:scale-[0.98]"
             >
               {copied ? (
                 <>
-                  <Check className="w-3.5 h-3.5 text-emerald-500" />
-                  <span className="text-emerald-600">Copied!</span>
+                  <Check className="w-3.5 h-3.5 text-white" />
+                  <span>Copied Code!</span>
                 </>
               ) : (
                 <>
-                  <Copy className="w-3.5 h-3.5 text-slate-500" />
-                  <span>Copy Keycode</span>
+                  <Copy className="w-3.5 h-3.5 text-white" />
+                  <span>Copy Code</span>
                 </>
               )}
             </button>

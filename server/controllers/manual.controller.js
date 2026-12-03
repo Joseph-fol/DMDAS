@@ -486,14 +486,18 @@ const confirmPickup = async (req, res) => {
       {
         _id: transaction._id,
         dispatchStatus: "UNCLAIMED",
+        collectionStatus: { $ne: "collected" },
         isPhysicalCollected: { $ne: true },
       },
       {
         $set: {
+          paymentStatus: "paid",
+          collectionStatus: "collected",
           isRedeemed: true,
           isPhysicalCollected: true,
           dispatchStatus: "CLAIMED",
           collectedAt: new Date(),
+          handedOverBy: req.user._id,
         },
       },
       { returnDocument: "after" }

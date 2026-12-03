@@ -14,13 +14,12 @@ const {
 const { sendManualPurchaseConsentEmail } = require("../services/consentEmail.service");
 const { sendPaymentConfirmationEmail } = require("../services/paymentConfirmationEmail.service");
 const { verifyWebCheckoutTransaction } = require("../services/interswitchApi.service");
+const { generateKeycode } = require("../utils/keycode");
 
 const successfulStatuses = ["SUCCESS", "PAID"];
 
 const generateTransactionRef = () =>
   `DMDAS-${Date.now().toString(36)}${crypto.randomBytes(8).toString("hex")}`.toUpperCase();
-
-const generateKeycode = () => `DM-${crypto.randomInt(1000, 10000)}`;
 
 const createHttpError = (message, statusCode) => {
   const error = new Error(message);
@@ -131,10 +130,13 @@ const completeSuccessfulPayment = ({
       {
         $set: {
           status: "SUCCESS",
+          paymentStatus: "paid",
           gatewayResponse,
-          keycode: generateKeycode(),
-          claimToken: crypto.randomBytes(16).toString("hex"),
+          keycode: pendingTransaction.keycode || generateKeycode(),
+          claimToken:
+            pendingTransaction.claimToken || crypto.randomBytes(16).toString("hex"),
           dispatchStatus: "UNCLAIMED",
+          collectionStatus: pendingTransaction.collectionStatus || "uncollected",
           isRedeemed: false,
           isPhysicalCollected: false,
           channel: channel || "Interswitch",
@@ -150,6 +152,18 @@ const completeSuccessfulPayment = ({
       return Transaction.findOne({ transactionRef }).then((existingTransaction) => {
         if (!existingTransaction || existingTransaction.status !== "SUCCESS") {
           throw createHttpError("Unable to finalize this payment.", 409);
+        }
+
+        if (!existingTransaction.keycode || existingTransaction.paymentStatus !== "paid") {
+          existingTransaction.keycode =
+            existingTransaction.keycode || generateKeycode();
+          existingTransaction.paymentStatus = "paid";
+          existingTransaction.collectionStatus =
+            existingTransaction.collectionStatus ||
+            (existingTransaction.isPhysicalCollected ? "collected" : "uncollected");
+          return existingTransaction
+            .save()
+            .then((saved) => ({ transaction: saved, fulfilledNow: false }));
         }
 
         return { transaction: existingTransaction, fulfilledNow: false };

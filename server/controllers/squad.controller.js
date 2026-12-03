@@ -14,14 +14,12 @@ const {
 const { sendManualPurchaseConsentEmail } = require("../services/consentEmail.service");
 const { sendPaymentConfirmationEmail } = require("../services/paymentConfirmationEmail.service");
 const { squadRequest } = require("../services/squadApi.service");
+const { generateKeycode } = require("../utils/keycode");
 
 const successfulStatuses = ["SUCCESS", "PAID"];
 
 const generateTransactionRef = () =>
   `DMDAS${Date.now().toString(36)}${crypto.randomBytes(8).toString("hex")}`.toUpperCase();
-
-const generateKeycode = () =>
-  `DM-${crypto.randomInt(1000, 10000)}`;
 
 const createHttpError = (message, statusCode) => {
   const error = new Error(message);
@@ -119,10 +117,13 @@ const completeSuccessfulPayment = ({
       {
         $set: {
           status: "SUCCESS",
+          paymentStatus: "paid",
           gatewayResponse,
-          keycode: generateKeycode(),
-          claimToken: crypto.randomBytes(16).toString("hex"),
+          keycode: pendingTransaction.keycode || generateKeycode(),
+          claimToken:
+            pendingTransaction.claimToken || crypto.randomBytes(16).toString("hex"),
           dispatchStatus: "UNCLAIMED",
+          collectionStatus: pendingTransaction.collectionStatus || "uncollected",
           isRedeemed: false,
           isPhysicalCollected: false,
           channel: channel || "",
@@ -419,18 +420,18 @@ const verifyPayment = (req, res) => {
       const { transaction, fulfilledNow } = verification;
       const completion = fulfilledNow
         ? invalidatePaymentCaches(transaction)
-            .then(() => populateFulfilledTransaction(transactionRef))
-            .then((populatedTransaction) => {
-              if (!populatedTransaction) {
-                throw createHttpError("Transaction details are unavailable.", 500);
-              }
-              return sendFulfillmentEmail(populatedTransaction)
-                .then(() => populatedTransaction)
-                .catch((error) => {
-                  console.error("Failed to send payment confirmation email:", error.message);
-                  return populatedTransaction;
-                });
-            })
+          .then(() => populateFulfilledTransaction(transactionRef))
+          .then((populatedTransaction) => {
+            if (!populatedTransaction) {
+              throw createHttpError("Transaction details are unavailable.", 500);
+            }
+            return sendFulfillmentEmail(populatedTransaction)
+              .then(() => populatedTransaction)
+              .catch((error) => {
+                console.error("Failed to send payment confirmation email:", error.message);
+                return populatedTransaction;
+              });
+          })
         : populateFulfilledTransaction(transactionRef);
 
       return completion.then((fulfilledTransaction) => {
@@ -516,15 +517,15 @@ const handleSquadWebhook = (req, res) => {
     .then(({ transaction, fulfilledNow }) => {
       const completion = fulfilledNow
         ? invalidatePaymentCaches(transaction)
-            .then(() => populateFulfilledTransaction(transactionRef))
-            .then((populatedTransaction) => {
-              if (!populatedTransaction) {
-                throw createHttpError("Transaction details are unavailable.", 500);
-              }
-              return sendFulfillmentEmail(populatedTransaction).catch((error) => {
-                console.error("Failed to send payment confirmation email:", error.message);
-              });
-            })
+          .then(() => populateFulfilledTransaction(transactionRef))
+          .then((populatedTransaction) => {
+            if (!populatedTransaction) {
+              throw createHttpError("Transaction details are unavailable.", 500);
+            }
+            return sendFulfillmentEmail(populatedTransaction).catch((error) => {
+              console.error("Failed to send payment confirmation email:", error.message);
+            });
+          })
         : Promise.resolve();
 
       return completion.then(() => res.sendStatus(200));

@@ -1,10 +1,11 @@
 "use client";
 
 import React, { useState, useEffect, useRef } from 'react';
-import { Loader2, Check, X } from 'lucide-react';
+import { Loader2, Check, QrCode, X } from 'lucide-react';
 import { KeycodeItem } from '../types/portal';
 import { lookupKeycode, confirmKeycodeCollection } from '../lib/api';
 import { useToast } from '../context/ToastContext';
+import { VerifyHandoverModal } from '../components/VerifyHandoverModal';
 
 export default function KeycodeVerificationPage() {
   const { showToast } = useToast();
@@ -16,6 +17,7 @@ export default function KeycodeVerificationPage() {
   const [initialLoading, setInitialLoading] = useState(true);
   const [pendingConfirmation, setPendingConfirmation] = useState<KeycodeItem | null>(null);
   const [lookedUpItemId, setLookedUpItemId] = useState<string | null>(null);
+  const [scannerModalOpen, setScannerModalOpen] = useState(false);
   const lookupRequestRef = useRef(0);
 
   const loadAwaitingList = async () => {
@@ -135,13 +137,24 @@ export default function KeycodeVerificationPage() {
   return (
     <div className="space-y-6">
       {/* Page Title & Subtitle */}
-      <div>
-        <h2 className="text-2xl font-bold text-slate-900 tracking-tight">
-          Keycode Verification
-        </h2>
-        <p className="text-sm text-slate-500 mt-1">
-          Verify student keycodes and confirm manual collections.
-        </p>
+      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+        <div>
+          <h2 className="text-2xl font-bold text-slate-900 tracking-tight">
+            Keycode Verification
+          </h2>
+          <p className="text-sm text-slate-500 mt-1">
+            Verify student keycodes, inspect live face captures, and confirm manual collections.
+          </p>
+        </div>
+
+        <button
+          type="button"
+          onClick={() => setScannerModalOpen(true)}
+          className="px-4 py-2.5 bg-[#E1193E] hover:bg-[#C20E30] text-white rounded-xl text-sm font-semibold transition-all shadow-xs flex items-center justify-center gap-2 shrink-0"
+        >
+          <QrCode className="w-4 h-4" />
+          <span>Verify &amp; Handover Manual (QR + Face)</span>
+        </button>
       </div>
 
       {/* Verify Student Keycode Card */}
@@ -181,8 +194,8 @@ export default function KeycodeVerificationPage() {
                   Keycode Match Found
                 </span>
                 <span className={`inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-semibold border ${matchedItem.status === 'Collected'
-                    ? 'bg-emerald-50 text-emerald-700 border-emerald-200'
-                    : 'bg-sky-50 text-sky-600 border-sky-100/60'
+                  ? 'bg-emerald-50 text-emerald-700 border-emerald-200'
+                  : 'bg-sky-50 text-sky-600 border-sky-100/60'
                   }`}>
                   <span className={`w-1.5 h-1.5 rounded-full ${matchedItem.status === 'Collected' ? 'bg-emerald-500' : 'bg-sky-500'
                     }`} />
@@ -461,6 +474,12 @@ export default function KeycodeVerificationPage() {
           </div>
         </div>
       )}
+
+      <VerifyHandoverModal
+        isOpen={scannerModalOpen}
+        onClose={() => setScannerModalOpen(false)}
+        onHandoverSuccess={() => void loadAwaitingList()}
+      />
     </div>
   );
 }

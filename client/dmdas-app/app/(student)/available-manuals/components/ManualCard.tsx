@@ -47,15 +47,15 @@ export const ManualCard: React.FC<ManualCardProps> = ({ manual, onShowKeycode })
           </span>
 
           {isReady && (
-            <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[11px] font-semibold bg-blue-50 text-blue-600 border border-blue-100">
+            <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[11px] font-semibold bg-blue-50 text-blue-600 border border-blue-100 uppercase tracking-wide">
               <span className="w-1.5 h-1.5 rounded-full bg-blue-500"></span>
               Ready for Pickup
             </span>
           )}
 
           {isCollected && (
-            <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[11px] font-semibold bg-slate-100 text-slate-600">
-              <span className="w-1.5 h-1.5 rounded-full bg-slate-400"></span>
+            <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[11px] font-semibold bg-emerald-50 text-emerald-700 border border-emerald-200 uppercase tracking-wide">
+              <span className="w-1.5 h-1.5 rounded-full bg-emerald-500"></span>
               Collected
             </span>
           )}
@@ -75,10 +75,11 @@ export const ManualCard: React.FC<ManualCardProps> = ({ manual, onShowKeycode })
         {isReady && (
           <>
             <button
+              type="button"
               onClick={() => onShowKeycode(manual)}
               className="w-full bg-[#E51749] hover:bg-[#D0103F] active:scale-[0.99] text-white font-semibold py-2.5 rounded-xl text-xs shadow-xs transition-all flex items-center justify-center gap-1.5"
             >
-              Show Keycode
+              Show QR &amp; Keycode
             </button>
             <div className="text-[11px] text-slate-400 mt-2 font-medium">
               {manual.createdAt}
@@ -87,9 +88,18 @@ export const ManualCard: React.FC<ManualCardProps> = ({ manual, onShowKeycode })
         )}
 
         {isCollected && (
-          <div className="text-[11px] text-slate-400 mt-2 font-medium">
-            {manual.collectedAt || manual.createdAt}
-          </div>
+          <>
+            <button
+              type="button"
+              onClick={() => onShowKeycode(manual)}
+              className="w-full bg-slate-100 hover:bg-slate-200 text-slate-700 font-semibold py-2.5 rounded-xl text-xs transition-all flex items-center justify-center gap-1.5"
+            >
+              View Receipt &amp; QR
+            </button>
+            <div className="text-[11px] text-slate-400 mt-2 font-medium">
+              {manual.collectedAt || manual.createdAt}
+            </div>
+          </>
         )}
       </div>
     </div>

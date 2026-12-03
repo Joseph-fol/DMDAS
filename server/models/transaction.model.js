@@ -69,10 +69,17 @@ const transactionSchema = new mongoose.Schema(
       default: "PENDING",
       index: true,
     },
+    paymentStatus: {
+      type: String,
+      enum: ["pending", "paid", "failed"],
+      default: "pending",
+      index: true,
+    },
     keycode: {
       type: String,
       unique: true,
       sparse: true,
+      uppercase: true,
       trim: true,
     },
     gatewayResponse: {
@@ -89,6 +96,12 @@ const transactionSchema = new mongoose.Schema(
       default: "UNCLAIMED",
       index: true,
     },
+    collectionStatus: {
+      type: String,
+      enum: ["uncollected", "collected"],
+      default: "uncollected",
+      index: true,
+    },
     isRedeemed: {
       type: Boolean,
       default: false,
@@ -98,6 +111,11 @@ const transactionSchema = new mongoose.Schema(
       type: Boolean,
       default: false,
       index: true,
+    },
+    handedOverBy: {
+      type: mongoose.Schema.Types.ObjectId,
+      ref: "User",
+      default: null,
     },
     claimToken: {
       type: String,
