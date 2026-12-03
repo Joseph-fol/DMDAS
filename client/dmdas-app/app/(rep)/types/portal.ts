@@ -37,6 +37,7 @@ export interface AuthUser {
   faceConsentAcceptedAt?: string | null;
   repUpgradeStatus?: RepUpgradeStatus;
   repRequestDetails?: RepRequestDetails;
+  settlementAccount?: BankAccount;
   token?: string;
 }
 
@@ -94,12 +95,24 @@ export interface ActivityEvent {
 export interface WithdrawalRecord {
   id: string;
   reference: string;
+  transactionReference?: string;
   bankName: string;
+  bankCode?: string;
   accountNumber: string;
   accountName: string;
   amount: number;
+  fee?: number;
+  netAmount?: number;
+  failureReason?: string | null;
   dateTime: string;
-  status: 'Completed' | 'Pending' | 'Failed';
+  status:
+    | 'Completed'
+    | 'Pending'
+    | 'Failed'
+    | 'success'
+    | 'processing'
+    | 'failed'
+    | 'pending';
 }
 
 export interface PaymentTransaction {
@@ -120,6 +133,7 @@ export interface BankAccount {
   accountNumber: string;
   isVerified: boolean;
   bankCode?: string;
+  updatedAt?: string | null;
 }
 
 export interface SubscriptionTier {
@@ -156,9 +170,12 @@ export interface DashboardStats {
 
 export interface SettlementSummary {
   subscriptionTier: SubscriptionTier;
+  totalSales?: number;
   grossSales: number;
+  collectedRevenue?: number;
   systemDeduction: number;
   systemDeductionRate: number;
+  withdrawableBalance?: number;
   availableBalance: number;
   totalTransactions: number;
   totalWithdrawn: number;

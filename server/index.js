@@ -8,6 +8,7 @@ const Transaction = require("./models/transaction.model");
 const authRoute = require("./routes/auth.route");
 const studentRoute = require("./routes/student.route");
 const repRoute = require("./routes/rep.route");
+const settlementRoutes = require("./routes/settlement.routes");
 const generalRoute = require("./routes/general.route");
 const aiRoute = require("./routes/aiRoutes");
 const verificationRoutes = require("./routes/verificationRoutes");
@@ -132,6 +133,7 @@ app.use(async (req, res, next) => {
 // 4. API Routes
 app.use("/api", checkInternetConnection, authRoute);
 app.use("/api", checkInternetConnection, studentRoute);
+app.use("/api/settlement", checkInternetConnection, settlementRoutes);
 app.use("/api", checkInternetConnection, repRoute);
 app.use("/api", checkInternetConnection, generalRoute);
 app.use("/api/ai", checkInternetConnection, aiRoute);

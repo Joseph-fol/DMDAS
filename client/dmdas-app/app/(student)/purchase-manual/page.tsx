@@ -1,7 +1,6 @@
 "use client";
 
 import React, { useCallback, useMemo, useState, useEffect } from "react";
-import Script from "next/script";
 import axios from "axios";
 import {
   BookOpen,
@@ -11,6 +10,7 @@ import {
   KeyRound,
   UserCheck,
 } from "lucide-react";
+import { QRCodeSVG } from "qrcode.react";
 import { PaymentModal } from "./component/paymentModal";
 import {
   getStudentRecords,
@@ -75,14 +75,11 @@ type StudentDetails = {
   fullName: string;
 };
 
-type InterswitchInitiatePayload = {
-  merchant_code?: string;
-  pay_item_id?: string;
-  txn_ref?: string;
-  amount?: number;
-  currency?: number;
-  site_redirect_url?: string;
-  manual?: Manual;
+type SquadInitiatePayload = {
+  checkoutUrl?: string;
+  transactionRef?: string;
+  checkout_url?: string;
+  transaction_ref?: string;
 };
 
 declare global {
@@ -128,10 +125,10 @@ const getManualCodeValue = (m: Manual): string =>
 const isAlreadyPurchased = (m: Manual, purchasedKeys: Set<string>): boolean =>
   Boolean(
     m.isPurchased ||
-      m.purchased ||
-      m.keycode ||
-      purchasedKeys.has(getManualId(m)) ||
-      purchasedKeys.has(getManualCodeValue(m)),
+    m.purchased ||
+    m.keycode ||
+    purchasedKeys.has(getManualId(m)) ||
+    purchasedKeys.has(getManualCodeValue(m)),
   );
 
 const asText = (value: unknown, fallback: string): string =>
@@ -155,10 +152,10 @@ const getRepFullName = (m: Manual | null): string => {
   if (typeof m.courseRep === "string") return m.courseRep;
   return asText(
     m.repFullName ||
-      m.repName ||
-      m.representativeName ||
-      m.uploadedBy ||
-      (typeof m.addedBy === "string" ? m.addedBy : undefined),
+    m.repName ||
+    m.representativeName ||
+    m.uploadedBy ||
+    (typeof m.addedBy === "string" ? m.addedBy : undefined),
     "Course Representative",
   );
 };
@@ -186,57 +183,6 @@ const getRepLevel = (m: Manual | null): string => {
   return asText(m.repLevel || m.courseRepLevel || m.level, "N/A");
 };
 
-const INTERSWITCH_INLINE_SCRIPT_SRC =
-  "https://newwebpay-sandbox.interswitchng.com/inline-checkout.js";
-
-const ensureWebpayCheckoutLoaded = async (): Promise<
-  NonNullable<Window["webpayCheckout"]>
-> => {
-  if (typeof window.webpayCheckout === "function") {
-    return window.webpayCheckout;
-  }
-
-  await new Promise<void>((resolve, reject) => {
-    const existingScript = document.querySelector<HTMLScriptElement>(
-      `script[src="${INTERSWITCH_INLINE_SCRIPT_SRC}"]`,
-    );
-
-    if (!existingScript) {
-      const script = document.createElement("script");
-      script.src = INTERSWITCH_INLINE_SCRIPT_SRC;
-      script.async = true;
-      script.onload = () => resolve();
-      script.onerror = () =>
-        reject(new Error("Unable to load Interswitch checkout script."));
-      document.body.appendChild(script);
-      return;
-    }
-
-    const startedAt = Date.now();
-    const timer = window.setInterval(() => {
-      if (typeof window.webpayCheckout === "function") {
-        window.clearInterval(timer);
-        resolve();
-      } else if (Date.now() - startedAt > 5000) {
-        window.clearInterval(timer);
-        reject(
-          new Error(
-            "Interswitch checkout script did not finish loading. Please try again.",
-          ),
-        );
-      }
-    }, 100);
-  });
-
-  if (typeof window.webpayCheckout !== "function") {
-    throw new Error(
-      "Interswitch checkout script is still loading. Please try again in a moment.",
-    );
-  }
-
-  return window.webpayCheckout;
-};
-
 export default function PurchaseManual() {
   const [studentDetails] = useState<StudentDetails>(() => {
     try {
@@ -252,7 +198,7 @@ export default function PurchaseManual() {
             : "",
         level:
           typeof parsedStudent.level === "string" ||
-          typeof parsedStudent.level === "number"
+            typeof parsedStudent.level === "number"
             ? String(parsedStudent.level)
             : "",
         email:
@@ -368,7 +314,7 @@ export default function PurchaseManual() {
     fetchManualData();
   }, [token]);
 
-  
+
   const verifyPaymentOnBackend = useCallback(
     async (reference: string, fallbackManual?: Manual | null) => {
       setIsConfirmingPayment(true);
@@ -391,35 +337,35 @@ export default function PurchaseManual() {
 
         const status = String(
           data.status ??
-            data.paymentStatus ??
-            transaction.status ??
-            payment.status ??
-            responseData.status ??
-            "",
+          data.paymentStatus ??
+          transaction.status ??
+          payment.status ??
+          responseData.status ??
+          "",
         ).toLowerCase();
 
         if (response.status === 202 || ["pending", "processing"].includes(status)) {
           throw new Error(
             (responseData.message as string) ||
-              "Interswitch is still processing your payment. Check your transaction history shortly.",
+              "Squad is still processing your payment. Check your transaction history shortly.",
           );
         }
 
         const keycode = String(
           data.keycode ??
-            data.keyCode ??
-            data.key ??
-            transaction.keycode ??
-            transaction.keyCode ??
-            payment.keycode ??
-            payment.keyCode ??
-            payment.key ??
-            manual.keycode ??
-            manual.keyCode ??
-            manual.key ??
-            responseData.keycode ??
-            responseData.keyCode ??
-            "",
+          data.keyCode ??
+          data.key ??
+          transaction.keycode ??
+          transaction.keyCode ??
+          payment.keycode ??
+          payment.keyCode ??
+          payment.key ??
+          manual.keycode ??
+          manual.keyCode ??
+          manual.key ??
+          responseData.keycode ??
+          responseData.keyCode ??
+          "",
         );
 
         const rawAmount =
@@ -436,7 +382,7 @@ export default function PurchaseManual() {
         if (!isSuccess) {
           throw new Error(
             (responseData.message as string) ||
-              "Payment could not be confirmed. Please check your transaction history.",
+            "Payment could not be confirmed. Please check your transaction history.",
           );
         }
 
@@ -460,13 +406,13 @@ export default function PurchaseManual() {
         setConfirmation({
           manual: String(
             data.manualName ??
-              data.manualTitle ??
-              transaction.courseTitle ??
-              transaction.manualName ??
-              transaction.manualTitle ??
-              manual.title ??
-              manual.courseTitle ??
-              getManualTitle(fallbackManual ?? null),
+            data.manualTitle ??
+            transaction.courseTitle ??
+            transaction.manualName ??
+            transaction.manualTitle ??
+            manual.title ??
+            manual.courseTitle ??
+            getManualTitle(fallbackManual ?? null),
           ),
           amount: formatCurrency(
             typeof rawAmount === "string" || typeof rawAmount === "number"
@@ -475,11 +421,11 @@ export default function PurchaseManual() {
           ),
           reference: String(
             data.transactionRef ??
-              transaction.transactionRef ??
-              transaction.reference ??
-              data.reference ??
-              payment.reference ??
-              reference,
+            transaction.transactionRef ??
+            transaction.reference ??
+            data.reference ??
+            payment.reference ??
+            reference,
           ),
           keycode,
         });
@@ -489,7 +435,7 @@ export default function PurchaseManual() {
         setPaymentError(
           axios.isAxiosError(error)
             ? ((error.response?.data as { message?: string } | undefined)
-                ?.message ?? error.message)
+              ?.message ?? error.message)
             : error instanceof Error
               ? error.message
               : "Unable to confirm payment.",
@@ -533,7 +479,7 @@ export default function PurchaseManual() {
           </div>
           <h1 className="mt-3 text-base font-bold">Payment Confirmed</h1>
           <p className="mt-1 text-xs text-slate-500">
-            Your Interswitch payment is confirmed. Your keycode is ready; your Email Clearance Pass will be sent to your registered email.
+            Your Squad payment is confirmed. Your QR code &amp; keycode are ready; your Email Clearance Pass will be sent to your registered email.
           </p>
         </section>
 
@@ -571,13 +517,23 @@ export default function PurchaseManual() {
 
         <section className="rounded-xl border border-slate-200 bg-white px-4 py-5 text-center shadow-sm">
           <div className="flex items-center justify-center gap-2 text-[11px] font-bold uppercase tracking-wider">
-            <KeyRound className="h-3.5 w-3.5" /> Your keycode
+            <KeyRound className="h-3.5 w-3.5" /> Your Pickup QR &amp; Keycode
           </div>
+          {confirmation.keycode && (
+            <div className="mt-3 inline-flex items-center justify-center rounded-xl border border-slate-200 bg-white p-2.5 shadow-xs">
+              <QRCodeSVG
+                value={confirmation.keycode}
+                size={160}
+                level="M"
+                includeMargin
+              />
+            </div>
+          )}
           <div className="my-2 font-mono text-xl font-extrabold tracking-widest text-[#ed174b]">
             {confirmation.keycode}
           </div>
           <p className="mx-auto max-w-xs text-[10px] text-slate-400">
-            Present this keycode to your Course Representative to collect your
+            Present this QR code or keycode to your Course Representative to collect your
             manual.
           </p>
           <button
@@ -653,58 +609,26 @@ export default function PurchaseManual() {
       }
 
       const response = await initiateStudentPayment<
-        InterswitchInitiatePayload & {
-          data?: InterswitchInitiatePayload;
+        SquadInitiatePayload & {
+          data?: SquadInitiatePayload;
         }
       >(getManualId(paymentManual), token);
 
       const responseData = response.data;
-      const checkout = responseData.data ?? responseData;
-      const merchantCode = checkout.merchant_code;
-      const payItemId = checkout.pay_item_id;
-      const txnRef = checkout.txn_ref;
-      const amount = Math.round(Number(checkout.amount));
-      const currency = Number(checkout.currency || 566);
-      const siteRedirectUrl =
-        checkout.site_redirect_url ||
-        `${window.location.origin}/purchase-manual/checkout-success`;
+      const checkoutUrl =
+        responseData.checkoutUrl ||
+        responseData.checkout_url ||
+        responseData.data?.checkoutUrl ||
+        responseData.data?.checkout_url;
 
-      if (checkout.manual) {
-        setPaymentManual(checkout.manual);
-      }
-
-      if (!merchantCode || !payItemId || !txnRef || !Number.isFinite(amount) || amount <= 0) {
+      if (!checkoutUrl) {
         throw new Error(
-          "Interswitch checkout parameters were not returned by the server.",
+          "Squad checkout URL was not returned by the server.",
         );
       }
 
-      const webpayCheckout = await ensureWebpayCheckoutLoaded();
-
-      const activeManual = checkout.manual ?? paymentManual;
       setIsPaymentOpen(false);
-
-      webpayCheckout({
-        merchant_code: merchantCode,
-        pay_item_id: payItemId,
-        txn_ref: txnRef,
-        amount,
-        currency,
-        site_redirect_url: siteRedirectUrl,
-        ...(studentDetails.email ? { cust_email: studentDetails.email } : {}),
-        ...(studentDetails.fullName ? { cust_name: studentDetails.fullName } : {}),
-        pay_item_name: `${getManualCode(activeManual)} - ${getManualTitle(activeManual)}`,
-        mode: "TEST",
-        onComplete: (checkoutResponse) => {
-          const completedRef = String(
-            checkoutResponse?.txnref ||
-              checkoutResponse?.txn_ref ||
-              checkoutResponse?.transactionReference ||
-              txnRef,
-          );
-          void verifyPaymentOnBackend(completedRef, activeManual);
-        },
-      });
+      window.location.assign(checkoutUrl);
     } catch (error) {
       if (axios.isAxiosError(error)) {
         const errorData = error.response?.data as
@@ -714,7 +638,7 @@ export default function PurchaseManual() {
           errorData?.message ||
             errorData?.error ||
             (error.response?.status === 404
-              ? "Payment initiation endpoint (/api/payments/initiate) was not found on the configured backend server."
+              ? "Payment initiation endpoint (/api/payments/squad/initiate) was not found on the configured backend server."
               : error.message),
         );
       } else {
@@ -731,17 +655,13 @@ export default function PurchaseManual() {
 
   return (
     <div className="py-2">
-      <Script
-        src={INTERSWITCH_INLINE_SCRIPT_SRC}
-        strategy="afterInteractive"
-      />
       <div className="max-w-7xl mx-auto">
         <div className="mb-6">
           <h1 className="text-2xl font-semibold text-slate-900">
             Purchase Manual
           </h1>
           <p className="mt-2 text-sm text-slate-600">
-            Select a manual and pay securely via Interswitch. Your keycode is
+            Select a manual and pay securely via Squad (GTCO). Your keycode is
             generated instantly.
           </p>
         </div>
@@ -768,7 +688,7 @@ export default function PurchaseManual() {
               <div
                 className={`text-sm ${selected ? "text-slate-700 font-medium" : "text-slate-400"}`}
               >
-                Pay with Interswitch
+                Pay with Squad
               </div>
             </div>
             <div className="flex-1 h-0.5 bg-slate-200" />
@@ -799,11 +719,10 @@ export default function PurchaseManual() {
                       setSelectedId(e.target.value);
                       setPaymentError("");
                     }}
-                    className={`w-full rounded-lg p-3 text-sm text-slate-700 focus:ring-0 outline-none ${
-                      selected
-                        ? "border-2 border-red-300"
-                        : "border border-slate-200"
-                    }`}
+                    className={`w-full rounded-lg p-3 text-sm text-slate-700 focus:ring-0 outline-none ${selected
+                      ? "border-2 border-red-300"
+                      : "border border-slate-200"
+                      }`}
                   >
                     {isLoading ? (
                       <option value="">Loading manuals...</option>
@@ -933,48 +852,48 @@ export default function PurchaseManual() {
                       selected.author ||
                       selected.description ||
                       selected.details) && (
-                      <div className="mt-4 pt-3 border-t border-slate-200/60 grid grid-cols-1 sm:grid-cols-2 gap-3 text-xs">
-                        {(selected.semester ||
-                          selected.session ||
-                          selected.academicYear) && (
-                          <div className="bg-white/80 p-3 rounded-lg border border-slate-200/60">
-                            <span className="font-semibold text-slate-500 uppercase tracking-wider text-[10px] block">
-                              Session / Semester
-                            </span>
-                            <span className="font-medium text-slate-800 text-sm mt-0.5 block">
-                              {[
-                                selected.session || selected.academicYear,
-                                selected.semester,
-                              ]
-                                .filter(Boolean)
-                                .join(" · ")}
-                            </span>
-                          </div>
-                        )}
+                        <div className="mt-4 pt-3 border-t border-slate-200/60 grid grid-cols-1 sm:grid-cols-2 gap-3 text-xs">
+                          {(selected.semester ||
+                            selected.session ||
+                            selected.academicYear) && (
+                              <div className="bg-white/80 p-3 rounded-lg border border-slate-200/60">
+                                <span className="font-semibold text-slate-500 uppercase tracking-wider text-[10px] block">
+                                  Session / Semester
+                                </span>
+                                <span className="font-medium text-slate-800 text-sm mt-0.5 block">
+                                  {[
+                                    selected.session || selected.academicYear,
+                                    selected.semester,
+                                  ]
+                                    .filter(Boolean)
+                                    .join(" · ")}
+                                </span>
+                              </div>
+                            )}
 
-                        {(selected.lecturer || selected.author) && (
-                          <div className="bg-white/80 p-3 rounded-lg border border-slate-200/60">
-                            <span className="font-semibold text-slate-500 uppercase tracking-wider text-[10px] block">
-                              Lecturer / Author
-                            </span>
-                            <span className="font-medium text-slate-800 text-sm mt-0.5 block">
-                              {selected.lecturer || selected.author}
-                            </span>
-                          </div>
-                        )}
+                          {(selected.lecturer || selected.author) && (
+                            <div className="bg-white/80 p-3 rounded-lg border border-slate-200/60">
+                              <span className="font-semibold text-slate-500 uppercase tracking-wider text-[10px] block">
+                                Lecturer / Author
+                              </span>
+                              <span className="font-medium text-slate-800 text-sm mt-0.5 block">
+                                {selected.lecturer || selected.author}
+                              </span>
+                            </div>
+                          )}
 
-                        {(selected.description || selected.details) && (
-                          <div className="sm:col-span-2 bg-white/80 p-3 rounded-lg border border-slate-200/60">
-                            <span className="font-semibold text-slate-500 uppercase tracking-wider text-[10px] block">
-                              Description
-                            </span>
-                            <p className="font-normal text-slate-700 text-xs mt-1 leading-relaxed">
-                              {selected.description || selected.details}
-                            </p>
-                          </div>
-                        )}
-                      </div>
-                    )}
+                          {(selected.description || selected.details) && (
+                            <div className="sm:col-span-2 bg-white/80 p-3 rounded-lg border border-slate-200/60">
+                              <span className="font-semibold text-slate-500 uppercase tracking-wider text-[10px] block">
+                                Description
+                              </span>
+                              <p className="font-normal text-slate-700 text-xs mt-1 leading-relaxed">
+                                {selected.description || selected.details}
+                              </p>
+                            </div>
+                          )}
+                        </div>
+                      )}
                   </div>
                 )}
               </div>
@@ -983,11 +902,11 @@ export default function PurchaseManual() {
             {selected && (
               <div className="bg-white rounded-xl shadow-sm p-6 mt-6">
                 <h3 className="text-lg font-semibold text-slate-800">
-                  Step 2 — Pay with Interswitch
+                  Step 2 — Pay with Squad (GTCO)
                 </h3>
                 <p className="mt-2 text-sm text-slate-600">
-                  Secure payment powered by Interswitch. Supports card, bank
-                  transfer, and USSD. Your keycode is issued immediately after
+                  Secure payment powered by Squad. Supports card, bank
+                  transfer, and USSD. Your QR code &amp; keycode are issued immediately after
                   payment.
                 </p>
 
@@ -1042,9 +961,9 @@ export default function PurchaseManual() {
                   <button
                     type="button"
                     onClick={handleOpenPayment}
-                    className="w-full rounded-lg py-3 text-white font-medium bg-linear-to-r from-cyan-500 to-blue-500"
+                    className="w-full rounded-lg py-3 text-white font-semibold bg-[#E1193E] hover:bg-[#C20E30] transition-colors"
                   >
-                    Pay {getManualPrice(selected)} with Interswitch
+                    Pay {getManualPrice(selected)} with Squad
                   </button>
                 </div>
 
@@ -1067,7 +986,7 @@ export default function PurchaseManual() {
                 </li>
                 <li className="flex items-start gap-3">
                   <span className="text-slate-400">💳</span> Pay securely via
-                  Interswitch
+                  Squad
                 </li>
                 <li className="flex items-start gap-3">
                   <span className="text-slate-400">🔑</span> Get your keycode
@@ -1107,21 +1026,21 @@ export default function PurchaseManual() {
             manual={
               paymentManual
                 ? {
-                    id: getManualId(paymentManual),
-                    code: getManualCode(paymentManual),
-                    title: getManualTitle(paymentManual),
-                    price: paymentManual.price || 0,
-                    department:
-                      paymentManual.department || studentDetails.department,
-                    level: paymentManual.level || studentDetails.level,
-                    description: paymentManual.description,
-                    details: paymentManual.details,
-                    semester: paymentManual.semester,
-                    session: paymentManual.session,
-                    academicYear: paymentManual.academicYear,
-                    lecturer: paymentManual.lecturer,
-                    author: paymentManual.author,
-                  }
+                  id: getManualId(paymentManual),
+                  code: getManualCode(paymentManual),
+                  title: getManualTitle(paymentManual),
+                  price: paymentManual.price || 0,
+                  department:
+                    paymentManual.department || studentDetails.department,
+                  level: paymentManual.level || studentDetails.level,
+                  description: paymentManual.description,
+                  details: paymentManual.details,
+                  semester: paymentManual.semester,
+                  session: paymentManual.session,
+                  academicYear: paymentManual.academicYear,
+                  lecturer: paymentManual.lecturer,
+                  author: paymentManual.author,
+                }
                 : null
             }
             isLoading={isInitializingPayment}

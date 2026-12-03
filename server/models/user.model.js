@@ -130,6 +130,8 @@ let userSchema = mongoose.Schema({
         bankName: { type: String, trim: true, default: null },
         accountName: { type: String, trim: true, default: null },
         bankCode: { type: String, trim: true, default: null },
+        isVerified: { type: Boolean, default: false },
+        updatedAt: { type: Date, default: null },
     },
 
     withdrawalLockToken: { type: String, default: null, select: false },

@@ -68,7 +68,7 @@ const getFinancialSummary = (transactions, withdrawals, tier = getRepTier()) => 
   const feeRate = tier.isFree ? 0 : Number(tier.feePercentage || 0)
   const systemDeduction = grossSales * (feeRate / 100)
   const totalWithdrawn = withdrawals
-    .filter(withdrawal => withdrawal.status !== 'Failed')
+    .filter(withdrawal => !['Failed', 'failed'].includes(withdrawal.status))
     .reduce((total, withdrawal) => total + Number(withdrawal.amount || 0), 0)
 
   return {
@@ -90,7 +90,7 @@ const settlementAccount = user => {
     bankName: account.bankName || 'Not configured',
     accountNumber: account.accountNumber || '',
     bankCode: account.bankCode || undefined,
-    isVerified: Boolean(account.accountNumber)
+    isVerified: Boolean(account.isVerified && account.accountNumber)
   }
 }
 

@@ -30,6 +30,7 @@ export default function DashboardPage() {
   // Withdraw Modal State
   const [withdrawModalOpen, setWithdrawModalOpen] = useState(false);
   const [withdrawAmount, setWithdrawAmount] = useState('');
+  const [withdrawPassword, setWithdrawPassword] = useState('');
   const [withdrawing, setWithdrawing] = useState(false);
   const [verifyHandoverOpen, setVerifyHandoverOpen] = useState(false);
 
@@ -53,16 +54,22 @@ export default function DashboardPage() {
   const handleWithdraw = async (e: React.FormEvent) => {
     e.preventDefault();
     const amountNum = Number(withdrawAmount);
-    if (!amountNum || amountNum <= 0) {
-      showToast('Please enter a valid amount', 'error');
+    if (!Number.isFinite(amountNum) || amountNum < 1000) {
+      showToast('Minimum withdrawal amount is ₦1,000', 'error');
+      return;
+    }
+    if (!withdrawPassword.trim()) {
+      showToast('Please enter your account PIN / password', 'error');
       return;
     }
 
     setWithdrawing(true);
     try {
-      const result = await requestWithdrawal(amountNum);
+      const result = await requestWithdrawal(amountNum, withdrawPassword);
       showToast(`Withdrawal of ₦${amountNum.toLocaleString()} initiated! Ref: ${result.reference}`, 'success');
       setWithdrawModalOpen(false);
+      setWithdrawAmount('');
+      setWithdrawPassword('');
       loadData();
     } catch (err) {
       showToast(err instanceof Error ? err.message : 'Withdrawal request failed', 'error');
@@ -131,7 +138,7 @@ export default function DashboardPage() {
             ₦{data.grossSales.toLocaleString()}
           </div>
           <p className="text-xs text-slate-400 mt-1 font-medium">
-            Total Interswitch confirmations
+            Total Squad confirmations
           </p>
         </div>
 
@@ -313,14 +320,14 @@ export default function DashboardPage() {
               <div key={activity.id} className="flex items-start gap-3">
                 <span
                   className={`w-2 h-2 rounded-full mt-1.5 shrink-0 ${activity.color === 'green'
-                      ? 'bg-emerald-500'
-                      : activity.color === 'blue'
-                        ? 'bg-blue-500'
-                        : activity.color === 'red'
-                          ? 'bg-red-500'
-                          : activity.color === 'purple'
-                            ? 'bg-purple-500'
-                            : 'bg-amber-500'
+                    ? 'bg-emerald-500'
+                    : activity.color === 'blue'
+                      ? 'bg-blue-500'
+                      : activity.color === 'red'
+                        ? 'bg-red-500'
+                        : activity.color === 'purple'
+                          ? 'bg-purple-500'
+                          : 'bg-amber-500'
                     }`}
                 />
                 <div className="min-w-0 flex-1">
@@ -415,21 +422,44 @@ export default function DashboardPage() {
               </div>
 
               <div>
-                <label className="block text-xs font-semibold text-slate-700 mb-1">
-                  Withdrawal Amount (₦)
-                </label>
+                <div className="flex items-center justify-between mb-1">
+                  <label className="block text-xs font-semibold text-slate-700">
+                    Withdrawal Amount (₦)
+                  </label>
+                  <button
+                    type="button"
+                    onClick={() => setWithdrawAmount(String(data.availableBalance))}
+                    className="text-[11px] font-bold text-[#E1193E] hover:underline"
+                  >
+                    Max
+                  </button>
+                </div>
                 <input
                   type="number"
                   max={data.availableBalance}
-                  min={500}
+                  min={1000}
                   value={withdrawAmount}
                   onChange={(e) => setWithdrawAmount(e.target.value)}
                   className="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 text-slate-900 text-sm focus:outline-none focus:ring-2 focus:ring-red-100 focus:border-[#E1193E]"
                   required
                 />
                 <span className="text-[11px] text-slate-400 mt-1 block">
-                  Available: ₦{data.availableBalance.toLocaleString()}
+                  Available: ₦{data.availableBalance.toLocaleString()} (Min ₦1,000)
                 </span>
+              </div>
+
+              <div>
+                <label className="block text-xs font-semibold text-slate-700 mb-1">
+                  Account PIN / Password
+                </label>
+                <input
+                  type="password"
+                  value={withdrawPassword}
+                  onChange={(e) => setWithdrawPassword(e.target.value)}
+                  placeholder="Enter your 6-digit PIN"
+                  className="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 text-slate-900 text-sm focus:outline-none focus:ring-2 focus:ring-red-100 focus:border-[#E1193E]"
+                  required
+                />
               </div>
 
               <div className="pt-2 flex items-center justify-end gap-2.5">

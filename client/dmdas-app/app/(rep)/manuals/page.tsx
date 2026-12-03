@@ -1,20 +1,30 @@
 "use client";
 
-import React, { useState, useEffect } from "react";
-import { Plus, Loader2, X, BookOpen } from "lucide-react";
+import React, { useState, useEffect, useCallback } from "react";
+import { useRouter } from "next/navigation";
+import { Plus, Loader2, X, BookOpen, ShieldAlert, ArrowRight } from "lucide-react";
 import { Manual } from "../types/portal";
 import {
   getManuals,
+  getSettlementData,
   createManual,
   updateManual,
   toggleManualStatus,
+  RepApiError,
 } from "../lib/api";
 import { useToast } from "../context/ToastContext";
+import { useAuth } from "@/app/context/AuthContext";
+
+const SETTLEMENT_GATE_NOTICE =
+  "Action Required: Please verify your settlement bank account in the Settlement & Payout tab before adding a manual.";
 
 export default function ManualsPage() {
+  const router = useRouter();
+  const { user, updateUser } = useAuth();
   const { showToast } = useToast();
   const [manuals, setManuals] = useState<Manual[]>([]);
   const [loading, setLoading] = useState(true);
+  const [settlementRequiredError, setSettlementRequiredError] = useState(false);
 
   // Add / Edit Modal state
   const [modalOpen, setModalOpen] = useState(false);
@@ -30,7 +40,14 @@ export default function ManualsPage() {
     semester: "",
   });
 
-  const loadManuals = async () => {
+  const isRepRole = user?.role === "rep";
+  const isSettlementVerified = Boolean(
+    user?.settlementAccount?.isVerified && user?.settlementAccount?.accountNumber
+  );
+  const requiresSettlementVerification =
+    (isRepRole && !isSettlementVerified) || settlementRequiredError;
+
+  const loadManuals = useCallback(async () => {
     try {
       const data = await getManuals();
       setManuals(data);
@@ -39,11 +56,28 @@ export default function ManualsPage() {
     } finally {
       setLoading(false);
     }
-  };
+  }, [showToast]);
 
   useEffect(() => {
-    loadManuals();
-  }, []);
+    void loadManuals();
+    let cancelled = false;
+    getSettlementData()
+      .then((summary) => {
+        if (cancelled) return;
+        if (summary?.settlementAccount) {
+          updateUser({ settlementAccount: summary.settlementAccount });
+          if (summary.settlementAccount.isVerified) {
+            setSettlementRequiredError(false);
+          }
+        }
+      })
+      .catch(() => {
+        // Ignore transient settlement summary error here; auth state remains authoritative
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [loadManuals, updateUser]);
 
   useEffect(() => {
     const handleFillManualForm = (event: Event) => {
@@ -77,14 +111,18 @@ export default function ManualsPage() {
         ...(detail.semester ? { semester: String(detail.semester) } : {}),
       }));
       setModalOpen(true);
-      showToast("Manual form pre-filled by DMDAS AI. Review and submit.", "success");
+      if (requiresSettlementVerification) {
+        showToast(SETTLEMENT_GATE_NOTICE, "error");
+      } else {
+        showToast("Manual form pre-filled by DMDAS AI. Review and submit.", "success");
+      }
     };
 
     window.addEventListener("dmdas:fill-manual-form", handleFillManualForm);
     return () => {
       window.removeEventListener("dmdas:fill-manual-form", handleFillManualForm);
     };
-  }, [showToast]);
+  }, [showToast, requiresSettlementVerification]);
 
   const openAddModal = () => {
     setEditingManual(null);
@@ -95,6 +133,10 @@ export default function ManualsPage() {
       printedStock: "",
       semester: "",
     });
+
+    if (requiresSettlementVerification) {
+      showToast(SETTLEMENT_GATE_NOTICE, "error");
+    }
 
     setModalOpen(true);
   };
@@ -147,7 +189,10 @@ export default function ManualsPage() {
         });
         showToast("Manual updated successfully!", "success");
       } else {
-
+        if (requiresSettlementVerification) {
+          showToast(SETTLEMENT_GATE_NOTICE, "error");
+          return;
+        }
         await createManual({
           courseTitle: formData.courseTitle,
           courseCode: formData.courseCode.toUpperCase(),
@@ -160,7 +205,15 @@ export default function ManualsPage() {
       setModalOpen(false);
       loadManuals();
     } catch (err: any) {
-      showToast(err.message || "Operation failed", "error");
+      if (
+        err instanceof RepApiError &&
+        (err.status === 403 || err.code === "SETTLEMENT_ACCOUNT_REQUIRED")
+      ) {
+        setSettlementRequiredError(true);
+        showToast(SETTLEMENT_GATE_NOTICE, "error");
+      } else {
+        showToast(err.message || "Operation failed", "error");
+      }
     } finally {
       setSubmitting(false);
     }
@@ -199,6 +252,33 @@ export default function ManualsPage() {
           <span>Add Manual</span>
         </button>
       </div>
+
+      {requiresSettlementVerification && (
+        <div
+          role="alert"
+          className="rounded-2xl border border-amber-200 bg-amber-50 p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3"
+        >
+          <div className="flex items-start gap-3">
+            <ShieldAlert className="w-5 h-5 text-amber-600 shrink-0 mt-0.5" />
+            <div>
+              <p className="text-xs font-bold text-amber-900">
+                Settlement Account Verification Required
+              </p>
+              <p className="text-xs text-amber-800 mt-0.5">
+                {SETTLEMENT_GATE_NOTICE}
+              </p>
+            </div>
+          </div>
+          <button
+            type="button"
+            onClick={() => router.push("/settlement")}
+            className="inline-flex items-center justify-center gap-1.5 px-3.5 py-2 rounded-xl bg-amber-900 hover:bg-amber-950 text-white text-xs font-semibold transition-colors shrink-0"
+          >
+            <span>Go to Settlement &amp; Payout</span>
+            <ArrowRight className="w-3.5 h-3.5" />
+          </button>
+        </div>
+      )}
 
       {/* Manuals Table Container */}
       <div className="bg-white rounded-2xl border border-slate-100 shadow-xs overflow-hidden">
@@ -337,6 +417,31 @@ export default function ManualsPage() {
             </div>
 
             <form onSubmit={handleSubmit} className="mt-4 space-y-4">
+              {!editingManual && requiresSettlementVerification && (
+                <div
+                  role="alert"
+                  className="rounded-xl border border-amber-200 bg-amber-50 p-3.5 space-y-2.5"
+                >
+                  <div className="flex items-start gap-2.5 text-amber-900">
+                    <ShieldAlert className="w-4 h-4 text-amber-600 shrink-0 mt-0.5" />
+                    <p className="text-xs font-medium leading-relaxed">
+                      {SETTLEMENT_GATE_NOTICE}
+                    </p>
+                  </div>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setModalOpen(false);
+                      router.push("/settlement");
+                    }}
+                    className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-amber-900 hover:bg-amber-950 text-white text-xs font-semibold transition-colors"
+                  >
+                    <span>Go to Settlement &amp; Payout</span>
+                    <ArrowRight className="w-3.5 h-3.5" />
+                  </button>
+                </div>
+              )}
+
               <div>
                 <label className="block text-xs font-semibold text-slate-700 mb-1">
                   Manual Title *
@@ -453,14 +558,17 @@ export default function ManualsPage() {
                 </button>
                 <button
                   type="submit"
-                  disabled={submitting}
-                  className="px-5 py-2 bg-[#E1193E] hover:bg-[#C20E30] text-white rounded-xl text-xs font-semibold flex items-center gap-1.5 disabled:opacity-50"
+                  disabled={
+                    submitting ||
+                    (!editingManual && requiresSettlementVerification)
+                  }
+                  className="px-5 py-2 bg-[#E1193E] hover:bg-[#C20E30] text-white rounded-xl text-xs font-semibold flex items-center gap-1.5 disabled:opacity-50 disabled:cursor-not-allowed"
                 >
                   {submitting && (
                     <Loader2 className="w-3.5 h-3.5 animate-spin" />
                   )}
                   <span>
-                    {editingManual ? "Save Changes" : "Create Manual"}
+                    {editingManual ? "Save Changes" : "Publish / Save Manual"}
                   </span>
                 </button>
               </div>

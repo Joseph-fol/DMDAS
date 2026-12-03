@@ -12,10 +12,18 @@ const {
   getPurchasedManuals,
   handleInterswitchWebhook,
 } = require("../controllers/interswitch.controller");
+const squadController = require("../controllers/squad.controller");
 
 const idempotency = require("../middleware/idempotency");
 
 const { paymentLimiter } = require("../middleware/ratelimiter")
+// Primary active Squad payment routes
+router.post("/payments/squad/initiate", paymentLimiter, verifyToken, isStudent, idempotency(), squadController.initializeTransaction);
+router.get("/payments/squad/verify/:transactionRef", verifyToken, squadController.verifyPayment);
+router.post("/payments/squad/webhook", squadController.handleSquadWebhook);
+router.post("/webhooks/squad", squadController.handleSquadWebhook);
+
+// Preserved Interswitch fallback routes & shared student endpoints
 router.post("/payments/initiate", paymentLimiter, verifyToken, isStudent, idempotency(), initializeTransaction);
 router.get("/payments/verify/:transactionRef", verifyToken, verifyPayment);
 router.post("/student/initializeTransaction", paymentLimiter, verifyToken, idempotency(), initializeTransaction);

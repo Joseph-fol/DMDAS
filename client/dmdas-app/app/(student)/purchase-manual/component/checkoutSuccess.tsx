@@ -78,7 +78,7 @@ function VerifyCheckoutContent() {
             getString(
               responseData,
               ['message'],
-              'Interswitch is still processing your payment.',
+              'Squad is still processing your payment.',
             ),
           );
           setStatus('pending');
@@ -219,7 +219,7 @@ function VerifyCheckoutContent() {
 
           <h1 className="mt-5 text-[20px] font-bold text-[#071b3a]">Processing Payment</h1>
           <p className="mx-auto mt-1 max-w-61.25 text-sm leading-4.25 text-[#607492]">
-            Confirming your payment with Interswitch. Please wait...
+            Confirming your payment with Squad. Please wait...
           </p>
 
           <div className="mt-5 space-y-2 text-left text-sm">
@@ -246,7 +246,7 @@ function VerifyCheckoutContent() {
           </p>
           {verificationAttempt >= maxAutomaticRetries && (
             <p className="mt-2 text-xs text-gray-500">
-              Interswitch has not confirmed the payment yet. You can check again shortly.
+              Squad has not confirmed the payment yet. You can check again shortly.
             </p>
           )}
           <button

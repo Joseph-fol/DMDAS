@@ -16,19 +16,36 @@ const addManual = async (req, res) => {
   const { courseCode, courseTitle, price, printedStock, semester } = req.body;
   const repId = req.user._id;
 
-  if (
-    !courseCode ||
-    !courseTitle ||
-    price === undefined ||
-    price === null ||
-    printedStock === undefined ||
-    printedStock === null ||
-    !["Harmattan", "Rain"].includes(semester)
-  ) {
-    return res.status(400).json({ message: "All manual fields are required." });
-  }
-
   try {
+    const repUser = await User.findById(repId)
+      .select("role settlementAccount")
+      .lean();
+
+    if (
+      repUser?.role === "rep" &&
+      (!repUser?.settlementAccount?.isVerified ||
+        !repUser?.settlementAccount?.accountNumber)
+    ) {
+      return res.status(403).json({
+        success: false,
+        code: "SETTLEMENT_ACCOUNT_REQUIRED",
+        message:
+          "Please verify your bank settlement account in the Settlement & Payout tab before adding a manual.",
+      });
+    }
+
+    if (
+      !courseCode ||
+      !courseTitle ||
+      price === undefined ||
+      price === null ||
+      printedStock === undefined ||
+      printedStock === null ||
+      !["Harmattan", "Rain"].includes(semester)
+    ) {
+      return res.status(400).json({ message: "All manual fields are required." });
+    }
+
     const newManual = await AddManual.create({
       courseCode,
       courseTitle,
@@ -60,7 +77,7 @@ const addManual = async (req, res) => {
     } catch (notificationError) {
       console.error("Error notifying students about new manual:", notificationError);
     }
-    
+
     await invalidateManualCatalog();
     await invalidateRepPortal(repId);
 
@@ -210,7 +227,7 @@ const searchManual = async (req, res) => {
       student: req.user._id,
       status: { $in: ["SUCCESS", "PAID"] },
     }).select("manual").lean();
-    
+
     const purchasedManualIds = purchasedTransactions.map((transaction) => transaction.manual);
 
     const repsInDepartment = await User.find({ department, level, role: "rep" }).select("_id");

@@ -62,6 +62,11 @@ const transactionSchema = new mongoose.Schema(
       type: Number,
       required: true,
     },
+    quantity: {
+      type: Number,
+      default: 1,
+      min: 1,
+    },
     status: {
       type: String,
       required: true,

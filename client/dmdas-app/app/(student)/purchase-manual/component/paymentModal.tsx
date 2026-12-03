@@ -44,13 +44,13 @@ export const PaymentModal: React.FC<PaymentModalProps> = ({
         className="max-h-[calc(100vh-2rem)] w-full max-w-md overflow-y-auto rounded-2xl bg-white shadow-2xl"
         onClick={(event) => event.stopPropagation()}
       >
-        <div className="bg-linear-to-br from-cyan-500 to-cyan-600 px-5 py-5 text-white sm:px-6">
+        <div className="bg-linear-to-br from-[#E1193E] to-[#b81131] px-5 py-5 text-white sm:px-6">
           <div className="flex items-center justify-between">
             <div className="flex items-center gap-2.5 font-bold">
-              <span className="flex h-7 w-7 items-center justify-center rounded-lg bg-white/20">
-                I
+              <span className="flex h-7 w-7 items-center justify-center rounded-lg bg-white/20 text-xs font-extrabold">
+                SQ
               </span>{" "}
-              Interswitch
+              Squad by GTCO
             </div>
 
             <button
@@ -62,13 +62,13 @@ export const PaymentModal: React.FC<PaymentModalProps> = ({
             </button>
           </div>
 
-          <p className="mt-4 text-sm text-cyan-100">Pay to DMDAS</p>
+          <p className="mt-4 text-sm text-rose-100">Pay to DMDAS</p>
           <p className="text-2xl font-extrabold">
             {typeof manual.price === "number"
               ? `₦${manual.price.toLocaleString()}`
               : manual.price}
           </p>
-          <p className="text-sm text-cyan-100">
+          <p className="text-sm text-rose-100">
             {manual.code} - {manual.title}
           </p>
         </div>
@@ -77,16 +77,16 @@ export const PaymentModal: React.FC<PaymentModalProps> = ({
           <div className="rounded-xl border border-slate-100 bg-slate-50 p-4 text-sm text-slate-600">
             <p className="font-bold text-slate-800 text-sm">Ready to pay?</p>
             <p className="mt-1 text-sm">
-              Continue to the secure Interswitch Web Checkout.
+              You will be redirected securely to Squad Checkout (Card, Bank Transfer, or USSD).
             </p>
           </div>
           <button
             type="button"
             disabled={isLoading}
             onClick={onProceed}
-            className="flex w-full items-center justify-center gap-2 rounded-xl bg-cyan-500 py-3 text-sm font-bold text-white transition hover:bg-cyan-600 disabled:cursor-wait disabled:opacity-60"
+            className="flex w-full items-center justify-center gap-2 rounded-xl bg-[#E1193E] py-3 text-sm font-bold text-white transition hover:bg-[#C20E30] disabled:cursor-wait disabled:opacity-60"
           >
-            {isLoading ? "Preparing payment..." : "Proceed to payment"}
+            {isLoading ? "Redirecting to Squad..." : "Proceed to Squad Checkout"}
             {!isLoading && <ExternalLink className="h-4 w-4" />}
           </button>
           {errorMessage && (
@@ -98,7 +98,7 @@ export const PaymentModal: React.FC<PaymentModalProps> = ({
             </p>
           )}
           <p className="flex items-center justify-center gap-1 text-xs text-slate-400">
-            <LockKeyhole className="h-3 w-3" /> Secured by Interswitch
+            <LockKeyhole className="h-3 w-3" /> Secured by Squad (GTCO)
           </p>
           <button
             type="button"

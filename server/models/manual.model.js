@@ -37,6 +37,11 @@ const manualSchema = new mongoose.Schema({
         default: 0
     },
 
+    salesCount: {
+        type: Number,
+        default: 0
+    },
+
     isAvailable: {
         type: Boolean,
         default: true,

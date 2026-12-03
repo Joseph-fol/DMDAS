@@ -37,6 +37,18 @@ function getAuthHeaders(): HeadersInit {
 /**
  * Core HTTP fetch wrapper sending requests directly to your backend.
  */
+export class RepApiError extends Error {
+  status?: number;
+  code?: string;
+
+  constructor(message: string, status?: number, code?: string) {
+    super(message);
+    this.name = 'RepApiError';
+    this.status = status;
+    this.code = code;
+  }
+}
+
 async function apiRequest<T>(
   endpoint: string,
   options?: RequestInit,
@@ -58,7 +70,7 @@ async function apiRequest<T>(
       const errorJson = await res.json().catch(() => null);
       const errorMessage =
         errorJson?.message || errorJson?.error || `Request failed with HTTP status ${res.status}`;
-      throw new Error(errorMessage);
+      throw new RepApiError(errorMessage, res.status, errorJson?.code);
     }
 
     const json = await res.json();
@@ -266,20 +278,71 @@ export async function confirmKeycodeCollection(keycode: string): Promise<Keycode
 }
 
 // ==========================================
-// 5. SETTLEMENT & PAYOUT API
+// 5. SETTLEMENT & PAYOUT API (Squad by GTCO)
 // ==========================================
 export async function getSettlementData(): Promise<SettlementSummary> {
+  return apiRequest<SettlementSummary>('/api/settlement/summary', { method: 'GET' });
+}
+
+export async function requestWithdrawal(
+  amount: number,
+  password: string,
+): Promise<WithdrawalRecord> {
+  return apiRequest<WithdrawalRecord>('/api/settlement/withdraw', {
+    method: 'POST',
+    body: JSON.stringify({ amount, password }),
+  });
+}
+
+export async function resolveAccountDetails(
+  accountNumber: string,
+  bankName: string,
+  bankCode?: string,
+): Promise<BankAccount> {
+  const response = await apiRequest<{ settlementAccount?: BankAccount } & Partial<BankAccount>>(
+    '/api/settlement/resolve-account',
+    {
+      method: 'POST',
+      body: JSON.stringify({ accountNumber, bankName, bankCode }),
+    },
+  );
+  if (response.settlementAccount) {
+    return response.settlementAccount;
+  }
+  return {
+    accountName: response.accountName || '',
+    bankName: response.bankName || bankName,
+    accountNumber: response.accountNumber || accountNumber,
+    bankCode: response.bankCode || bankCode,
+    isVerified: Boolean(response.isVerified),
+  };
+}
+
+export async function getBanks(): Promise<Array<{ name: string; code: string }>> {
+  const response = await apiRequest<{ banks?: Array<{ name: string; code: string }> }>(
+    '/api/settlement/banks',
+    { method: 'GET' },
+  );
+  return response.banks ?? [];
+}
+
+export async function updateSettlementAccount(account: BankAccount): Promise<BankAccount> {
+  return resolveAccountDetails(account.accountNumber, account.bankName, account.bankCode);
+}
+
+// Preserved Interswitch fallback settlement helpers
+export async function getInterswitchSettlementData(): Promise<SettlementSummary> {
   return apiRequest<SettlementSummary>('/api/settlement', { method: 'GET' });
 }
 
-export async function requestWithdrawal(amount: number): Promise<WithdrawalRecord> {
+export async function requestInterswitchWithdrawal(amount: number): Promise<WithdrawalRecord> {
   return apiRequest<WithdrawalRecord>('/api/rep/withdraw', {
     method: 'POST',
     body: JSON.stringify({ amount }),
   });
 }
 
-export async function resolveAccountDetails(
+export async function resolveInterswitchAccountDetails(
   accountNumber: string,
   bankName: string,
   bankCode?: string,
@@ -290,19 +353,12 @@ export async function resolveAccountDetails(
   });
 }
 
-export async function getBanks(): Promise<Array<{ name: string; code: string }>> {
+export async function getInterswitchBanks(): Promise<Array<{ name: string; code: string }>> {
   const response = await apiRequest<{ banks?: Array<{ name: string; code: string }> }>(
     '/api/banks',
     { method: 'GET' },
   );
   return response.banks ?? [];
-}
-
-export async function updateSettlementAccount(account: BankAccount): Promise<BankAccount> {
-  return apiRequest<BankAccount>('/api/settlement/account', {
-    method: 'PUT',
-    body: JSON.stringify(account),
-  });
 }
 
 // ==========================================

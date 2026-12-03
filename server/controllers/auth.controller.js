@@ -36,6 +36,14 @@ const buildAuthUserPayload = (user) => ({
     level: "",
     reason: "",
   },
+  settlementAccount: {
+    bankName: user.settlementAccount?.bankName ?? null,
+    bankCode: user.settlementAccount?.bankCode ?? null,
+    accountNumber: user.settlementAccount?.accountNumber ?? null,
+    accountName: user.settlementAccount?.accountName ?? null,
+    isVerified: Boolean(user.settlementAccount?.isVerified),
+    updatedAt: user.settlementAccount?.updatedAt ?? null,
+  },
 });
 
 const userSignup = async (req, res) => {

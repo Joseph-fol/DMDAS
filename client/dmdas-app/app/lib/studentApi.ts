@@ -75,7 +75,31 @@ export async function getStudentRecords(
   return responseRecords(response.data);
 }
 
+// Active Squad (by GTCO) checkout helpers
 export function initiateStudentPayment<T = Record<string, unknown>>(
+  manualId: string,
+  token: string | null,
+  quantity = 1,
+): Promise<AxiosResponse<T>> {
+  return studentAxios.post<T>(
+    studentApiPath("/api/payments/squad/initiate"),
+    { manualId, quantity },
+    studentRequestConfig(token),
+  );
+}
+
+export function verifyStudentPayment<T = Record<string, unknown>>(
+  transactionRef: string,
+  token: string | null,
+): Promise<AxiosResponse<T>> {
+  return studentAxios.get<T>(
+    studentApiPath(`/api/payments/squad/verify/${encodeURIComponent(transactionRef)}`),
+    studentRequestConfig(token),
+  );
+}
+
+// Preserved Interswitch fallback helpers
+export function initiateInterswitchPayment<T = Record<string, unknown>>(
   manualId: string,
   token: string | null,
 ): Promise<AxiosResponse<T>> {
@@ -86,7 +110,7 @@ export function initiateStudentPayment<T = Record<string, unknown>>(
   );
 }
 
-export function verifyStudentPayment<T = Record<string, unknown>>(
+export function verifyInterswitchPayment<T = Record<string, unknown>>(
   transactionRef: string,
   token: string | null,
 ): Promise<AxiosResponse<T>> {

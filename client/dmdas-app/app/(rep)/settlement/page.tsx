@@ -1,190 +1,200 @@
 "use client";
 
-import React, { useState, useEffect, useRef } from 'react';
+import React, { useCallback, useEffect, useState } from "react";
 import {
-  CreditCard,
+  AlertTriangle,
   Building,
+  CheckCircle2,
+  CreditCard,
   Loader2,
+  LockKeyhole,
+  ShieldCheck,
   X,
-} from 'lucide-react';
-import { SettlementSummary, BankAccount } from '@/types/portal';
+} from "lucide-react";
+import { BankAccount, SettlementSummary, WithdrawalRecord } from "@/types/portal";
 import {
-  getSettlementData,
   getBanks,
+  getSettlementData,
   requestWithdrawal,
   resolveAccountDetails,
-  updateSettlementAccount,
-} from '@/lib/api';
-import { useToast } from '@/context/ToastContext';
+} from "@/lib/api";
+import { useToast } from "@/context/ToastContext";
+import { useAuth } from "@/app/context/AuthContext";
+
+function formatDateTime(value: string) {
+  if (!value) return "—";
+  const parsed = new Date(value);
+  if (Number.isNaN(parsed.getTime())) return value;
+  return parsed.toLocaleString("en-NG", {
+    dateStyle: "medium",
+    timeStyle: "short",
+  });
+}
+
+function renderStatusBadge(status: WithdrawalRecord["status"]) {
+  const normalized = String(status || "").toLowerCase();
+  if (normalized === "success" || normalized === "completed") {
+    return (
+      <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[11px] font-semibold bg-emerald-50 text-emerald-700 border border-emerald-200">
+        <span className="w-1.5 h-1.5 rounded-full bg-emerald-500" />
+        Success
+      </span>
+    );
+  }
+  if (normalized === "failed") {
+    return (
+      <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[11px] font-semibold bg-red-50 text-red-700 border border-red-200">
+        <span className="w-1.5 h-1.5 rounded-full bg-red-500" />
+        Failed
+      </span>
+    );
+  }
+  return (
+    <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[11px] font-semibold bg-amber-50 text-amber-700 border border-amber-200">
+      <span className="w-1.5 h-1.5 rounded-full bg-amber-500" />
+      Processing
+    </span>
+  );
+}
 
 export default function SettlementPage() {
   const { showToast } = useToast();
+  const { updateUser } = useAuth();
+
   const [data, setData] = useState<SettlementSummary | null>(null);
   const [loading, setLoading] = useState(true);
+  const [banks, setBanks] = useState<Array<{ name: string; code: string }>>([]);
+  const [loadingBanks, setLoadingBanks] = useState(false);
 
-  // Withdraw Modal
+  // Squad bank verification form state
+  const [selectedBankCode, setSelectedBankCode] = useState("");
+  const [selectedBankName, setSelectedBankName] = useState("");
+  const [accountNumberInput, setAccountNumberInput] = useState("");
+  const [verifyingAccount, setVerifyingAccount] = useState(false);
+  const [showChangeForm, setShowChangeForm] = useState(false);
+
+  // Withdraw funds modal state
   const [withdrawModalOpen, setWithdrawModalOpen] = useState(false);
-  const [withdrawAmount, setWithdrawAmount] = useState('');
+  const [withdrawAmount, setWithdrawAmount] = useState("");
+  const [withdrawPassword, setWithdrawPassword] = useState("");
   const [withdrawing, setWithdrawing] = useState(false);
 
-  // Update Account Modal
-  const [accountModalOpen, setAccountModalOpen] = useState(false);
-  const [updatingAccount, setUpdatingAccount] = useState(false);
-  const [resolvingAccount, setResolvingAccount] = useState(false);
-  const [loadingBanks, setLoadingBanks] = useState(false);
-  const [banks, setBanks] = useState<Array<{ name: string; code: string }>>([]);
-  const [accountForm, setAccountForm] = useState<BankAccount>({
-    accountName: '',
-    bankName: '',
-    accountNumber: '',
-    isVerified: true,
-  });
-  const lastResolvedKeyRef = useRef('');
-
-  const loadData = async () => {
+  const loadData = useCallback(async () => {
     try {
       const summary = await getSettlementData();
       setData(summary);
-      setAccountForm(summary.settlementAccount);
-    } catch (err: any) {
-      showToast(err.message || 'Failed to load settlement information from backend', 'error');
+      if (summary.settlementAccount) {
+        updateUser({ settlementAccount: summary.settlementAccount });
+        if (summary.settlementAccount.bankCode) {
+          setSelectedBankCode(summary.settlementAccount.bankCode);
+        }
+        if (summary.settlementAccount.bankName) {
+          setSelectedBankName(summary.settlementAccount.bankName);
+        }
+        if (summary.settlementAccount.accountNumber) {
+          setAccountNumberInput(summary.settlementAccount.accountNumber);
+        }
+      }
+    } catch (err: unknown) {
+      showToast(
+        err instanceof Error
+          ? err.message
+          : "Failed to load settlement information from backend",
+        "error"
+      );
     } finally {
       setLoading(false);
     }
-  };
+  }, [showToast, updateUser]);
 
   useEffect(() => {
-    loadData();
-  }, []);
-
-  const openAccountModal = () => {
-    lastResolvedKeyRef.current = '';
-    setAccountModalOpen(true);
-    if (banks.length === 0 && !loadingBanks) {
-      setLoadingBanks(true);
-      getBanks()
-        .then((loadedBanks) => {
-          setBanks(loadedBanks);
-          setAccountForm((current) => {
-            if (!current.bankName || current.bankCode) return current;
-            const matchedBank = loadedBanks.find(
-              (bank) => bank.name.toLowerCase() === current.bankName.trim().toLowerCase(),
-            );
-            return matchedBank ? { ...current, bankCode: matchedBank.code } : current;
-          });
-        })
-        .catch((err: unknown) => {
-          showToast(err instanceof Error ? err.message : 'Unable to load banks', 'error');
-        })
-        .finally(() => {
-          setLoadingBanks(false);
-        });
-    }
-  };
-
-  useEffect(() => {
-    const bankIdentifier = accountForm.bankCode || accountForm.bankName;
-    if (
-      !accountModalOpen ||
-      accountForm.accountNumber.length !== 10 ||
-      !bankIdentifier
-    ) {
-      return;
-    }
-
-    const lookupKey = `${bankIdentifier}:${accountForm.accountNumber}`;
-    if (lastResolvedKeyRef.current === lookupKey) {
-      return;
-    }
-    lastResolvedKeyRef.current = lookupKey;
-
-    let cancelled = false;
-    const resolve = async () => {
-      await Promise.resolve();
-      if (cancelled) return;
-      setResolvingAccount(true);
-      try {
-        const resolvedAccount = await resolveAccountDetails(
-          accountForm.accountNumber,
-          accountForm.bankName,
-          accountForm.bankCode,
+    void loadData();
+    setLoadingBanks(true);
+    getBanks()
+      .then((list) => setBanks(list))
+      .catch((err: unknown) => {
+        showToast(
+          err instanceof Error ? err.message : "Unable to load Nigerian banks",
+          "error"
         );
-        if (!cancelled) {
-          lastResolvedKeyRef.current = `${resolvedAccount.bankCode || resolvedAccount.bankName}:${resolvedAccount.accountNumber}`;
-          setAccountForm((current) => ({
-            ...current,
-            ...resolvedAccount,
-            isVerified: true,
-          }));
-        }
-      } catch (err: unknown) {
-        if (!cancelled) {
-          lastResolvedKeyRef.current = '';
-          setAccountForm((current) => ({
-            ...current,
-            accountName: '',
-            isVerified: false,
-          }));
-          showToast(
-            err instanceof Error ? err.message : 'Unable to verify this account',
-            'error',
-          );
-        }
-      } finally {
-        if (!cancelled) setResolvingAccount(false);
-      }
-    };
+      })
+      .finally(() => setLoadingBanks(false));
+  }, [loadData, showToast]);
 
-    void resolve();
-    return () => {
-      cancelled = true;
-    };
-  }, [
-    accountModalOpen,
-    accountForm.accountNumber,
-    accountForm.bankName,
-    accountForm.bankCode,
-    showToast,
-  ]);
+  const handleVerifyAccount = async (e: React.FormEvent) => {
+    e.preventDefault();
+    const cleanedNumber = accountNumberInput.replace(/\D/g, "");
+    if (!selectedBankCode || cleanedNumber.length !== 10) {
+      showToast(
+        "Select a Nigerian bank and enter a valid 10-digit NUBAN account number.",
+        "error"
+      );
+      return;
+    }
+
+    setVerifyingAccount(true);
+    try {
+      const verified: BankAccount = await resolveAccountDetails(
+        cleanedNumber,
+        selectedBankName,
+        selectedBankCode
+      );
+      updateUser({ settlementAccount: verified });
+      setData((prev) =>
+        prev
+          ? {
+            ...prev,
+            settlementAccount: verified,
+          }
+          : prev
+      );
+      setShowChangeForm(false);
+      showToast(
+        `Bank account verified: ${verified.accountName} (${verified.bankName})`,
+        "success"
+      );
+    } catch (err: unknown) {
+      showToast(
+        err instanceof Error
+          ? err.message
+          : "Could not verify bank account with Squad.",
+        "error"
+      );
+    } finally {
+      setVerifyingAccount(false);
+    }
+  };
 
   const handleWithdraw = async (e: React.FormEvent) => {
     e.preventDefault();
     const amountNum = Number(withdrawAmount);
-    if (!amountNum || amountNum <= 0) {
-      showToast('Please enter a valid amount', 'error');
+    if (!Number.isFinite(amountNum) || amountNum < 1000) {
+      showToast("Minimum withdrawal amount is ₦1,000.", "error");
+      return;
+    }
+    if (!withdrawPassword.trim()) {
+      showToast("Enter your account PIN / password to confirm withdrawal.", "error");
       return;
     }
 
     setWithdrawing(true);
     try {
-      const record = await requestWithdrawal(amountNum);
-      showToast(`Withdrawal of ₦${amountNum.toLocaleString()} requested! Ref: ${record.reference}`, 'success');
+      const record = await requestWithdrawal(amountNum, withdrawPassword);
+      showToast(
+        `Withdrawal of ₦${amountNum.toLocaleString()} submitted via Squad! Ref: ${record.reference || record.transactionReference || ""}`,
+        "success"
+      );
       setWithdrawModalOpen(false);
-      loadData();
-    } catch (err: any) {
-      showToast(err.message || 'Withdrawal failed', 'error');
+      setWithdrawAmount("");
+      setWithdrawPassword("");
+      await loadData();
+    } catch (err: unknown) {
+      showToast(
+        err instanceof Error ? err.message : "Withdrawal failed.",
+        "error"
+      );
     } finally {
       setWithdrawing(false);
-    }
-  };
-
-  const handleUpdateAccount = async (e: React.FormEvent) => {
-    e.preventDefault();
-    if (!accountForm.isVerified || !accountForm.accountName) {
-      showToast('Verify the account number before saving.', 'error');
-      return;
-    }
-
-    setUpdatingAccount(true);
-    try {
-      await updateSettlementAccount(accountForm);
-      showToast('Settlement bank account updated on backend!', 'success');
-      setAccountModalOpen(false);
-      loadData();
-    } catch (err: any) {
-      showToast(err.message || 'Failed to update account', 'error');
-    } finally {
-      setUpdatingAccount(false);
     }
   };
 
@@ -192,186 +202,318 @@ export default function SettlementPage() {
     return (
       <div className="py-20 flex flex-col items-center justify-center gap-2">
         <Loader2 className="w-8 h-8 text-[#E1193E] animate-spin" />
-        <p className="text-sm text-slate-500">Loading settlement details from backend...</p>
+        <p className="text-sm text-slate-500">
+          Loading settlement &amp; Squad wallet details...
+        </p>
       </div>
     );
   }
 
   if (!data) return null;
 
+  const totalSales = data.totalSales ?? data.grossSales ?? 0;
+  const withdrawableBalance =
+    data.withdrawableBalance ?? data.availableBalance ?? 0;
+  const account = data.settlementAccount;
+  const isVerified = Boolean(account?.isVerified && account?.accountNumber);
+  const canWithdraw = isVerified && withdrawableBalance >= 1000;
+
   return (
     <div className="space-y-6">
-      {/* Title & Withdraw Button */}
+      {/* Header */}
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
         <div>
           <h2 className="text-2xl font-bold text-slate-900 tracking-tight">
-            Settlement & Payout
+            Settlement &amp; Payout
           </h2>
           <p className="text-sm text-slate-500 mt-1">
-            Withdraw your earnings and manage your settlement account.
+            Verify your payout bank account with Squad (GTCO) and withdraw manual revenue.
           </p>
         </div>
 
         <button
+          type="button"
           onClick={() => setWithdrawModalOpen(true)}
-          className="px-4 py-2.5 bg-[#E1193E] hover:bg-[#C20E30] text-white rounded-xl text-sm font-semibold transition-all shadow-xs flex items-center gap-2 self-start sm:self-auto active:scale-95"
+          disabled={!canWithdraw}
+          className="px-4 py-2.5 bg-[#E1193E] hover:bg-[#C20E30] disabled:opacity-50 disabled:cursor-not-allowed text-white rounded-xl text-sm font-semibold transition-all shadow-xs flex items-center gap-2 self-start sm:self-auto active:scale-95"
         >
-          <span>Withdraw ₦{data.availableBalance.toLocaleString()}</span>
+          <span>Withdraw Funds</span>
         </button>
       </div>
 
-      {/* Row 1 Stats: Gross Sales, System Deduction, Available Balance */}
+      {/* 3 KPI Cards */}
       <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
-        {/* Gross Sales */}
+        {/* Total Manual Sales */}
         <div className="bg-white rounded-2xl p-5 border border-slate-100 shadow-xs">
           <span className="text-[11px] font-bold tracking-wider text-slate-400 uppercase">
-            Gross Sales
+            Total Manual Sales
           </span>
           <div className="text-2xl sm:text-3xl font-bold text-slate-900 mt-1.5">
-            ₦{data.grossSales.toLocaleString()}
+            ₦{totalSales.toLocaleString()}
           </div>
           <p className="text-xs text-slate-400 mt-1 font-medium">
-            All Interswitch-confirmed student payments
+            {data.totalTransactions} verified Squad transactions
           </p>
-          <span className="text-[11px] text-slate-400 block mt-2">
-            {data.totalTransactions} transactions
-          </span>
+          {typeof data.collectedRevenue === "number" && (
+            <span className="text-[11px] text-slate-500 block mt-2">
+              Handed over revenue: ₦{data.collectedRevenue.toLocaleString()}
+            </span>
+          )}
         </div>
 
-        {/* System Deduction */}
-        <div className="bg-white rounded-2xl p-5 border border-slate-100 shadow-xs">
-          <span className="text-[11px] font-bold tracking-wider text-slate-400 uppercase">
-            System Deduction
-          </span>
-          <div className="text-2xl sm:text-3xl font-bold text-slate-900 mt-1.5">
-            - ₦{data.systemDeduction.toLocaleString()}
+        {/* Withdrawable Balance */}
+        <div className="bg-white rounded-2xl p-5 border border-slate-100 shadow-xs flex flex-col justify-between">
+          <div>
+            <span className="text-[11px] font-bold tracking-wider text-slate-400 uppercase">
+              Withdrawable Balance
+            </span>
+            <div className="text-2xl sm:text-3xl font-bold text-[#E1193E] mt-1.5">
+              ₦{withdrawableBalance.toLocaleString()}
+            </div>
+            <p className="text-xs text-slate-400 mt-1 font-medium">
+              {data.systemDeductionRate === 0
+                ? "0% platform fee · Min withdrawal ₦1,000"
+                : `After ${data.systemDeductionRate}% fee (-₦${data.systemDeduction.toLocaleString()})`}
+            </p>
           </div>
-          <p className="text-xs text-slate-400 mt-1 font-medium">
-            {data.systemDeductionRate === 0
-              ? 'No platform fee - Free tier'
-              : `${data.systemDeductionRate}% platform operation fee (DMDAS)`}
-          </p>
-          <span className="text-[11px] text-slate-400 block mt-2">
-            Auto-deducted before payout
-          </span>
-        </div>
-
-        {/* Available Balance */}
-        <div className="bg-white rounded-2xl p-5 border border-slate-100 shadow-xs">
-          <span className="text-[11px] font-bold tracking-wider text-slate-400 uppercase">
-            Available Balance
-          </span>
-          <div className="text-2xl sm:text-3xl font-bold text-[#E1193E] mt-1.5">
-            ₦{data.availableBalance.toLocaleString()}
-          </div>
-          <p className="text-xs text-slate-400 mt-1 font-medium">
-            Gross - Deduction - Withdrawn (₦{data.totalWithdrawn.toLocaleString()})
-          </p>
           <button
+            type="button"
             onClick={() => setWithdrawModalOpen(true)}
-            className="text-[11px] font-bold text-[#E1193E] hover:underline flex items-center gap-1 mt-2"
+            disabled={!canWithdraw}
+            className="mt-3 w-full py-2 px-3 rounded-xl bg-rose-50 hover:bg-rose-100 text-[#E1193E] disabled:opacity-50 disabled:cursor-not-allowed text-xs font-bold transition-colors"
           >
-            Withdraw now &rarr;
+            Withdraw Funds
           </button>
+        </div>
+
+        {/* Total Withdrawn */}
+        <div className="bg-white rounded-2xl p-5 border border-slate-100 shadow-xs">
+          <span className="text-[11px] font-bold tracking-wider text-slate-400 uppercase">
+            Total Withdrawn
+          </span>
+          <div className="text-2xl sm:text-3xl font-bold text-slate-900 mt-1.5">
+            ₦{data.totalWithdrawn.toLocaleString()}
+          </div>
+          <p className="text-xs text-slate-400 mt-1 font-medium">
+            Processed via Squad NIP transfer
+          </p>
+          <span className="text-[11px] text-slate-500 block mt-2">
+            {data.withdrawalHistory.length} payout request
+            {data.withdrawalHistory.length === 1 ? "" : "s"}
+          </span>
         </div>
       </div>
 
-      {/* Settlement Account Card */}
+      {/* Squad Bank Account Verification Card */}
       <div className="bg-white rounded-2xl p-6 border border-slate-100 shadow-xs space-y-4">
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
           <div>
-            <h3 className="text-sm font-bold text-slate-900">
-              Settlement Account
-            </h3>
-            <p className="text-xs text-slate-400 mt-0.5">
-              Your registered bank account for withdrawals via Interswitch.
-            </p>
-          </div>
-
-          <button
-            type="button"
-            onClick={openAccountModal}
-            className="px-3 py-1.5 border border-slate-200 text-[#E1193E] hover:bg-red-50/60 rounded-xl text-xs font-semibold transition-colors self-start sm:self-auto"
-          >
-            Update Account
-          </button>
-        </div>
-
-        <div className="p-4 bg-slate-50/70 border border-slate-100 rounded-xl flex flex-col sm:flex-row sm:items-center justify-between gap-4">
-          <div className="flex items-center gap-3.5">
-            <div className="w-10 h-10 rounded-xl bg-white border border-slate-200 flex items-center justify-center text-slate-600 shrink-0 shadow-xs">
-              <Building className="w-5 h-5 text-slate-600" />
-            </div>
-            <div>
-              <span className="text-sm font-bold text-slate-900 block">
-                {data.settlementAccount.accountName}
-              </span>
-              <span className="text-xs text-slate-500 block">
-                {data.settlementAccount.bankName} · {data.settlementAccount.accountNumber}
-              </span>
-              {data.settlementAccount.isVerified && (
-                <span className="inline-flex items-center gap-1 text-[11px] font-semibold text-emerald-600 mt-0.5">
-                  ✓ Bank-verified account
+            <div className="flex items-center gap-2">
+              <h3 className="text-sm font-bold text-slate-900">
+                Squad Bank Account Verification
+              </h3>
+              {isVerified && (
+                <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-emerald-50 text-emerald-700 border border-emerald-200">
+                  <ShieldCheck className="w-3.5 h-3.5" />
+                  Name-Matched &amp; Verified
                 </span>
               )}
             </div>
+            <p className="text-xs text-slate-500 mt-0.5">
+              Account holder name is verified against your DMDAS profile via Squad NIBSS lookup to prevent third-party diversion.
+            </p>
           </div>
 
-          <div className="text-left sm:text-right text-xs text-slate-500">
-            <p className="font-semibold text-slate-700">Settlement via Interswitch</p>
-            <p className="text-slate-400 text-[11px] mt-0.5">Instant to next business day</p>
-          </div>
+          {isVerified && (
+            <button
+              type="button"
+              onClick={() => setShowChangeForm((prev) => !prev)}
+              className="px-3 py-1.5 border border-slate-200 text-[#E1193E] hover:bg-red-50/60 rounded-xl text-xs font-semibold transition-colors self-start sm:self-auto"
+            >
+              {showChangeForm ? "Cancel Update" : "Change Bank Account"}
+            </button>
+          )}
         </div>
+
+        {isVerified && (
+          <div className="p-4 bg-emerald-50/50 border border-emerald-200 rounded-xl flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+            <div className="flex items-center gap-3.5">
+              <div className="w-10 h-10 rounded-xl bg-white border border-emerald-200 flex items-center justify-center text-emerald-600 shrink-0 shadow-xs">
+                <Building className="w-5 h-5" />
+              </div>
+              <div>
+                <span className="text-sm font-bold text-slate-900 block">
+                  {account.accountName}
+                </span>
+                <span className="text-xs text-slate-600 block">
+                  {account.bankName} ·{" "}
+                  <span className="font-mono font-semibold">
+                    {account.accountNumber}
+                  </span>
+                </span>
+                <span className="inline-flex items-center gap-1 text-[11px] font-semibold text-emerald-700 mt-0.5">
+                  <CheckCircle2 className="w-3.5 h-3.5" />
+                  Verified payout destination · Manual creation unlocked
+                </span>
+              </div>
+            </div>
+
+            <div className="text-left sm:text-right text-xs text-slate-500">
+              <p className="font-semibold text-slate-700">Settlement via Squad</p>
+              <p className="text-slate-400 text-[11px] mt-0.5">
+                Instant NIBSS NIP transfer
+              </p>
+            </div>
+          </div>
+        )}
+
+        {(!isVerified || showChangeForm) && (
+          <form
+            onSubmit={handleVerifyAccount}
+            className="rounded-xl border border-slate-200 bg-slate-50/60 p-4 sm:p-5 space-y-4"
+          >
+            {!isVerified && (
+              <div className="rounded-lg border border-amber-200 bg-amber-50 p-3 flex items-start gap-2.5 text-xs text-amber-900">
+                <AlertTriangle className="w-4 h-4 text-amber-600 shrink-0 mt-0.5" />
+                <span>
+                  Verify your personal Nigerian bank account below to unlock manual publishing and Squad withdrawals.
+                </span>
+              </div>
+            )}
+
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+              <div>
+                <label
+                  htmlFor="squad-bank-select"
+                  className="block text-xs font-semibold text-slate-700 mb-1"
+                >
+                  Nigerian Bank
+                </label>
+                <select
+                  id="squad-bank-select"
+                  value={selectedBankCode}
+                  disabled={loadingBanks || verifyingAccount}
+                  onChange={(e) => {
+                    const code = e.target.value;
+                    const found = banks.find((b) => b.code === code);
+                    setSelectedBankCode(code);
+                    setSelectedBankName(found?.name || "");
+                  }}
+                  required
+                  className="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 text-slate-900 text-xs bg-white focus:outline-none focus:ring-2 focus:ring-red-100 focus:border-[#E1193E]"
+                >
+                  <option value="">
+                    {loadingBanks ? "Loading Nigerian banks..." : "Select bank"}
+                  </option>
+                  {banks.map((bank) => (
+                    <option key={bank.code} value={bank.code}>
+                      {bank.name}
+                    </option>
+                  ))}
+                </select>
+              </div>
+
+              <div>
+                <label
+                  htmlFor="squad-nuban-input"
+                  className="block text-xs font-semibold text-slate-700 mb-1"
+                >
+                  10-Digit NUBAN Account Number
+                </label>
+                <input
+                  id="squad-nuban-input"
+                  type="text"
+                  inputMode="numeric"
+                  maxLength={10}
+                  value={accountNumberInput}
+                  onChange={(e) =>
+                    setAccountNumberInput(
+                      e.target.value.replace(/\D/g, "").slice(0, 10)
+                    )
+                  }
+                  placeholder="0123456789"
+                  required
+                  className="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 text-slate-900 text-xs font-mono bg-white focus:outline-none focus:ring-2 focus:ring-red-100 focus:border-[#E1193E]"
+                />
+              </div>
+            </div>
+
+            <div className="flex justify-end">
+              <button
+                type="submit"
+                disabled={
+                  verifyingAccount ||
+                  !selectedBankCode ||
+                  accountNumberInput.length !== 10
+                }
+                className="px-4 py-2.5 bg-[#E1193E] hover:bg-[#C20E30] disabled:opacity-50 text-white rounded-xl text-xs font-semibold flex items-center gap-2 transition-colors"
+              >
+                {verifyingAccount && (
+                  <Loader2 className="w-3.5 h-3.5 animate-spin" />
+                )}
+                <span>Verify &amp; Link Bank Account</span>
+              </button>
+            </div>
+          </form>
+        )}
       </div>
 
-      {/* Withdrawal History Section */}
+      {/* Withdrawal History Table */}
       <div className="bg-white rounded-2xl p-6 border border-slate-100 shadow-xs space-y-4">
         <h3 className="text-base font-bold text-slate-900">
           Withdrawal History
         </h3>
 
-        <div className="overflow-x-auto -mx-6 px-6">
-          <table className="w-full text-left border-collapse text-xs">
-            <thead>
-              <tr className="border-b border-slate-100 text-slate-400 font-bold uppercase tracking-wider text-[11px]">
-                <th className="py-3 pr-4">Reference</th>
-                <th className="py-3 px-4">Bank Account</th>
-                <th className="py-3 px-4">Amount</th>
-                <th className="py-3 px-4">Date & Time</th>
-                <th className="py-3 pl-4 text-right">Status</th>
-              </tr>
-            </thead>
-            <tbody className="divide-y divide-slate-100 text-slate-700">
-              {data.withdrawalHistory.map((item) => (
-                <tr key={item.id} className="hover:bg-slate-50/50">
-                  <td className="py-3.5 pr-4 font-mono font-medium text-slate-700">
-                    {item.reference}
-                  </td>
-                  <td className="py-3.5 px-4">
-                    <span className="font-bold text-slate-900 block">
-                      {item.bankName}
-                    </span>
-                    <span className="text-[11px] text-slate-400">
-                      {item.accountNumber} · {item.accountName}
-                    </span>
-                  </td>
-                  <td className="py-3.5 px-4 font-bold text-slate-900">
-                    ₦{item.amount.toLocaleString()}
-                  </td>
-                  <td className="py-3.5 px-4 text-slate-500 font-mono">
-                    {item.dateTime}
-                  </td>
-                  <td className="py-3.5 pl-4 text-right">
-                    <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[11px] font-semibold bg-emerald-50 text-emerald-600 border border-emerald-100/60">
-                      <span className="w-1.5 h-1.5 rounded-full bg-emerald-500" />
-                      {item.status}
-                    </span>
-                  </td>
+        {data.withdrawalHistory.length === 0 ? (
+          <p className="text-xs text-slate-400 py-6 text-center">
+            No withdrawals yet. Once students purchase manuals, you can withdraw funds here.
+          </p>
+        ) : (
+          <div className="overflow-x-auto -mx-6 px-6">
+            <table className="w-full text-left border-collapse text-xs">
+              <thead>
+                <tr className="border-b border-slate-100 text-slate-400 font-bold uppercase tracking-wider text-[11px]">
+                  <th className="py-3 pr-4">Reference</th>
+                  <th className="py-3 px-4">Bank Account</th>
+                  <th className="py-3 px-4">Amount</th>
+                  <th className="py-3 px-4">Date &amp; Time</th>
+                  <th className="py-3 pl-4 text-right">Status</th>
                 </tr>
-              ))}
-            </tbody>
-          </table>
-        </div>
+              </thead>
+              <tbody className="divide-y divide-slate-100 text-slate-700">
+                {data.withdrawalHistory.map((item) => (
+                  <tr key={item.id} className="hover:bg-slate-50/50">
+                    <td className="py-3.5 pr-4 font-mono font-medium text-slate-700">
+                      {item.transactionReference || item.reference}
+                    </td>
+                    <td className="py-3.5 px-4">
+                      <span className="font-bold text-slate-900 block">
+                        {item.bankName}
+                      </span>
+                      <span className="text-[11px] text-slate-400">
+                        {item.accountNumber} · {item.accountName}
+                      </span>
+                      {item.failureReason && (
+                        <span className="block text-[11px] text-red-600 mt-0.5">
+                          {item.failureReason}
+                        </span>
+                      )}
+                    </td>
+                    <td className="py-3.5 px-4 font-bold text-slate-900">
+                      ₦{item.amount.toLocaleString()}
+                    </td>
+                    <td className="py-3.5 px-4 text-slate-500">
+                      {formatDateTime(item.dateTime)}
+                    </td>
+                    <td className="py-3.5 pl-4 text-right">
+                      {renderStatusBadge(item.status)}
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        )}
       </div>
 
       {/* Payment Transaction History Section */}
@@ -380,70 +522,90 @@ export default function SettlementPage() {
           Payment Transaction History
         </h3>
 
-        <div className="overflow-x-auto -mx-6 px-6">
-          <table className="w-full text-left border-collapse text-xs">
-            <thead>
-              <tr className="border-b border-slate-100 text-slate-400 font-bold uppercase tracking-wider text-[11px]">
-                <th className="py-3 pr-4">Payment Reference</th>
-                <th className="py-3 px-4">Student</th>
-                <th className="py-3 px-4">Manual</th>
-                <th className="py-3 px-4">Amount</th>
-                <th className="py-3 px-4">Date</th>
-                <th className="py-3 pl-4 text-right">Keycode</th>
-              </tr>
-            </thead>
-            <tbody className="divide-y divide-slate-100 text-slate-700">
-              {data.transactions.map((tx) => (
-                <tr key={tx.id} className="hover:bg-slate-50/50">
-                  <td className="py-3.5 pr-4 font-mono font-medium text-slate-700">
-                    {tx.transactionRef}
-                  </td>
-                  <td className="py-3.5 px-4">
-                    <span className="font-bold text-slate-900 block">
-                      {tx.studentName}
-                    </span>
-                    <span className="text-[11px] text-slate-400 font-mono">
-                      {tx.matric}
-                    </span>
-                  </td>
-                  <td className="py-3.5 px-4">
-                    <span className="font-bold text-slate-900 block">
-                      {tx.courseCode}
-                    </span>
-                    <span className="text-[11px] text-slate-400 block truncate max-w-xs">
-                      {tx.courseTitle}
-                    </span>
-                  </td>
-                  <td className="py-3.5 px-4 font-bold text-slate-900">
-                    ₦{tx.amount.toLocaleString()}
-                  </td>
-                  <td className="py-3.5 px-4 text-slate-500 font-mono">
-                    {tx.date}
-                  </td>
-                  <td className="py-3.5 pl-4 text-right">
-                    <span className="font-mono font-bold text-[#E1193E] tracking-wide">
-                      {tx.keycode}
-                    </span>
-                  </td>
+        {data.transactions.length === 0 ? (
+          <p className="text-xs text-slate-400 py-6 text-center">
+            No confirmed manual purchases yet.
+          </p>
+        ) : (
+          <div className="overflow-x-auto -mx-6 px-6">
+            <table className="w-full text-left border-collapse text-xs">
+              <thead>
+                <tr className="border-b border-slate-100 text-slate-400 font-bold uppercase tracking-wider text-[11px]">
+                  <th className="py-3 pr-4">Payment Reference</th>
+                  <th className="py-3 px-4">Student</th>
+                  <th className="py-3 px-4">Manual</th>
+                  <th className="py-3 px-4">Amount</th>
+                  <th className="py-3 px-4">Date</th>
+                  <th className="py-3 pl-4 text-right">Keycode</th>
                 </tr>
-              ))}
-            </tbody>
-          </table>
-        </div>
+              </thead>
+              <tbody className="divide-y divide-slate-100 text-slate-700">
+                {data.transactions.map((tx) => (
+                  <tr key={tx.id} className="hover:bg-slate-50/50">
+                    <td className="py-3.5 pr-4 font-mono font-medium text-slate-700">
+                      {tx.transactionRef}
+                    </td>
+                    <td className="py-3.5 px-4">
+                      <span className="font-bold text-slate-900 block">
+                        {tx.studentName}
+                      </span>
+                      <span className="text-[11px] text-slate-400 font-mono">
+                        {tx.matric}
+                      </span>
+                    </td>
+                    <td className="py-3.5 px-4">
+                      <span className="font-bold text-slate-900 block">
+                        {tx.courseCode}
+                      </span>
+                      <span className="text-[11px] text-slate-400 block truncate max-w-xs">
+                        {tx.courseTitle}
+                      </span>
+                    </td>
+                    <td className="py-3.5 px-4 font-bold text-slate-900">
+                      ₦{tx.amount.toLocaleString()}
+                    </td>
+                    <td className="py-3.5 px-4 text-slate-500">
+                      {formatDateTime(tx.date)}
+                    </td>
+                    <td className="py-3.5 pl-4 text-right">
+                      <span className="font-mono font-bold text-[#E1193E] tracking-wide">
+                        {tx.keycode}
+                      </span>
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        )}
       </div>
 
-      {/* Withdraw Modal */}
+      {/* Withdraw Funds Modal */}
       {withdrawModalOpen && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-900/40 backdrop-blur-xs">
-          <div className="bg-white rounded-2xl max-w-md w-full p-6 shadow-2xl border border-slate-100 animate-in zoom-in-95 duration-150">
+        <div
+          className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-900/40 backdrop-blur-xs"
+          onClick={() => setWithdrawModalOpen(false)}
+        >
+          <div
+            role="dialog"
+            aria-modal="true"
+            aria-labelledby="withdraw-funds-title"
+            className="bg-white rounded-2xl max-w-md w-full p-6 shadow-2xl border border-slate-100 animate-in zoom-in-95 duration-150"
+            onClick={(e) => e.stopPropagation()}
+          >
             <div className="flex items-center justify-between pb-3 border-b border-slate-100">
               <div className="flex items-center gap-2">
                 <CreditCard className="w-5 h-5 text-[#E1193E]" />
-                <h3 className="text-base font-bold text-slate-900">
-                  Withdraw to Bank Account
+                <h3
+                  id="withdraw-funds-title"
+                  className="text-base font-bold text-slate-900"
+                >
+                  Withdraw Funds via Squad
                 </h3>
               </div>
               <button
+                type="button"
+                aria-label="Close withdraw modal"
                 onClick={() => setWithdrawModalOpen(false)}
                 className="p-1 rounded-lg text-slate-400 hover:text-slate-600"
               >
@@ -453,33 +615,66 @@ export default function SettlementPage() {
 
             <form onSubmit={handleWithdraw} className="mt-4 space-y-4">
               <div>
-                <label className="block text-xs font-semibold text-slate-700 mb-1">
-                  Destination Bank
-                </label>
-                <div className="p-3 bg-slate-50 rounded-xl border border-slate-200 text-xs text-slate-700">
-                  <p className="font-bold">{data.settlementAccount.accountName}</p>
-                  <p className="text-slate-500 mt-0.5">
-                    {data.settlementAccount.bankName} · {data.settlementAccount.accountNumber} (Verified)
+                <span className="block text-xs font-semibold text-slate-700 mb-1">
+                  Verified Destination Bank
+                </span>
+                <div className="p-3 bg-emerald-50/50 rounded-xl border border-emerald-200 text-xs text-slate-700">
+                  <p className="font-bold text-slate-900">{account.accountName}</p>
+                  <p className="text-slate-600 mt-0.5">
+                    {account.bankName} · {account.accountNumber}
                   </p>
                 </div>
               </div>
 
               <div>
-                <label className="block text-xs font-semibold text-slate-700 mb-1">
-                  Withdrawal Amount (₦)
-                </label>
+                <div className="flex items-center justify-between mb-1">
+                  <label
+                    htmlFor="squad-withdraw-amount"
+                    className="block text-xs font-semibold text-slate-700"
+                  >
+                    Amount (₦)
+                  </label>
+                  <button
+                    type="button"
+                    onClick={() => setWithdrawAmount(String(withdrawableBalance))}
+                    className="text-[11px] font-bold text-[#E1193E] hover:underline"
+                  >
+                    Max (₦{withdrawableBalance.toLocaleString()})
+                  </button>
+                </div>
                 <input
+                  id="squad-withdraw-amount"
                   type="number"
-                  max={data.availableBalance}
-                  min={500}
+                  min={1000}
+                  max={withdrawableBalance}
+                  step="1"
                   value={withdrawAmount}
                   onChange={(e) => setWithdrawAmount(e.target.value)}
+                  placeholder="Enter amount (min ₦1,000)"
                   className="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 text-slate-900 text-sm focus:outline-none focus:ring-2 focus:ring-red-100 focus:border-[#E1193E]"
                   required
                 />
-                <span className="text-[11px] text-slate-400 mt-1 block">
-                  Available: ₦{data.availableBalance.toLocaleString()}
-                </span>
+              </div>
+
+              <div>
+                <label
+                  htmlFor="squad-withdraw-password"
+                  className="block text-xs font-semibold text-slate-700 mb-1"
+                >
+                  Confirm Account PIN / Password
+                </label>
+                <div className="relative">
+                  <LockKeyhole className="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2" />
+                  <input
+                    id="squad-withdraw-password"
+                    type="password"
+                    value={withdrawPassword}
+                    onChange={(e) => setWithdrawPassword(e.target.value)}
+                    placeholder="Enter your 6-digit PIN"
+                    className="w-full pl-9 pr-3.5 py-2.5 rounded-xl border border-slate-200 text-slate-900 text-sm focus:outline-none focus:ring-2 focus:ring-red-100 focus:border-[#E1193E]"
+                    required
+                  />
+                </div>
               </div>
 
               <div className="pt-2 flex items-center justify-end gap-2.5">
@@ -492,143 +687,13 @@ export default function SettlementPage() {
                 </button>
                 <button
                   type="submit"
-                  disabled={withdrawing}
+                  disabled={withdrawing || !canWithdraw}
                   className="px-4 py-2 bg-[#E1193E] hover:bg-[#C20E30] text-white rounded-xl text-xs font-semibold flex items-center gap-1.5 disabled:opacity-50"
                 >
-                  {withdrawing && <Loader2 className="w-3.5 h-3.5 animate-spin" />}
-                  <span>Confirm Withdrawal</span>
-                </button>
-              </div>
-            </form>
-          </div>
-        </div>
-      )}
-
-      {/* Update Bank Modal */}
-      {accountModalOpen && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-900/40 backdrop-blur-xs">
-          <div
-            role="dialog"
-            aria-modal="true"
-            aria-labelledby="update-account-modal-title"
-            className="bg-white rounded-2xl max-w-md w-full p-6 shadow-2xl border border-slate-100 animate-in zoom-in-95 duration-150"
-          >
-            <div className="flex items-center justify-between pb-3 border-b border-slate-100">
-              <div className="flex items-center gap-2">
-                <Building className="w-5 h-5 text-[#E1193E]" />
-                <h3 id="update-account-modal-title" className="text-base font-bold text-slate-900">
-                  Update Settlement Account
-                </h3>
-              </div>
-              <button
-                type="button"
-                aria-label="Close update settlement account modal"
-                onClick={() => setAccountModalOpen(false)}
-                className="p-1 rounded-lg text-slate-400 hover:text-slate-600"
-              >
-                <X className="w-5 h-5" />
-              </button>
-            </div>
-
-            <form onSubmit={handleUpdateAccount} aria-labelledby="update-account-modal-title" className="mt-4 space-y-4">
-              <div>
-                <label htmlFor="settlement-bank-name" className="block text-xs font-semibold text-slate-700 mb-1">
-                  Bank Name
-                </label>
-                <select
-                  id="settlement-bank-name"
-                  name="bankName"
-                  value={accountForm.bankName}
-                  disabled={loadingBanks}
-                  onChange={(e) => {
-                    lastResolvedKeyRef.current = '';
-                    const selectedBank = banks.find((bank) => bank.name === e.target.value);
-                    setAccountForm({
-                      ...accountForm,
-                      bankName: e.target.value,
-                      bankCode: selectedBank?.code,
-                      accountName: '',
-                      isVerified: false,
-                    });
-                  }}
-                  className="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 text-slate-900 text-xs bg-white focus:outline-none focus:ring-2 focus:ring-red-100 focus:border-[#E1193E]"
-                  required
-                >
-                  <option value="">
-                    {loadingBanks ? 'Loading banks...' : 'Select a bank'}
-                  </option>
-                  {banks.map((bank) => (
-                    <option key={`${bank.code}-${bank.name}`} value={bank.name}>
-                      {bank.name}
-                    </option>
-                  ))}
-                </select>
-              </div>
-
-              <div>
-                <label htmlFor="settlement-account-number" className="block text-xs font-semibold text-slate-700 mb-1">
-                  Account Number
-                </label>
-                <input
-                  id="settlement-account-number"
-                  name="accountNumber"
-                  type="text"
-                  inputMode="numeric"
-                  maxLength={10}
-                  value={accountForm.accountNumber}
-                  onChange={(e) => {
-                    lastResolvedKeyRef.current = '';
-                    setAccountForm({
-                      ...accountForm,
-                      accountNumber: e.target.value.replace(/\D/g, '').slice(0, 10),
-                      accountName: '',
-                      isVerified: false,
-                    });
-                  }}
-                  placeholder="0123456789"
-                  className="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 text-slate-900 text-xs font-mono focus:outline-none focus:ring-2 focus:ring-red-100 focus:border-[#E1193E]"
-                  required
-                />
-              </div>
-
-              <div>
-                <label htmlFor="settlement-account-holder" className="block text-xs font-semibold text-slate-700 mb-1">
-                  Account Holder Name
-                </label>
-                <input
-                  id="settlement-account-holder"
-                  name="accountName"
-                  type="text"
-                  value={accountForm.accountName}
-                  readOnly
-                  aria-live="polite"
-                  placeholder={resolvingAccount ? 'Verifying account...' : 'Account name appears after verification'}
-                  className="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 text-slate-900 text-xs uppercase focus:outline-none focus:ring-2 focus:ring-red-100 focus:border-[#E1193E]"
-                  required
-                />
-                {resolvingAccount && (
-                  <p role="status" className="mt-1 flex items-center gap-1.5 text-[11px] text-slate-500">
-                    <Loader2 className="w-3 h-3 animate-spin" />
-                    <span>Verifying account with Interswitch...</span>
-                  </p>
-                )}
-              </div>
-
-              <div className="pt-2 flex items-center justify-end gap-2.5">
-                <button
-                  type="button"
-                  onClick={() => setAccountModalOpen(false)}
-                  className="px-4 py-2 border border-slate-200 rounded-xl text-xs font-semibold text-slate-600 hover:bg-slate-50"
-                >
-                  Cancel
-                </button>
-                <button
-                  type="submit"
-                  disabled={updatingAccount || resolvingAccount || !accountForm.isVerified}
-                  className="px-4 py-2 bg-[#E1193E] hover:bg-[#C20E30] text-white rounded-xl text-xs font-semibold flex items-center gap-1.5 disabled:opacity-50"
-                >
-                  {updatingAccount && <Loader2 className="w-3.5 h-3.5 animate-spin" />}
-                  <span>Save Account</span>
+                  {withdrawing && (
+                    <Loader2 className="w-3.5 h-3.5 animate-spin" />
+                  )}
+                  <span>Confirm Transfer</span>
                 </button>
               </div>
             </form>
