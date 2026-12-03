@@ -13,8 +13,25 @@ type InstallNavigator = Navigator & {
   install?: () => Promise<void>;
 };
 
-const DISMISSED_STORAGE_KEY = "dmdas_install_prompt_dismissed";
+type InstallWindow = Window & {
+  __deferredInstallPrompt?: BeforeInstallPromptEvent | null;
+};
+
+const DISMISSED_TIMESTAMP_KEY = "dmdas_pwa_dismissed_at";
+const DISMISS_COOLDOWN_MS = 24 * 60 * 60 * 1000; // 24 hours
 const SLIDE_OUT_MS = 300;
+
+function isWithinDismissCooldown(): boolean {
+  try {
+    const raw = localStorage.getItem(DISMISSED_TIMESTAMP_KEY);
+    if (!raw) return false;
+    const dismissedAt = Number(raw);
+    if (!Number.isFinite(dismissedAt) || dismissedAt <= 0) return false;
+    return Date.now() - dismissedAt < DISMISS_COOLDOWN_MS;
+  } catch {
+    return false;
+  }
+}
 
 export default function InstallPrompt() {
   const [deferredPrompt, setDeferredPrompt] =
@@ -30,7 +47,7 @@ export default function InstallPrompt() {
 
   const slideOutAndDismiss = useCallback(() => {
     try {
-      sessionStorage.setItem(DISMISSED_STORAGE_KEY, "1");
+      localStorage.setItem(DISMISSED_TIMESTAMP_KEY, String(Date.now()));
     } catch {
       // Ignore storage failures in restricted browsing modes.
     }
@@ -57,23 +74,17 @@ export default function InstallPrompt() {
   }, []);
 
   useEffect(() => {
+    const win = window as InstallWindow;
     const nav = window.navigator as InstallNavigator;
     const userAgent = nav.userAgent.toLowerCase();
     const isIosDevice =
-      /iphone|ipad|ipod/.test(userAgent) ||
+      /iphone|ipad|ipod/i.test(userAgent) ||
       (nav.platform === "MacIntel" && nav.maxTouchPoints > 1);
     const isStandalone =
       window.matchMedia("(display-mode: standalone)").matches ||
       nav.standalone === true;
 
-    let wasDismissed = false;
-    try {
-      wasDismissed = sessionStorage.getItem(DISMISSED_STORAGE_KEY) === "1";
-    } catch {
-      wasDismissed = false;
-    }
-
-    if (isStandalone || wasDismissed) {
+    if (isStandalone || isWithinDismissCooldown()) {
       const dismissTimer = window.setTimeout(() => {
         setIsDismissed(true);
       }, 0);
@@ -83,24 +94,41 @@ export default function InstallPrompt() {
     }
 
     const canUseWebInstall = typeof nav.install === "function";
+    const earlyCapturedPrompt = win.__deferredInstallPrompt || null;
 
     const initTimer = window.setTimeout(() => {
-      if (canUseWebInstall) {
+      if (earlyCapturedPrompt) {
+        setDeferredPrompt(earlyCapturedPrompt);
+        setIsInstallable(true);
+      } else if (canUseWebInstall) {
         setSupportsWebInstall(true);
         setIsInstallable(true);
       }
-      if (isIosDevice) {
+      if (isIosDevice && !earlyCapturedPrompt) {
         setIsIos(true);
       }
     }, 0);
 
     const handleBeforeInstallPrompt = (event: Event) => {
       event.preventDefault();
-      setDeferredPrompt(event as BeforeInstallPromptEvent);
+      const promptEvent = event as BeforeInstallPromptEvent;
+      win.__deferredInstallPrompt = promptEvent;
+      setDeferredPrompt(promptEvent);
       setIsInstallable(true);
+      setIsIos(false);
+    };
+
+    const handleEarlyCapturedEvent = () => {
+      const captured = win.__deferredInstallPrompt;
+      if (captured) {
+        setDeferredPrompt(captured);
+        setIsInstallable(true);
+        setIsIos(false);
+      }
     };
 
     const handleAppInstalled = () => {
+      win.__deferredInstallPrompt = null;
       setDeferredPrompt(null);
       setIsInstallable(false);
       setIsIos(false);
@@ -116,6 +144,7 @@ export default function InstallPrompt() {
     };
 
     window.addEventListener("beforeinstallprompt", handleBeforeInstallPrompt);
+    window.addEventListener("dmdas:beforeinstallprompt", handleEarlyCapturedEvent);
     window.addEventListener("appinstalled", handleAppInstalled);
     displayModeQuery.addEventListener("change", handleDisplayModeChange);
 
@@ -127,6 +156,10 @@ export default function InstallPrompt() {
       window.removeEventListener(
         "beforeinstallprompt",
         handleBeforeInstallPrompt,
+      );
+      window.removeEventListener(
+        "dmdas:beforeinstallprompt",
+        handleEarlyCapturedEvent,
       );
       window.removeEventListener("appinstalled", handleAppInstalled);
       displayModeQuery.removeEventListener("change", handleDisplayModeChange);
@@ -153,6 +186,7 @@ export default function InstallPrompt() {
     setStatusMessage("");
 
     try {
+      const win = window as InstallWindow;
       const nav = window.navigator as InstallNavigator;
       if (supportsWebInstall && typeof nav.install === "function") {
         await nav.install();
@@ -163,9 +197,10 @@ export default function InstallPrompt() {
         return;
       }
 
-      if (!deferredPrompt) return;
+      const promptEvent = deferredPrompt || win.__deferredInstallPrompt;
+      if (!promptEvent) return;
 
-      const promptEvent = deferredPrompt;
+      win.__deferredInstallPrompt = null;
       setDeferredPrompt(null);
       await promptEvent.prompt();
       const { outcome } = await promptEvent.userChoice;
@@ -177,7 +212,7 @@ export default function InstallPrompt() {
         setIsDismissed(true);
       } else {
         setStatusMessage("Installation cancelled.");
-        setIsInstallable(false);
+        slideOutAndDismiss();
       }
     } catch (error) {
       if (error instanceof Error && error.name === "AbortError") {
@@ -196,10 +231,10 @@ export default function InstallPrompt() {
   return (
     <aside
       role="region"
-      aria-label="Download DMDAS app"
-      className={`fixed bottom-4 right-4 z-50 w-[calc(100vw-2rem)] max-w-sm rounded-2xl border border-slate-200 bg-white p-4 shadow-2xl transition-all duration-300 ease-out motion-reduce:transition-none ${isVisible
-          ? "translate-x-0 opacity-100"
-          : "pointer-events-none translate-x-[120%] opacity-0"
+      aria-label="Install DMDAS app"
+      className={`fixed inset-x-3 bottom-3 sm:inset-x-auto sm:bottom-4 sm:right-4 z-50 sm:w-[calc(100vw-2rem)] sm:max-w-sm rounded-2xl border border-slate-200 bg-white p-4 shadow-2xl transition-all duration-300 ease-out motion-reduce:transition-none ${isVisible
+          ? "translate-y-0 opacity-100"
+          : "pointer-events-none translate-y-6 opacity-0"
         }`}
     >
       <div className="flex items-start gap-3">
@@ -211,19 +246,19 @@ export default function InstallPrompt() {
           <div className="flex items-start justify-between gap-2">
             <div>
               <h2 className="text-sm font-bold text-slate-900">
-                Download DMDAS App
+                Install DMDAS App
               </h2>
               <p className="mt-1 text-xs leading-relaxed text-slate-600">
                 {isInstallable
-                  ? "Install DMDAS on your device for faster access and offline keycode viewing."
-                  : "Tap Share in Safari, then choose \"Add to Home Screen\" to download DMDAS."}
+                  ? "Install DMDAS App — Faster access to manuals, QR receipts & alerts."
+                  : 'Install DMDAS: Tap the Share icon below, then select "Add to Home Screen".'}
               </p>
             </div>
 
             <button
               type="button"
               onClick={slideOutAndDismiss}
-              aria-label="Cancel download prompt"
+              aria-label="Dismiss install banner"
               className="rounded-lg p-1 text-slate-400 transition-colors hover:bg-slate-100 hover:text-slate-600 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#E1193E]"
             >
               <X className="h-4 w-4" aria-hidden="true" />
@@ -231,9 +266,9 @@ export default function InstallPrompt() {
           </div>
 
           {isIos && !isInstallable && (
-            <div className="mt-2 inline-flex items-center gap-1.5 rounded-lg bg-slate-50 px-2.5 py-1.5 text-[11px] font-medium text-slate-600">
+            <div className="mt-2 inline-flex items-center gap-1.5 rounded-lg bg-slate-50 px-2.5 py-1.5 text-[11px] font-medium text-slate-700 border border-slate-100">
               <Share className="h-3.5 w-3.5 text-[#E1193E]" aria-hidden="true" />
-              <span>Share &rarr; Add to Home Screen</span>
+              <span>Tap Share icon below &rarr; Add to Home Screen</span>
             </div>
           )}
 
@@ -249,7 +284,7 @@ export default function InstallPrompt() {
               onClick={slideOutAndDismiss}
               className="rounded-xl border border-slate-200 px-3 py-1.5 text-xs font-semibold text-slate-600 transition-colors hover:bg-slate-50 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-slate-400"
             >
-              Cancel
+              Not now
             </button>
 
             {isInstallable && (

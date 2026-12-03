@@ -17,31 +17,28 @@ const serwist = new Serwist({
   clientsClaim: true,
   navigationPreload: false,
   runtimeCaching: [
+    // Never cache authenticated API endpoints or non-GET mutations
     {
-      matcher: ({ url }) =>
-        url.pathname.startsWith("/api/transactions") ||
-        url.pathname.startsWith("/api/transaction") ||
-        url.pathname.startsWith("/api/payments") ||
-        url.pathname.startsWith("/api/webhooks/interswitch") ||
-        url.pathname.startsWith("/api/webhooks/squad"),
+      matcher: ({ url, request }) =>
+        request.method !== "GET" || url.pathname.startsWith("/api/"),
       handler: new NetworkOnly(),
     },
 
-    // Cache student dashboard & rep dashboard for offline access
+    // Network-first for HTML page navigations so latest routes always resolve cleanly
     {
-      matcher: ({ url }) =>
-        url.pathname.includes("/dashboard") ||
-        url.pathname.includes("/dashboard-rep"),
+      matcher: ({ request }) =>
+        request.mode === "navigate" || request.destination === "document",
       handler: new NetworkFirst({
-        cacheName: "dmdas-student-cache",
+        cacheName: "dmdas-pages-cache",
         plugins: [
           new ExpirationPlugin({
-            maxAgeSeconds: 60 * 60 * 24 * 7, // 7 days retention
+            maxAgeSeconds: 60 * 60 * 24 * 7,
             maxEntries: 50,
           }),
         ],
       }),
     },
+
     ...defaultCache,
   ],
 });
