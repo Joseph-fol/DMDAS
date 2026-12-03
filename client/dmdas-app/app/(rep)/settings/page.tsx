@@ -150,7 +150,6 @@ export default function RepSettingsPage() {
     setIsSaving(true);
 
     const payload = {
-      fullName: form.fullName.trim(),
       email: form.email.trim(),
       department: form.department.trim(),
       level: form.level.trim(),
@@ -262,8 +261,8 @@ export default function RepSettingsPage() {
             <p className="mt-1 text-sm text-white/80">{profile.email || "Add your email address"}</p>
             <span
               className={`mt-3 inline-flex rounded-full px-3 py-1 text-xs font-bold ${profile.isFree
-                  ? "bg-emerald-100 text-emerald-700"
-                  : "bg-amber-100 text-amber-800"
+                ? "bg-emerald-100 text-emerald-700"
+                : "bg-amber-100 text-amber-800"
                 }`}
             >
               {profile.tierName || "Free tier"}
@@ -282,8 +281,8 @@ export default function RepSettingsPage() {
                 type="button"
                 onClick={() => setActiveTab(id)}
                 className={`flex w-full items-center gap-3 rounded-xl px-3 py-2.5 text-left text-sm ${activeTab === id
-                    ? "bg-[#FFF0F3] font-semibold text-[#E1193E]"
-                    : "text-slate-600 hover:bg-slate-50"
+                  ? "bg-[#FFF0F3] font-semibold text-[#E1193E]"
+                  : "text-slate-600 hover:bg-slate-50"
                   }`}
               >
                 <Icon className="h-4 w-4" />
@@ -347,7 +346,7 @@ export default function RepSettingsPage() {
                     ["matricNumber", "Matric number"],
                     ["phoneNumber", "Phone number"],
                   ] as const).map(([field, label]) => {
-                    const isLockedField = field === "matricNumber";
+                    const isLockedField = field === "matricNumber" || field === "fullName";
                     return (
                       <label key={field} className="text-sm font-medium text-slate-700">
                         {label}
@@ -356,20 +355,27 @@ export default function RepSettingsPage() {
                           disabled={isLockedField}
                           readOnly={isLockedField}
                           type={field === "email" ? "email" : "text"}
-                          value={isLockedField ? profile.matricNumber : form[field]}
+                          value={
+                            field === "matricNumber"
+                              ? profile.matricNumber
+                              : field === "fullName"
+                                ? profile.fullName
+                                : form[field]
+                          }
                           onChange={(event) => {
                             if (isLockedField) return;
                             updateForm(field, event.target.value);
                           }}
-                          className={`mt-1.5 w-full rounded-xl border border-slate-200 px-3 py-2.5 font-normal outline-none focus:border-[#E1193E] focus:ring-2 focus:ring-red-100 ${
-                            isLockedField
+                          className={`mt-1.5 w-full rounded-xl border border-slate-200 px-3 py-2.5 font-normal outline-none focus:border-[#E1193E] focus:ring-2 focus:ring-red-100 ${isLockedField
                               ? "cursor-not-allowed bg-slate-100 text-slate-500"
                               : ""
-                          }`}
+                            }`}
                         />
                         {isLockedField && (
                           <span className="mt-1 block text-xs font-normal text-slate-400">
-                            Matric number cannot be edited.
+                            {field === "fullName"
+                              ? "Full name cannot be edited."
+                              : "Matric number cannot be edited."}
                           </span>
                         )}
                       </label>

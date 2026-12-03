@@ -266,9 +266,7 @@ export default function Page() {
       typeof window !== "undefined" ? sessionStorage.getItem("token") : null;
 
     const payload = {
-      matricNumber: profile.matricNumber,
       email: profile.email,
-      fullName: editFormData.fullName.trim(),
       department: editFormData.department.trim(),
       level: editFormData.level.trim(),
       phoneNumber: normalizedPhone,
@@ -284,7 +282,6 @@ export default function Page() {
 
       const updatedProfile: StudentProfile = {
         ...profile,
-        fullName: editFormData.fullName,
         department: editFormData.department,
         level: editFormData.level,
         phoneNumber: normalizedPhone,
@@ -587,17 +584,14 @@ export default function Page() {
                     </div>
                     <input
                       type="text"
-                      value={editFormData.fullName}
-                      onChange={(e) =>
-                        setEditFormData({
-                          ...editFormData,
-                          fullName: e.target.value,
-                        })
-                      }
-                      placeholder="Enter full name"
-                      className="w-full rounded-xl border border-slate-300 px-4 py-2.5 text-sm outline-none focus:border-rose-500"
-                      required
+                      value={profile.fullName || ""}
+                      disabled
+                      readOnly
+                      className="w-full cursor-not-allowed rounded-xl border border-slate-200 bg-slate-100 px-4 py-2.5 text-sm text-slate-500 outline-none"
                     />
+                    <span className="mt-1 block text-xs text-slate-400">
+                      Full name cannot be edited.
+                    </span>
                   </label>
 
                   <label className="block">

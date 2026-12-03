@@ -172,9 +172,9 @@ const userSignin = async (req, res) => {
 
 const updateProfileSettings = async (req, res) => {
   const userId = req.user._id;
-  const { fullName, email, department, phoneNumber, level } = req.body;
+  const { email, department, phoneNumber, level } = req.body;
 
-  if (!fullName || !email || !department || !phoneNumber || !level) {
+  if (!email || !department || !phoneNumber || !level) {
     return res.status(400).json({ message: "All input fields are required" });
   }
 
@@ -184,8 +184,7 @@ const updateProfileSettings = async (req, res) => {
       return res.status(404).json({ message: "User not found" });
     }
 
-    // Matric number is immutable after registration and cannot be changed in settings
-    userDetail.fullName = String(fullName).trim();
+    // Full name and matric number are immutable after registration
     userDetail.email = String(email).trim().toLowerCase();
     userDetail.department = String(department).trim();
     userDetail.phoneNumber = String(phoneNumber).trim();
