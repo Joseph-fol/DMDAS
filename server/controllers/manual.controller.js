@@ -372,16 +372,25 @@ const pickupResponse = (transaction) => ({
   collectedAt: transaction.collectedAt || null,
 });
 
-const findPickupByKeycode = async (keycode, repId) => {
+const KEYCODE_FORMAT_REGEX = /^(DM|DMDAS)-[A-Z0-9]+$/i;
+
+const hasElevatedKeycodeAccess = (role) =>
+  role === "admin" || role === "super_rep" || role === "superRep";
+
+const findPickupByKeycode = async (keycode, repUser) => {
+  const normalized = String(keycode || "").trim().toUpperCase();
   const transaction = await Transaction.findOne({
-    keycode: keycode.toUpperCase(),
-    status: { $in: ["SUCCESS", "PAID"] },
+    keycode: normalized,
+    $or: [
+      { status: { $in: ["SUCCESS", "PAID"] } },
+      { paymentStatus: "paid" },
+    ],
   })
-    .select("_id keycode student matricNumber manual courseCode reference transactionRef amount dispatchStatus isRedeemed isPhysicalCollected paymentDate date collectedAt createdAt")
+    .select("_id keycode student matricNumber manual repId courseCode reference transactionRef amount dispatchStatus collectionStatus isRedeemed isPhysicalCollected paymentDate date collectedAt createdAt")
     .populate("student", "fullName matricNumber")
     .populate({
       path: "manual",
-      select: "courseCode courseTitle addedBy",
+      select: "courseCode courseTitle addedBy createdBy",
       populate: {
         path: "addedBy",
         select: "fullName department",
@@ -389,17 +398,24 @@ const findPickupByKeycode = async (keycode, repId) => {
     })
     .lean();
 
-  if (!transaction) return null;
+  if (!transaction) return { transaction: null, forbidden: false };
+
+  if (hasElevatedKeycodeAccess(repUser?.role)) {
+    return { transaction, forbidden: false };
+  }
 
   const manualOwnerId =
     transaction.manual?.addedBy?._id?.toString() ||
-    transaction.manual?.addedBy?.toString();
+    transaction.manual?.addedBy?.toString() ||
+    transaction.manual?.createdBy?._id?.toString() ||
+    transaction.manual?.createdBy?.toString() ||
+    (transaction.repId ? transaction.repId.toString() : null);
 
-  if (!manualOwnerId || manualOwnerId !== repId.toString()) {
-    return null;
+  if (!manualOwnerId || manualOwnerId !== repUser._id.toString()) {
+    return { transaction: null, forbidden: true };
   }
 
-  return transaction;
+  return { transaction, forbidden: false };
 };
 
 const lookupPickup = async (req, res) => {
@@ -413,14 +429,25 @@ const lookupPickup = async (req, res) => {
       const manualIds = manuals.map((manual) => manual._id);
 
       const transactions = await Transaction.find({
-        status: { $in: ["SUCCESS", "PAID"] },
-        dispatchStatus: "UNCLAIMED",
+        $or: [
+          { status: { $in: ["SUCCESS", "PAID"] } },
+          { paymentStatus: "paid" },
+        ],
+        dispatchStatus: { $ne: "CLAIMED" },
+        collectionStatus: { $ne: "collected" },
         isPhysicalCollected: { $ne: true },
-        manual: { $in: manualIds },
+        $and: [
+          {
+            $or: [
+              { manual: { $in: manualIds } },
+              { repId: req.user._id },
+            ],
+          },
+        ],
       })
         .sort({ paymentDate: -1, createdAt: -1 })
         .limit(100)
-        .select("_id keycode student matricNumber manual courseCode reference transactionRef amount dispatchStatus isRedeemed isPhysicalCollected paymentDate date collectedAt createdAt")
+        .select("_id keycode student matricNumber manual courseCode reference transactionRef amount dispatchStatus collectionStatus isRedeemed isPhysicalCollected paymentDate date collectedAt createdAt")
         .populate("student", "fullName matricNumber")
         .populate("manual", "courseCode courseTitle")
         .lean();
@@ -435,7 +462,7 @@ const lookupPickup = async (req, res) => {
     }
   }
 
-  if (!/^DM-\d+$/i.test(keycode)) {
+  if (!KEYCODE_FORMAT_REGEX.test(keycode)) {
     return res.status(400).json({
       success: false,
       message: "A valid pickup keycode (for example, DM-1234) is required.",
@@ -450,7 +477,13 @@ const lookupPickup = async (req, res) => {
       return res.status(200).json({ success: true, data: cached });
     }
 
-    const transaction = await findPickupByKeycode(keycode, req.user._id);
+    const { transaction, forbidden } = await findPickupByKeycode(normalizedKeycode, req.user);
+    if (forbidden) {
+      return res.status(403).json({
+        success: false,
+        message: "Access denied. This manual purchase belongs to another Course Representative.",
+      });
+    }
     if (!transaction) {
       return res.status(404).json({
         success: false,
@@ -470,7 +503,7 @@ const lookupPickup = async (req, res) => {
 const confirmPickup = async (req, res) => {
   const keycode = String(req.body?.keycode ?? "").trim();
 
-  if (!/^DM-\d+$/i.test(keycode)) {
+  if (!KEYCODE_FORMAT_REGEX.test(keycode)) {
     return res.status(400).json({
       success: false,
       message: "A valid pickup keycode (for example, DM-1234) is required.",
@@ -478,7 +511,14 @@ const confirmPickup = async (req, res) => {
   }
 
   try {
-    const transaction = await findPickupByKeycode(keycode, req.user._id);
+    const normalizedKeycode = keycode.toUpperCase();
+    const { transaction, forbidden } = await findPickupByKeycode(normalizedKeycode, req.user);
+    if (forbidden) {
+      return res.status(403).json({
+        success: false,
+        message: "Access denied. This manual purchase belongs to another Course Representative.",
+      });
+    }
     if (!transaction) {
       return res.status(404).json({
         success: false,
@@ -488,7 +528,7 @@ const confirmPickup = async (req, res) => {
 
     if (transaction.isPhysicalCollected || transaction.dispatchStatus === "CLAIMED") {
       await setJson(
-        `rep:pickup:keycode:${req.user._id}:${keycode.toUpperCase()}`,
+        `rep:pickup:keycode:${req.user._id}:${normalizedKeycode}`,
         pickupResponse(transaction),
         30
       );
@@ -502,7 +542,7 @@ const confirmPickup = async (req, res) => {
     const claimedTransaction = await Transaction.findOneAndUpdate(
       {
         _id: transaction._id,
-        dispatchStatus: "UNCLAIMED",
+        dispatchStatus: { $ne: "CLAIMED" },
         collectionStatus: { $ne: "collected" },
         isPhysicalCollected: { $ne: true },
       },
@@ -521,11 +561,11 @@ const confirmPickup = async (req, res) => {
     );
 
     if (!claimedTransaction) {
-      const updatedTransaction = await findPickupByKeycode(keycode, req.user._id);
+      const { transaction: updatedTransaction } = await findPickupByKeycode(normalizedKeycode, req.user);
       return res.status(409).json({
         success: false,
         message: "This manual has already been claimed.",
-        data: pickupResponse(updatedTransaction),
+        data: updatedTransaction ? pickupResponse(updatedTransaction) : null,
       });
     }
 
@@ -536,11 +576,11 @@ const confirmPickup = async (req, res) => {
       );
     }
     await invalidateRepPortal(req.user._id);
-    await deleteKey(`rep:pickup:keycode:${req.user._id}:${keycode.toUpperCase()}`);
-    const updatedTransaction = await findPickupByKeycode(keycode, req.user._id);
+    await deleteKey(`rep:pickup:keycode:${req.user._id}:${normalizedKeycode}`);
+    const { transaction: updatedTransaction } = await findPickupByKeycode(normalizedKeycode, req.user);
     const response = pickupResponse(updatedTransaction);
     await setJson(
-      `rep:pickup:keycode:${req.user._id}:${keycode.toUpperCase()}`,
+      `rep:pickup:keycode:${req.user._id}:${normalizedKeycode}`,
       response,
       30
     );

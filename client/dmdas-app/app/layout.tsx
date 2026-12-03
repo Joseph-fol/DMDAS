@@ -1,5 +1,4 @@
 import type { Metadata, Viewport } from "next";
-import Script from "next/script";
 import "./globals.css";
 import { satoshi } from "./fonts";
 import NextTopLoader from 'nextjs-toploader';
@@ -44,6 +43,18 @@ export const metadata: Metadata = {
   ],
 };
 
+const BEFORE_INSTALL_PROMPT_CAPTURE_SCRIPT = `
+(function () {
+  if (typeof window === 'undefined') return;
+  window.__deferredInstallPrompt = null;
+  window.addEventListener('beforeinstallprompt', function (event) {
+    event.preventDefault();
+    window.__deferredInstallPrompt = event;
+    window.dispatchEvent(new CustomEvent('dmdas:beforeinstallprompt'));
+  });
+})();
+`;
+
 export default function RootLayout({
   children,
 }: Readonly<{
@@ -51,20 +62,13 @@ export default function RootLayout({
 }>) {
   return (
     <html lang="en" className={satoshi.className}>
+      <head>
+        <meta name="apple-mobile-web-app-capable" content="yes" />
+        <script
+          dangerouslySetInnerHTML={{ __html: BEFORE_INSTALL_PROMPT_CAPTURE_SCRIPT }}
+        />
+      </head>
       <body>
-        <Script id="dmdas-beforeinstallprompt-capture" strategy="beforeInteractive">
-          {`
-            (function () {
-              if (typeof window === 'undefined') return;
-              window.__deferredInstallPrompt = null;
-              window.addEventListener('beforeinstallprompt', function (event) {
-                event.preventDefault();
-                window.__deferredInstallPrompt = event;
-                window.dispatchEvent(new CustomEvent('dmdas:beforeinstallprompt'));
-              });
-            })();
-          `}
-        </Script>
         <AuthProvider>
           {children}
           <ServiceWorkerRegistration />

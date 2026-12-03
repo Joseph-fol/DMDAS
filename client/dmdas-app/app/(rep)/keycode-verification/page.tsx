@@ -76,11 +76,11 @@ export default function KeycodeVerificationPage() {
 
   useEffect(() => {
     const normalized = keyCodeInput.trim();
-    if (!/^DM-\d+$/i.test(normalized)) return;
+    if (!/^(?:DM-\d{4,}|DMDAS-[A-Z0-9]{6,})$/i.test(normalized)) return;
 
     const timeoutId = window.setTimeout(() => {
       handleLookup(undefined, normalized);
-    }, 150);
+    }, 250);
 
     return () => window.clearTimeout(timeoutId);
   }, [keyCodeInput]);

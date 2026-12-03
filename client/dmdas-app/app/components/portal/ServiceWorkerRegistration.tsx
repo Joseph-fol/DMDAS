@@ -19,15 +19,7 @@ export default function ServiceWorkerRegistration() {
       }
     };
 
-    if (document.readyState === "complete") {
-      void registerServiceWorker();
-    } else {
-      window.addEventListener("load", registerServiceWorker, { once: true });
-
-      return () => {
-        window.removeEventListener("load", registerServiceWorker);
-      };
-    }
+    void registerServiceWorker();
   }, []);
 
   return null;

@@ -172,9 +172,9 @@ const userSignin = async (req, res) => {
 
 const updateProfileSettings = async (req, res) => {
   const userId = req.user._id;
-  const { fullName, email, matricNumber, department, phoneNumber, level } = req.body;
+  const { fullName, email, department, phoneNumber, level } = req.body;
 
-  if (!fullName || !email || !matricNumber || !department || !phoneNumber || !level) {
+  if (!fullName || !email || !department || !phoneNumber || !level) {
     return res.status(400).json({ message: "All input fields are required" });
   }
 
@@ -184,15 +184,18 @@ const updateProfileSettings = async (req, res) => {
       return res.status(404).json({ message: "User not found" });
     }
 
-    userDetail.fullName = fullName;
-    userDetail.email = email;
-    userDetail.matricNumber = matricNumber;
-    userDetail.department = department;
-    userDetail.phoneNumber = phoneNumber;
-    userDetail.level = level;
+    // Matric number is immutable after registration and cannot be changed in settings
+    userDetail.fullName = String(fullName).trim();
+    userDetail.email = String(email).trim().toLowerCase();
+    userDetail.department = String(department).trim();
+    userDetail.phoneNumber = String(phoneNumber).trim();
+    userDetail.level = String(level).trim();
 
     await userDetail.save();
-    return res.status(201).json({ message: "User details successfully updated" });
+    return res.status(200).json({
+      message: "User details successfully updated",
+      user: buildAuthUserPayload(userDetail),
+    });
   } catch (error) {
     return res.status(500).json({ message: "Internal Server Error" });
   }

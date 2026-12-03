@@ -152,7 +152,6 @@ export default function RepSettingsPage() {
     const payload = {
       fullName: form.fullName.trim(),
       email: form.email.trim(),
-      matricNumber: form.matricNumber.trim(),
       department: form.department.trim(),
       level: form.level.trim(),
       phoneNumber: form.phoneNumber.trim(),
@@ -347,18 +346,35 @@ export default function RepSettingsPage() {
                     ["email", "Email address"],
                     ["matricNumber", "Matric number"],
                     ["phoneNumber", "Phone number"],
-                  ] as const).map(([field, label]) => (
-                    <label key={field} className="text-sm font-medium text-slate-700">
-                      {label}
-                      <input
-                        required
-                        type={field === "email" ? "email" : "text"}
-                        value={form[field]}
-                        onChange={(event) => updateForm(field, event.target.value)}
-                        className="mt-1.5 w-full rounded-xl border border-slate-200 px-3 py-2.5 font-normal outline-none focus:border-[#E1193E] focus:ring-2 focus:ring-red-100"
-                      />
-                    </label>
-                  ))}
+                  ] as const).map(([field, label]) => {
+                    const isLockedField = field === "matricNumber";
+                    return (
+                      <label key={field} className="text-sm font-medium text-slate-700">
+                        {label}
+                        <input
+                          required={!isLockedField}
+                          disabled={isLockedField}
+                          readOnly={isLockedField}
+                          type={field === "email" ? "email" : "text"}
+                          value={isLockedField ? profile.matricNumber : form[field]}
+                          onChange={(event) => {
+                            if (isLockedField) return;
+                            updateForm(field, event.target.value);
+                          }}
+                          className={`mt-1.5 w-full rounded-xl border border-slate-200 px-3 py-2.5 font-normal outline-none focus:border-[#E1193E] focus:ring-2 focus:ring-red-100 ${
+                            isLockedField
+                              ? "cursor-not-allowed bg-slate-100 text-slate-500"
+                              : ""
+                          }`}
+                        />
+                        {isLockedField && (
+                          <span className="mt-1 block text-xs font-normal text-slate-400">
+                            Matric number cannot be edited.
+                          </span>
+                        )}
+                      </label>
+                    );
+                  })}
                   <label className="text-sm font-medium text-slate-700">
                     Department
                     <select value={form.department} onChange={(event) => updateForm("department", event.target.value)} className="mt-1.5 w-full rounded-xl border border-slate-200 bg-white px-3 py-2.5 font-normal outline-none focus:border-[#E1193E]">
