@@ -30,6 +30,7 @@ function uploadBufferToCloudinary(buffer, folder) {
       {
         folder,
         resource_type: "image",
+        quality: "auto:good",
       },
       (error, result) => {
         if (error) {

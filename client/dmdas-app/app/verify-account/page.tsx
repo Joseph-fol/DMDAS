@@ -45,6 +45,66 @@ function getApiErrorMessage(err: unknown, fallback: string): string {
   return err instanceof Error ? err.message : fallback;
 }
 
+const FACE_CAPTURE_SIZE = 480;
+const FACE_CAPTURE_QUALITY = 0.7;
+const ID_CARD_MAX_WIDTH = 1000;
+const ID_CARD_QUALITY = 0.75;
+
+function canvasToJpegFile(
+  canvas: HTMLCanvasElement,
+  fileName: string,
+  quality: number
+): Promise<File> {
+  return new Promise((resolve, reject) => {
+    canvas.toBlob(
+      (blob) => {
+        if (!blob) {
+          reject(new Error("Failed to encode compressed JPEG image."));
+          return;
+        }
+        resolve(new File([blob], fileName, { type: "image/jpeg" }));
+      },
+      "image/jpeg",
+      quality
+    );
+  });
+}
+
+async function compressIdCardImage(file: File): Promise<File> {
+  const objectUrl = URL.createObjectURL(file);
+  try {
+    const img = await new Promise<HTMLImageElement>((resolve, reject) => {
+      const image = new Image();
+      image.onload = () => resolve(image);
+      image.onerror = () => reject(new Error("Unable to load selected image."));
+      image.src = objectUrl;
+    });
+
+    const naturalWidth = img.naturalWidth || ID_CARD_MAX_WIDTH;
+    const naturalHeight = img.naturalHeight || ID_CARD_MAX_WIDTH;
+    const targetWidth = Math.min(naturalWidth, ID_CARD_MAX_WIDTH);
+    const targetHeight = Math.max(
+      1,
+      Math.round((naturalHeight * targetWidth) / naturalWidth)
+    );
+
+    const canvas = document.createElement("canvas");
+    canvas.width = targetWidth;
+    canvas.height = targetHeight;
+
+    const ctx = canvas.getContext("2d");
+    if (!ctx) {
+      return file;
+    }
+
+    ctx.drawImage(img, 0, 0, targetWidth, targetHeight);
+    const baseName = file.name.replace(/\.[^.]+$/, "") || "student-id-card";
+    return await canvasToJpegFile(canvas, `${baseName}.jpg`, ID_CARD_QUALITY);
+  } finally {
+    URL.revokeObjectURL(objectUrl);
+  }
+}
+
 export default function VerifyAccountPage() {
   const router = useRouter();
   const { setAuthSession, updateUser, clearAuthSession } = useAuth();
@@ -71,6 +131,7 @@ export default function VerifyAccountPage() {
   const [otpCode, setOtpCode] = useState("");
   const [idCardFile, setIdCardFile] = useState<File | null>(null);
   const [idCardPreview, setIdCardPreview] = useState<string | null>(null);
+  const [compressingIdCard, setCompressingIdCard] = useState(false);
   const [submittingStep1, setSubmittingStep1] = useState(false);
 
   // Step 2 live webcam state
@@ -80,7 +141,7 @@ export default function VerifyAccountPage() {
 
   const [cameraActive, setCameraActive] = useState(false);
   const [cameraError, setCameraError] = useState<string | null>(null);
-  const [capturedBlob, setCapturedBlob] = useState<Blob | null>(null);
+  const [capturedFile, setCapturedFile] = useState<File | null>(null);
   const [capturedPreviewUrl, setCapturedPreviewUrl] = useState<string | null>(null);
   const [submittingFace, setSubmittingFace] = useState(false);
   const [checkingReview, setCheckingReview] = useState(false);
@@ -403,7 +464,7 @@ export default function VerifyAccountPage() {
     }
   };
 
-  const handleIdCardFileChange = (e: React.ChangeEvent<HTMLInputElement>) => {
+  const handleIdCardFileChange = async (e: React.ChangeEvent<HTMLInputElement>) => {
     setErrorMsg(null);
     const file = e.target.files?.[0] || null;
     if (!file) return;
@@ -412,14 +473,31 @@ export default function VerifyAccountPage() {
       setErrorMsg("Please select a JPEG, PNG, or WebP image file.");
       return;
     }
-    if (file.size > 5 * 1024 * 1024) {
-      setErrorMsg("ID card image must be 5MB or smaller.");
-      return;
-    }
 
-    if (idCardPreview) URL.revokeObjectURL(idCardPreview);
-    setIdCardFile(file);
-    setIdCardPreview(URL.createObjectURL(file));
+    setCompressingIdCard(true);
+    try {
+      const compressedFile = await compressIdCardImage(file);
+      if (compressedFile.size > 5 * 1024 * 1024) {
+        setErrorMsg("ID card image must be 5MB or smaller even after compression.");
+        return;
+      }
+
+      if (process.env.NODE_ENV !== "production") {
+        console.info(
+          `[DMDAS] ID Card compressed: ${(file.size / 1024).toFixed(1)} KB -> ${(
+            compressedFile.size / 1024
+          ).toFixed(1)} KB`
+        );
+      }
+
+      if (idCardPreview) URL.revokeObjectURL(idCardPreview);
+      setIdCardFile(compressedFile);
+      setIdCardPreview(URL.createObjectURL(compressedFile));
+    } catch {
+      setErrorMsg("Unable to process selected ID card image. Please choose another photo.");
+    } finally {
+      setCompressingIdCard(false);
+    }
   };
 
   const handleIdCardSubmit = async (e: React.FormEvent) => {
@@ -473,10 +551,14 @@ export default function VerifyAccountPage() {
       return;
     }
 
-    const width = video.videoWidth || 640;
-    const height = video.videoHeight || 480;
-    canvas.width = width;
-    canvas.height = height;
+    const videoWidth = video.videoWidth || 640;
+    const videoHeight = video.videoHeight || 480;
+    const sSize = Math.min(videoWidth, videoHeight);
+    const sx = Math.floor((videoWidth - sSize) / 2);
+    const sy = Math.floor((videoHeight - sSize) / 2);
+
+    canvas.width = FACE_CAPTURE_SIZE;
+    canvas.height = FACE_CAPTURE_SIZE;
 
     const ctx = canvas.getContext("2d");
     if (!ctx) {
@@ -484,26 +566,46 @@ export default function VerifyAccountPage() {
       return;
     }
 
-    ctx.drawImage(video, 0, 0, width, height);
+    ctx.drawImage(
+      video,
+      sx,
+      sy,
+      sSize,
+      sSize,
+      0,
+      0,
+      FACE_CAPTURE_SIZE,
+      FACE_CAPTURE_SIZE
+    );
     canvas.toBlob(
       (blob) => {
         if (!blob) {
           setCameraError("Failed to capture photo. Please try again.");
           return;
         }
+        const faceFile = new File([blob], "face-capture.jpg", {
+          type: "image/jpeg",
+        });
+
+        if (process.env.NODE_ENV !== "production") {
+          console.info(
+            `[DMDAS] Face capture compressed: ${(faceFile.size / 1024).toFixed(1)} KB (${FACE_CAPTURE_SIZE}x${FACE_CAPTURE_SIZE})`
+          );
+        }
+
         if (capturedPreviewUrl) URL.revokeObjectURL(capturedPreviewUrl);
-        setCapturedBlob(blob);
+        setCapturedFile(faceFile);
         setCapturedPreviewUrl(URL.createObjectURL(blob));
         stopCamera();
       },
       "image/jpeg",
-      0.9
+      FACE_CAPTURE_QUALITY
     );
   };
 
   const handleRetake = () => {
     if (capturedPreviewUrl) URL.revokeObjectURL(capturedPreviewUrl);
-    setCapturedBlob(null);
+    setCapturedFile(null);
     setCapturedPreviewUrl(null);
     setErrorMsg(null);
   };
@@ -512,7 +614,7 @@ export default function VerifyAccountPage() {
     setErrorMsg(null);
     setStatusNote(null);
 
-    if (!capturedBlob) {
+    if (!capturedFile) {
       setErrorMsg("Please capture your live photo first.");
       return;
     }
@@ -524,7 +626,7 @@ export default function VerifyAccountPage() {
     }
 
     const formData = new FormData();
-    formData.append("faceCapture", capturedBlob, "face-capture.jpg");
+    formData.append("faceCapture", capturedFile, capturedFile.name);
     formData.append("ndpaConsentAccepted", String(ndpaConsentAccepted));
 
     setSubmittingFace(true);
@@ -877,10 +979,14 @@ export default function VerifyAccountPage() {
                         aria-hidden="true"
                       />
                       <span className="text-sm font-semibold text-slate-800">
-                        {idCardFile ? idCardFile.name : "Choose JPEG, PNG, or WebP ID photo"}
+                        {compressingIdCard
+                          ? "Compressing ID image..."
+                          : idCardFile
+                          ? `${idCardFile.name} (${(idCardFile.size / 1024).toFixed(0)} KB)`
+                          : "Choose JPEG, PNG, or WebP ID photo"}
                       </span>
                       <span className="mt-1 text-xs text-slate-500">
-                        Max file size 5MB. Reviewed by your Departmental Super Rep.
+                        Automatically resized &amp; compressed for fast upload. Reviewed by your Departmental Super Rep.
                       </span>
                       <input
                         id="verify-id-card"
@@ -905,15 +1011,15 @@ export default function VerifyAccountPage() {
 
                   <button
                     type="submit"
-                    disabled={submittingStep1 || !idCardFile}
+                    disabled={submittingStep1 || compressingIdCard || !idCardFile}
                     className="inline-flex h-12 w-full items-center justify-center gap-2 rounded-xl bg-[#381E25] px-5 text-sm font-bold text-white transition hover:bg-[#E1193E] disabled:cursor-not-allowed disabled:opacity-60"
                   >
-                    {submittingStep1 ? (
+                    {submittingStep1 || compressingIdCard ? (
                       <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" />
                     ) : (
                       <UploadCloud className="h-4 w-4" aria-hidden="true" />
                     )}
-                    <span>Upload ID Card & Continue</span>
+                    <span>{compressingIdCard ? "Optimizing Image..." : "Upload ID Card & Continue"}</span>
                   </button>
                 </form>
               </div>
@@ -960,9 +1066,9 @@ export default function VerifyAccountPage() {
                 </div>
               )}
 
-              <div className="mt-5 overflow-hidden rounded-2xl border border-slate-200 bg-slate-950">
+              <div className="mx-auto mt-5 w-full max-w-sm overflow-hidden rounded-2xl border border-slate-200 bg-slate-950">
                 {!cameraConsentGranted ? (
-                  <div className="flex aspect-4/3 w-full flex-col items-center justify-center gap-3 px-6 text-center text-white">
+                  <div className="flex aspect-square w-full flex-col items-center justify-center gap-3 px-6 text-center text-white">
                     <div className="flex h-12 w-12 items-center justify-center rounded-2xl bg-white/10 text-[#F43F5E]">
                       <Lock className="h-6 w-6" aria-hidden="true" />
                     </div>
@@ -983,7 +1089,7 @@ export default function VerifyAccountPage() {
                     </button>
                   </div>
                 ) : !capturedPreviewUrl ? (
-                  <div className="relative aspect-4/3 w-full">
+                  <div className="relative aspect-square w-full">
                     <video
                       ref={videoRef}
                       autoPlay
@@ -999,13 +1105,18 @@ export default function VerifyAccountPage() {
                     )}
                   </div>
                 ) : (
-                  <div className="aspect-4/3 w-full">
+                  <div className="relative aspect-square w-full">
                     {/* eslint-disable-next-line @next/next/no-img-element */}
                     <img
                       src={capturedPreviewUrl}
                       alt="Captured live face verification snapshot"
                       className="h-full w-full object-cover"
                     />
+                    {capturedFile && (
+                      <span className="absolute right-3 bottom-3 rounded-full bg-slate-950/75 px-2.5 py-1 text-[11px] font-semibold text-white backdrop-blur-xs">
+                        {FACE_CAPTURE_SIZE}x{FACE_CAPTURE_SIZE} &bull; {(capturedFile.size / 1024).toFixed(0)} KB
+                      </span>
+                    )}
                   </div>
                 )}
               </div>
