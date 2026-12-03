@@ -11,8 +11,15 @@ declare global {
 
 declare const self: ServiceWorkerGlobalScope;
 
+// Ensure precache URLs always use forward slashes (fixes Windows build paths like /icons\\icon-192x192.png)
+const normalizedPrecacheEntries = (self.__SW_MANIFEST || []).map((entry) =>
+  typeof entry === "string"
+    ? entry.replace(/\\/g, "/")
+    : { ...entry, url: entry.url.replace(/\\/g, "/") }
+);
+
 const serwist = new Serwist({
-  precacheEntries: self.__SW_MANIFEST,
+  precacheEntries: normalizedPrecacheEntries,
   skipWaiting: true,
   clientsClaim: true,
   navigationPreload: false,

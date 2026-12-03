@@ -1,7 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useRef, useState } from "react";
-import { Download, MoreVertical, PlusSquare, Share, X } from "lucide-react";
+import { Download, PlusSquare, Share, X } from "lucide-react";
 
 interface BeforeInstallPromptEvent extends Event {
   prompt: () => Promise<void>;
@@ -38,9 +38,8 @@ export default function InstallPrompt() {
     useState<BeforeInstallPromptEvent | null>(null);
   const [supportsWebInstall, setSupportsWebInstall] = useState(false);
   const [isInstallable, setIsInstallable] = useState(false);
-  const [isAndroid, setIsAndroid] = useState(false);
   const [isIos, setIsIos] = useState(false);
-  const [showManualSteps, setShowManualSteps] = useState(false);
+  const [showIosGuide, setShowIosGuide] = useState(false);
   const [isDismissed, setIsDismissed] = useState(false);
   const [isVisible, setIsVisible] = useState(false);
   const [isInstalling, setIsInstalling] = useState(false);
@@ -79,7 +78,6 @@ export default function InstallPrompt() {
     const win = window as InstallWindow;
     const nav = window.navigator as InstallNavigator;
     const userAgent = nav.userAgent.toLowerCase();
-    const isAndroidDevice = /android/i.test(userAgent);
     const isIosDevice =
       /iphone|ipad|ipod/i.test(userAgent) ||
       (nav.platform === "MacIntel" && nav.maxTouchPoints > 1);
@@ -108,9 +106,6 @@ export default function InstallPrompt() {
         setIsInstallable(true);
       }
 
-      if (isAndroidDevice) {
-        setIsAndroid(true);
-      }
       if (isIosDevice && !earlyCapturedPrompt) {
         setIsIos(true);
       }
@@ -122,7 +117,8 @@ export default function InstallPrompt() {
       win.__deferredInstallPrompt = promptEvent;
       setDeferredPrompt(promptEvent);
       setIsInstallable(true);
-      setShowManualSteps(false);
+      setIsIos(false);
+      setShowIosGuide(false);
     };
 
     const handleEarlyCapturedEvent = () => {
@@ -130,7 +126,8 @@ export default function InstallPrompt() {
       if (captured) {
         setDeferredPrompt(captured);
         setIsInstallable(true);
-        setShowManualSteps(false);
+        setIsIos(false);
+        setShowIosGuide(false);
       }
     };
 
@@ -138,7 +135,6 @@ export default function InstallPrompt() {
       win.__deferredInstallPrompt = null;
       setDeferredPrompt(null);
       setIsInstallable(false);
-      setIsAndroid(false);
       setIsIos(false);
       setIsVisible(false);
       setIsDismissed(true);
@@ -174,7 +170,7 @@ export default function InstallPrompt() {
     };
   }, []);
 
-  const shouldRender = !isDismissed && (isInstallable || isAndroid || isIos);
+  const shouldRender = !isDismissed && (isInstallable || isIos);
 
   useEffect(() => {
     if (!shouldRender) return;
@@ -213,7 +209,7 @@ export default function InstallPrompt() {
         const { outcome } = await promptEvent.userChoice;
 
         if (outcome === "accepted") {
-          setStatusMessage("DMDAS app installed.");
+          setStatusMessage("Installing DMDAS app...");
           setIsVisible(false);
           setIsInstallable(false);
           setIsDismissed(true);
@@ -224,14 +220,14 @@ export default function InstallPrompt() {
         return;
       }
 
-      // If browser hasn't provided a native prompt handle (iOS Safari or Android browser fallback),
-      // reveal clear step-by-step browser instructions rather than failing silently.
-      setShowManualSteps(true);
+      if (isIos) {
+        setShowIosGuide(true);
+      }
     } catch (error) {
       if (error instanceof Error && error.name === "AbortError") {
         setStatusMessage("Installation cancelled.");
       } else {
-        setShowManualSteps(true);
+        setStatusMessage("Unable to start installation.");
         console.error("App installation error:", error);
       }
     } finally {
@@ -241,16 +237,15 @@ export default function InstallPrompt() {
 
   if (!shouldRender) return null;
 
-  const hasNativePrompt = Boolean(deferredPrompt) || supportsWebInstall;
-
   return (
     <aside
       role="region"
       aria-label="Install DMDAS app"
-      className={`fixed inset-x-3 bottom-3 sm:inset-x-auto sm:bottom-4 sm:right-4 z-50 sm:w-[calc(100vw-2rem)] sm:max-w-sm rounded-2xl border border-slate-200 bg-white p-4 shadow-2xl transition-all duration-300 ease-out motion-reduce:transition-none ${isVisible
+      className={`fixed inset-x-3 bottom-3 sm:inset-x-auto sm:bottom-4 sm:right-4 z-50 sm:w-[calc(100vw-2rem)] sm:max-w-sm rounded-2xl border border-slate-200 bg-white p-4 shadow-2xl transition-all duration-300 ease-out motion-reduce:transition-none ${
+        isVisible
           ? "translate-y-0 opacity-100"
           : "pointer-events-none translate-y-6 opacity-0"
-        }`}
+      }`}
     >
       <div className="flex items-start gap-3">
         <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-[#FFF0F3] text-[#E1193E]">
@@ -264,7 +259,9 @@ export default function InstallPrompt() {
                 Install DMDAS App
               </h2>
               <p className="mt-1 text-xs leading-relaxed text-slate-600">
-                Install DMDAS App — Faster access to manuals, QR receipts &amp; alerts.
+                {isInstallable
+                  ? "Download and install DMDAS on your phone for offline receipts, QR codes, and alerts."
+                  : "Install DMDAS as a standalone app on your iPhone using Safari's Share menu."}
               </p>
             </div>
 
@@ -278,40 +275,23 @@ export default function InstallPrompt() {
             </button>
           </div>
 
-          {(showManualSteps || (!hasNativePrompt && (isIos || isAndroid))) && (
+          {isIos && !isInstallable && showIosGuide && (
             <div className="mt-2.5 rounded-xl border border-rose-100 bg-[#FFF8FA] p-2.5 text-[11px] leading-relaxed text-slate-700 space-y-1.5">
-              {isIos ? (
-                <>
-                  <p className="font-semibold text-slate-900">
-                    To install on iPhone / iPad (Safari):
-                  </p>
-                  <p className="flex items-center gap-1.5">
-                    <Share className="h-3.5 w-3.5 shrink-0 text-[#E1193E]" aria-hidden="true" />
-                    <span>
-                      1. Tap Safari&apos;s <strong>Share</strong> icon on your browser toolbar (not inside this card).
-                    </span>
-                  </p>
-                  <p className="flex items-center gap-1.5">
-                    <PlusSquare className="h-3.5 w-3.5 shrink-0 text-[#E1193E]" aria-hidden="true" />
-                    <span>
-                      2. Scroll down and tap <strong>Add to Home Screen</strong>, then <strong>Add</strong>.
-                    </span>
-                  </p>
-                </>
-              ) : (
-                <>
-                  <p className="font-semibold text-slate-900">
-                    To install on Android:
-                  </p>
-                  <p className="flex items-center gap-1.5">
-                    <MoreVertical className="h-3.5 w-3.5 shrink-0 text-[#E1193E]" aria-hidden="true" />
-                    <span>
-                      Tap your browser&apos;s <strong>⋮ menu</strong> at top-right, then select{" "}
-                      <strong>Install app</strong> or <strong>Add to Home screen</strong>.
-                    </span>
-                  </p>
-                </>
-              )}
+              <p className="font-semibold text-slate-900">
+                Apple iOS requires installing from Safari&apos;s toolbar:
+              </p>
+              <p className="flex items-center gap-1.5">
+                <Share className="h-3.5 w-3.5 shrink-0 text-[#E1193E]" aria-hidden="true" />
+                <span>
+                  1. Tap Safari&apos;s <strong>Share</strong> icon in your browser bar.
+                </span>
+              </p>
+              <p className="flex items-center gap-1.5">
+                <PlusSquare className="h-3.5 w-3.5 shrink-0 text-[#E1193E]" aria-hidden="true" />
+                <span>
+                  2. Tap <strong>Add to Home Screen</strong> &rarr; <strong>Add</strong>.
+                </span>
+              </p>
             </div>
           )}
 
@@ -340,7 +320,7 @@ export default function InstallPrompt() {
               <span>
                 {isInstalling
                   ? "Installing..."
-                  : hasNativePrompt
+                  : isInstallable
                     ? "Install App"
                     : "How to Install"}
               </span>
