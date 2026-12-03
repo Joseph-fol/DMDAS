@@ -7,16 +7,14 @@ export const metadata: Metadata = {
   description: "Digital Manual Distribution and Accountability System - Course Representative Portal",
 };
 
-export default function RootLayout({
+export default function RepRootLayout({
   children,
 }: Readonly<{
   children: React.ReactNode;
 }>) {
   return (
-    <html lang="en">
-      <body className="font-sans antialiased min-h-screen bg-[#F8FAFC] text-[#1E293B]">
-        <PortalLayout>{children}</PortalLayout>
-      </body>
-    </html>
+    <div className="font-sans antialiased min-h-screen bg-[#F8FAFC] text-[#1E293B]">
+      <PortalLayout>{children}</PortalLayout>
+    </div>
   );
 }

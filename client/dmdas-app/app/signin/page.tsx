@@ -7,16 +7,19 @@ import * as Yup from "yup";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { apiUrl } from "../lib/apiUrl";
+import { resolvePostAuthRedirect, useAuth } from "../context/AuthContext";
+import type { AuthUser, UserRole } from "../(rep)/types/portal";
 
 type SigninValues = {
   matricNumber: string;
   pin: string;
 };
 
-type SigninResponse = {
+type SigninResponse = Partial<AuthUser> & {
   message?: string;
   token?: string;
-  role?: string;
+  role?: UserRole;
+  user?: Partial<AuthUser>;
   [key: string]: unknown;
 };
 
@@ -51,6 +54,7 @@ function InputError({ name }: { name: keyof SigninValues }) {
 
 export default function Signin() {
   const router = useRouter();
+  const { login } = useAuth();
   const pinInputRefs = useRef<Array<HTMLInputElement | null>>([]);
   const [successMessage, setSuccessMessage] = useState<string | null>(null);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
@@ -97,6 +101,22 @@ export default function Signin() {
         response.data.message ?? "Access granted successfully.",
       );
       const userData = response.data;
+      const mergedUser: AuthUser = {
+        ...(userData as Partial<AuthUser>),
+        ...(userData.user || {}),
+        role: userData.user?.role || userData.role || "student",
+        verificationStatus:
+          userData.user?.verificationStatus ||
+          userData.verificationStatus ||
+          "unverified",
+        verificationMethod:
+          userData.user?.verificationMethod ?? userData.verificationMethod ?? null,
+        faceCaptureUrl:
+          userData.user?.faceCaptureUrl ?? userData.faceCaptureUrl ?? null,
+        repUpgradeStatus:
+          userData.user?.repUpgradeStatus || userData.repUpgradeStatus || "none",
+      };
+
       actions.resetForm();
       pinInputRefs.current[0]?.focus();
 
@@ -104,15 +124,20 @@ export default function Signin() {
         sessionStorage.setItem("token", userData.token);
       }
 
-      if (userData) {
-        sessionStorage.setItem("Student", JSON.stringify(userData));
+      sessionStorage.setItem("Student", JSON.stringify(mergedUser));
+      login(mergedUser, userData.token);
+
+      if (
+        mergedUser.role === "student" &&
+        (mergedUser.verificationStatus === "unverified" ||
+          mergedUser.verificationStatus !== "verified" ||
+          !mergedUser.faceCaptureUrl)
+      ) {
+        router.replace("/verify-account");
+        return;
       }
 
-      const destination =
-        userData.role === "rep" || userData.role === "superRep"
-          ? "/dashboard-rep"
-          : "/dashboard";
-      router.replace(destination);
+      router.replace(resolvePostAuthRedirect(mergedUser));
       
     } catch (error) {
       if (axios.isAxiosError(error)) {

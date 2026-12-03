@@ -224,7 +224,7 @@ export const fallbackActivityEvents: ActivityEvent[] = [
   {
     id: 'act-1',
     type: 'payment_confirmed',
-    title: 'Payment confirmed via Squad',
+    title: 'Payment confirmed via Interswitch',
     subtitle: 'Michael O. · CSC401',
     timestamp: 'Aug 7, 2026 16:02',
     color: 'green',
@@ -240,7 +240,7 @@ export const fallbackActivityEvents: ActivityEvent[] = [
   {
     id: 'act-3',
     type: 'payment_confirmed',
-    title: 'Payment confirmed via Squad',
+    title: 'Payment confirmed via Interswitch',
     subtitle: 'Sarah O. · MTH201',
     timestamp: 'Aug 7, 2026 11:05',
     color: 'green',
@@ -434,8 +434,8 @@ export const fallbackMessages: MessageItem[] = [
     role: 'Student',
     avatar: 'S',
     subject: 'Keycode Issue for MTH201',
-    snippet: 'Hello Emeka, I paid via Squad but haven’t received my keycode confirmation email yet...',
-    fullMessage: 'Hello Emeka, I completed the payment via Squad for MTH201 at 11:05 am today. My Squad reference is DMDAS20260807J1K2L3. Could you please confirm if my keycode is ready for pickup?',
+    snippet: 'Hello Emeka, I paid via Interswitch but haven’t received my keycode confirmation email yet...',
+    fullMessage: 'Hello Emeka, I completed the payment via Interswitch for MTH201 at 11:05 am today. My payment reference is DMDAS20260807J1K2L3. Could you please confirm if my keycode is ready for pickup?',
     timestamp: '11:15 today',
     unread: true,
     courseCode: 'MTH201',

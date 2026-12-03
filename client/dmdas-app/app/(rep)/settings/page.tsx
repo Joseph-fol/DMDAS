@@ -2,6 +2,7 @@
 
 import { FormEvent, useEffect, useMemo, useState } from "react";
 import { CheckCircle2, LockKeyhole, UserRound, Bell, LogOut } from "lucide-react";
+import { apiUrl } from "@/app/lib/apiUrl";
 
 type RepProfile = {
   fullName: string;
@@ -69,8 +70,7 @@ function readProfile(): RepProfile {
 }
 
 function getApiUrl(path: string) {
-  const baseUrl = (process.env.NEXT_PUBLIC_API_URL || "").replace(/\/$/, "");
-  return `${baseUrl}${path}`;
+  return apiUrl(path);
 }
 
 async function readError(response: Response, fallback: string) {

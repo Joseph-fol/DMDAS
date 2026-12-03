@@ -4,7 +4,10 @@ const Transaction = require('../models/transaction.model')
 const Withdrawal = require('../models/withdrawal.model')
 const crypto = require('crypto')
 const { getRepTier } = require('../util/tier')
-const { squadRequest } = require('../services/squadApi.service')
+const {
+  lookupBankAccount,
+  initiateBankTransfer
+} = require('../services/interswitchApi.service')
 const {
   getJson,
   setJson,
@@ -101,9 +104,8 @@ const activityFromTransaction = transaction => ({
     transaction.dispatchStatus === 'CLAIMED'
       ? 'Manual collected'
       : 'Payment confirmed',
-  subtitle: `${transaction.courseCode} · ${
-    transaction.student?.fullName || transaction.matricNumber
-  }`,
+  subtitle: `${transaction.courseCode} · ${transaction.student?.fullName || transaction.matricNumber
+    }`,
   timestamp: new Date(
     transaction.paymentDate || transaction.createdAt
   ).toLocaleString('en-NG'),
@@ -117,58 +119,58 @@ const dashboard = async (req, res) => {
       req.user._id,
       'dashboard',
       async () => {
-      const { manuals, transactions } = await repTransactions(req.user._id)
-      const withdrawals = await getWithdrawals(req.user._id)
-      const financials = getFinancialSummary(transactions, withdrawals, getRepTier())
-      const today = new Date()
-      const confirmedToday = transactions.filter(transaction => {
-        const date = new Date(transaction.paymentDate || transaction.createdAt)
-        return date.toDateString() === today.toDateString()
-      }).length
-      const unclaimed = transactions.filter(
-        transaction => transaction.dispatchStatus !== 'CLAIMED'
-      ).length
-      const weeklyConfirmations = Array.from({ length: 7 }, (_, index) => {
-        const date = new Date()
-        date.setDate(date.getDate() - (6 - index))
-        return {
-          day: DAYS[date.getDay()],
-          count: transactions.filter(transaction => {
-            const transactionDate = new Date(
-              transaction.paymentDate || transaction.createdAt
-            )
-            return transactionDate.toDateString() === date.toDateString()
-          }).length
-        }
-      })
-
-      return {
-        ...financials,
-        subscriptionTier: getRepTier(),
-        settlementAccount: settlementAccount(req.user),
-        confirmedToday,
-        keycodesIssued: transactions.length,
-        awaitingPickup: unclaimed,
-        manualsDistributed: transactions.filter(
-          transaction => transaction.dispatchStatus === 'CLAIMED'
-        ).length,
-        weeklyConfirmations,
-        recentActivity: transactions.slice(0, 5).map(activityFromTransaction),
-        distributionProgress: manuals.map(manual => {
-          const total = Number(manual.printedStock || 0)
-          const distributed = Number(manual.claimedCount || 0)
+        const { manuals, transactions } = await repTransactions(req.user._id)
+        const withdrawals = await getWithdrawals(req.user._id)
+        const financials = getFinancialSummary(transactions, withdrawals, getRepTier())
+        const today = new Date()
+        const confirmedToday = transactions.filter(transaction => {
+          const date = new Date(transaction.paymentDate || transaction.createdAt)
+          return date.toDateString() === today.toDateString()
+        }).length
+        const unclaimed = transactions.filter(
+          transaction => transaction.dispatchStatus !== 'CLAIMED'
+        ).length
+        const weeklyConfirmations = Array.from({ length: 7 }, (_, index) => {
+          const date = new Date()
+          date.setDate(date.getDate() - (6 - index))
           return {
-            courseCode: manual.courseCode,
-            courseTitle: manual.courseTitle,
-            distributed,
-            total,
-            percentage: total
-              ? Math.min(100, Math.round((distributed / total) * 100))
-              : 0
+            day: DAYS[date.getDay()],
+            count: transactions.filter(transaction => {
+              const transactionDate = new Date(
+                transaction.paymentDate || transaction.createdAt
+              )
+              return transactionDate.toDateString() === date.toDateString()
+            }).length
           }
         })
+
+        return {
+          ...financials,
+          subscriptionTier: getRepTier(),
+          settlementAccount: settlementAccount(req.user),
+          confirmedToday,
+          keycodesIssued: transactions.length,
+          awaitingPickup: unclaimed,
+          manualsDistributed: transactions.filter(
+            transaction => transaction.dispatchStatus === 'CLAIMED'
+          ).length,
+          weeklyConfirmations,
+          recentActivity: transactions.slice(0, 5).map(activityFromTransaction),
+          distributionProgress: manuals.map(manual => {
+            const total = Number(manual.printedStock || 0)
+            const distributed = Number(manual.claimedCount || 0)
+            return {
+              courseCode: manual.courseCode,
+              courseTitle: manual.courseTitle,
+              distributed,
+              total,
+              percentage: total
+                ? Math.min(100, Math.round((distributed / total) * 100))
+                : 0
+            }
+          })
+        }
       }
-    }
     )
     return res.json(response)
   } catch (error) {
@@ -217,14 +219,14 @@ const students = async (req, res) => {
         }
       })
     })
-    
+
     return res.json(data.filter(
-        student =>
-          !search ||
-          [student.name, student.matric, student.department].some(value =>
-            value.toLowerCase().includes(search)
-          )
-      ))
+      student =>
+        !search ||
+        [student.name, student.matric, student.department].some(value =>
+          value.toLowerCase().includes(search)
+        )
+    ))
   } catch (error) {
     console.error('Error loading representative students:', error)
     return res.status(500).json({ message: 'Unable to load students.' })
@@ -235,36 +237,36 @@ const settlement = async (req, res) => {
   try {
     const response = await cachedRepResponse(req.user._id, 'settlement', async () => {
       const { transactions } = await repTransactions(req.user._id)
-    const withdrawals = await getWithdrawals(req.user._id)
-    const financials = getFinancialSummary(transactions, withdrawals, getRepTier())
-    
-    const transactionRows = transactions.map(transaction => ({
-      id: String(transaction._id),
-      transactionRef: transaction.transactionRef || transaction.reference,
-      studentName: transaction.student?.fullName || '',
-      matric: transaction.matricNumber,
-      courseCode: transaction.courseCode,
-      courseTitle: transaction.manual?.courseTitle || '',
-      amount: transaction.amount,
-      date: transaction.paymentDate || transaction.createdAt,
-      keycode: transaction.keycode
-    }))
+      const withdrawals = await getWithdrawals(req.user._id)
+      const financials = getFinancialSummary(transactions, withdrawals, getRepTier())
+
+      const transactionRows = transactions.map(transaction => ({
+        id: String(transaction._id),
+        transactionRef: transaction.transactionRef || transaction.reference,
+        studentName: transaction.student?.fullName || '',
+        matric: transaction.matricNumber,
+        courseCode: transaction.courseCode,
+        courseTitle: transaction.manual?.courseTitle || '',
+        amount: transaction.amount,
+        date: transaction.paymentDate || transaction.createdAt,
+        keycode: transaction.keycode
+      }))
       return {
-      ...financials,
-      subscriptionTier: getRepTier(),
-      totalTransactions: transactions.length,
-      settlementAccount: settlementAccount(req.user),
-      withdrawalHistory: withdrawals.map(withdrawal => ({
-        id: String(withdrawal._id),
-        reference: withdrawal.reference,
-        bankName: withdrawal.bankName,
-        accountNumber: withdrawal.accountNumber,
-        accountName: withdrawal.accountName,
-        amount: withdrawal.amount,
-        dateTime: withdrawal.createdAt,
-        status: withdrawal.status
-      })),
-      transactions: transactionRows
+        ...financials,
+        subscriptionTier: getRepTier(),
+        totalTransactions: transactions.length,
+        settlementAccount: settlementAccount(req.user),
+        withdrawalHistory: withdrawals.map(withdrawal => ({
+          id: String(withdrawal._id),
+          reference: withdrawal.reference,
+          bankName: withdrawal.bankName,
+          accountNumber: withdrawal.accountNumber,
+          accountName: withdrawal.accountName,
+          amount: withdrawal.amount,
+          dateTime: withdrawal.createdAt,
+          status: withdrawal.status
+        })),
+        transactions: transactionRows
       }
     })
     return res.json(response)
@@ -298,27 +300,20 @@ const withdraw = async (req, res) => {
     const account = req.user.settlementAccount || {}
     const accountNumber = String(account.accountNumber || '').replace(/\D/g, '')
     const bankCode = String(account.bankCode || '').trim()
-    if (!/^\d{10}$/.test(accountNumber) || !/^\d{6}$/.test(bankCode)) {
+    if (!/^\d{10}$/.test(accountNumber) || !/^\d{3,6}$/.test(bankCode)) {
       return res
         .status(400)
         .json({
           message:
-            'Configure a valid 10-digit account number and 6-digit bank code before withdrawing.'
+            'Configure a valid 10-digit account number and bank code before withdrawing.'
         })
     }
 
-    const accountLookup = await squadRequest('/payout/account/lookup', {
-      method: 'POST',
-      body: {
-        bank_code: bankCode,
-        account_number: accountNumber
-      }
-    })
-    
-    const verifiedAccountName = String(accountLookup.data?.account_name || '').trim()
+    const accountLookup = await lookupBankAccount({ accountNumber, bankCode })
+    const verifiedAccountName = String(accountLookup.accountName || '').trim()
     if (!verifiedAccountName) {
       return res.status(422).json({
-        message: 'Squad could not verify the representative bank account.'
+        message: 'Interswitch could not verify the representative bank account.'
       })
     }
 
@@ -409,75 +404,56 @@ const withdraw = async (req, res) => {
 
     let transferData
     try {
-      transferData = await squadRequest('/payout/transfer', {
-        method: 'POST',
-        body: {
-          transaction_reference: withdrawal.reference,
-          amount: amountInKobo,
-          bank_code: bankCode,
-          account_number: accountNumber,
-          account_name: verifiedAccountName,
-          currency_id: 'NGN',
-          remark: 'DMDAS Rep Payout'
-        }
+      transferData = await initiateBankTransfer({
+        transactionReference: withdrawal.reference,
+        amountInKobo,
+        accountNumber,
+        bankCode,
+        narration: 'DMDAS Rep Payout'
       })
     } catch (transferError) {
-      if (Number(transferError.statusCode) === 424) {
-        try {
-          transferData = await squadRequest('/payout/requery', {
-            method: 'POST',
-            body: { transaction_reference: withdrawal.reference }
-          })
-        } catch (requeryError) {
-          if (Number(requeryError.statusCode) === 404) {
-            await refundWithdrawal()
-            throw transferError
-          }
-          await invalidateRepPortal(repId)
-          return res.status(202).json({
-            reference: withdrawal.reference,
-            status: 'Pending',
-            message: 'Squad is still confirming this transfer. Your balance remains reserved.'
-          })
-        }
-      } else {
-        await refundWithdrawal()
-        throw transferError
-      }
+      await refundWithdrawal()
+      throw transferError
     }
 
-    const transferResult = transferData.data || {}
-    const transferStatus = String(transferResult.transaction_status || '').toLowerCase()
-    const responseDescription = String(
-      transferResult.response_description || ''
+    const transferResult = transferData.data || transferData || {}
+    const transferStatus = String(
+      transferResult.status || transferResult.transactionStatus || ''
     ).toLowerCase()
-    const responseCode = String(transferResult.response_code || '')
+    const responseDescription = String(
+      transferResult.responseDescription ||
+      transferResult.message ||
+      transferResult.description ||
+      ''
+    ).toLowerCase()
+    const responseCode = String(transferResult.responseCode || '')
     const transferFailed =
+      transferData.success === false ||
       transferResult.success === false ||
-      ['failed', 'reversed', 'declined'].includes(transferStatus) ||
+      ['failed', 'reversed', 'declined', 'rejected'].includes(transferStatus) ||
       responseDescription.includes('failed') ||
       responseDescription.includes('reversed') ||
-      Boolean(responseCode && responseCode !== '000')
+      Boolean(responseCode && !['00', '000', '09'].includes(responseCode))
 
     if (transferFailed) {
       await refundWithdrawal()
       return res.status(502).json({
-        message: 'Squad could not complete the transfer. The withdrawal amount has been refunded.'
+        message: 'Interswitch could not complete the transfer. The withdrawal amount has been refunded.'
       })
     }
 
     const transferCompleted =
-      ['success', 'completed', 'approved'].includes(transferStatus) ||
-      responseCode === '000' ||
-      responseDescription.includes('approved or completed successfully') ||
-      responseDescription.includes('transaction success')
+      ['success', 'successful', 'completed', 'approved'].includes(transferStatus) ||
+      ['00', '000'].includes(responseCode) ||
+      responseDescription.includes('approved') ||
+      responseDescription.includes('success')
     const updatedWithdrawal = await Withdrawal.findByIdAndUpdate(withdrawal._id, {
       $set: {
         status: transferCompleted ? 'Completed' : 'Pending'
       }
     }, { new: true })
     if (!updatedWithdrawal) {
-      throw new Error('Squad accepted the payout, but its withdrawal record could not be updated.')
+      throw new Error('Interswitch accepted the payout, but its withdrawal record could not be updated.')
     }
     await invalidateRepPortal(repId)
 
@@ -535,16 +511,16 @@ const dashboardData = async req => {
   const { manuals, transactions } = await repTransactions(req.user._id)
   const withdrawals = await getWithdrawals(req.user._id)
   const financials = getFinancialSummary(transactions, withdrawals, getRepTier())
-  return {  
+  return {
     ...financials,
     distributionProgress: manuals.map(manual => ({
       courseCode: manual.courseCode,
       courseTitle: manual.courseTitle,
       percentage: manual.printedStock
         ? Math.min(
-            100,
-            Math.round((manual.claimedCount / manual.printedStock) * 100)
-          )
+          100,
+          Math.round((manual.claimedCount / manual.printedStock) * 100)
+        )
         : 0
     }))
   }

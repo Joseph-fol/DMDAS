@@ -41,6 +41,33 @@ const pinValidation = (field, label, requireString = false) => {
     .withMessage(`${label} must contain only digits`);
 };
 
+const normalizeNigerianPhoneNumber = (rawValue) => {
+  const cleaned = String(rawValue || "")
+    .trim()
+    .replace(/[\s()-]/g, "");
+
+  if (/^0\d{10}$/.test(cleaned)) {
+    return cleaned;
+  }
+
+  // Handle +234081..., 234081..., +23481..., and 23481... inputs uniformly.
+  const withoutCountry = cleaned.replace(/^\+?2340?/, "");
+  if (/^\+?2340?\d{10}$/.test(cleaned) && /^\d{10}$/.test(withoutCountry)) {
+    return `0${withoutCountry}`;
+  }
+
+  return cleaned;
+};
+
+const phoneValidation = body("phoneNumber")
+  .customSanitizer(normalizeNigerianPhoneNumber)
+  .notEmpty()
+  .withMessage("WhatsApp phone number is required")
+  .matches(/^0\d{10}$/)
+  .withMessage(
+    "Enter a valid Nigerian phone number (e.g., 08123456789 or +2348123456789)"
+  );
+
 const validateSignup = [
   nameValidation("fullName", "Full name"),
   emailValidation,
@@ -54,12 +81,7 @@ const validateSignup = [
     .withMessage("Matric number contains invalid characters")
     .toUpperCase(),
   nameValidation("department", "Department"),
-  body("phoneNumber")
-    .trim()
-    .notEmpty()
-    .withMessage("Phone number is required")
-    .matches(/^(?:0\d{10}|\+234\d{10})$/)
-    .withMessage("Phone number must be a valid Nigerian phone number"),
+  phoneValidation,
   body("level")
     .trim()
     .notEmpty()
@@ -138,12 +160,7 @@ const updateProfileValidation = [
     .withMessage("Matric number contains invalid characters")
     .toUpperCase(),
   nameValidation("department", "Department"),
-  body("phoneNumber")
-    .trim()
-    .notEmpty()
-    .withMessage("Phone number is required")
-    .matches(/^(?:0\d{10}|\+234\d{10})$/)
-    .withMessage("Phone number must be a valid Nigerian phone number"),
+  phoneValidation,
   body("level")
     .trim()
     .notEmpty()
@@ -155,9 +172,19 @@ const updateProfileValidation = [
 const checkErrors = (req, res, next) => {
   const errors = validationResult(req);
   if (!errors.isEmpty()) {
+    const formattedErrors = errors
+      .array()
+      .map(({ path, msg }) => ({ field: path, message: msg }));
+    const summaryMessage =
+      formattedErrors.length === 1
+        ? formattedErrors[0].message
+        : `Please fix the following: ${formattedErrors
+            .map((item) => item.message)
+            .join("; ")}`;
+
     return res.status(400).json({
-      message: "Please correct the highlighted input fields.",
-      errors: errors.array().map(({ path, msg }) => ({ field: path, message: msg })),
+      message: summaryMessage,
+      errors: formattedErrors,
     });
   }
 

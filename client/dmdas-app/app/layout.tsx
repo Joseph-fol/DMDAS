@@ -4,6 +4,8 @@ import { satoshi } from "./fonts";
 import NextTopLoader from 'nextjs-toploader';
 import InstallPrompt from "./components/portal/InstallPrompt";
 import ServiceWorkerRegistration from "./components/portal/ServiceWorkerRegistration";
+import DmdasAiAssistant from "@/components/DmdasAiAssistant";
+import { AuthProvider } from "./context/AuthContext";
 
 export const metadata: Metadata = {
   title: "DMDAS | Student Portal",
@@ -38,10 +40,13 @@ export default function RootLayout({
   return (
     <html lang="en" className={satoshi.className}>
       <body>
-        {children}
-        <ServiceWorkerRegistration />
-        <InstallPrompt />
-        <NextTopLoader color="#EC003F" showSpinner={false} height={3} />
+        <AuthProvider>
+          {children}
+          <ServiceWorkerRegistration />
+          <InstallPrompt />
+          <DmdasAiAssistant />
+          <NextTopLoader color="#EC003F" showSpinner={false} height={3} />
+        </AuthProvider>
       </body>
     </html>
   );

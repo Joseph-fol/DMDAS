@@ -15,7 +15,11 @@ const verifyToken = async (req, res, next) => {
 
         const token = authHeader.split(" ")[1];
         const decoded = jwt.verify(token, jwtSecretKey);
-        const user = await User.findOne({ matricNumber: decoded.matricNumber }).select("-pin");
+        const userQuery =
+            decoded.id || decoded._id
+                ? { _id: decoded.id || decoded._id }
+                : { matricNumber: decoded.matricNumber };
+        const user = await User.findOne(userQuery).select("-pin");
 
         if (!user) {
             return res.status(404).json({
@@ -35,13 +39,19 @@ const verifyToken = async (req, res, next) => {
         if (error.name === 'TokenExpiredError') {
             return res.status(401).json({ status: false, message: "Your session has expired. Please login again." });
         }
-        
+
         return res.status(401).json({ status: false, message: "Authentication error. Please login again." });
     }
 };
 
 const isRep = (req, res, next) => {
-    if (req.user && (req.user.role === 'rep' || req.user.role === 'superRep')) {
+    if (
+        req.user &&
+        (req.user.role === "rep" ||
+            req.user.role === "superRep" ||
+            req.user.role === "super_rep" ||
+            req.user.role === "admin")
+    ) {
         next();
     } else {
         return res.status(403).json({
@@ -51,8 +61,35 @@ const isRep = (req, res, next) => {
     }
 };
 
-const isStudent = (req, res, next) =>{
-    if(req.user && req.user.role == "student"){
+const isSuperRepOrAdmin = (req, res, next) => {
+    if (
+        req.user &&
+        (req.user.role === "super_rep" ||
+            req.user.role === "superRep" ||
+            req.user.role === "admin")
+    ) {
+        next();
+    } else {
+        return res.status(403).json({
+            status: false,
+            message: "Access denied. Super Rep or Admin access is required."
+        });
+    }
+};
+
+const isAdmin = (req, res, next) => {
+    if (req.user && req.user.role === "admin") {
+        next();
+    } else {
+        return res.status(403).json({
+            status: false,
+            message: "Access denied. Admin access is required."
+        });
+    }
+};
+
+const isStudent = (req, res, next) => {
+    if (req.user && req.user.role == "student") {
         next()
     } else {
         return res.status(403).json({
@@ -62,4 +99,11 @@ const isStudent = (req, res, next) =>{
     }
 }
 
-module.exports = { verifyToken, isRep, isStudent };
+module.exports = {
+    verifyToken,
+    authMiddleware: verifyToken,
+    isRep,
+    isStudent,
+    isSuperRepOrAdmin,
+    isAdmin,
+};

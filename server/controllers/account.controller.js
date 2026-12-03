@@ -1,5 +1,5 @@
 const User = require("../models/user.model");
-const { squadRequest } = require("../services/squadApi.service");
+const { lookupBankAccount } = require("../services/interswitchApi.service");
 const { invalidateRepPortal } = require("../util/redis");
 const { getRepTier } = require("../util/tier");
 
@@ -12,16 +12,11 @@ let cacheExpiresAt = 0;
 const normalizeAccountNumber = (accountNumber) =>
   String(accountNumber || "").replace(/\D/g, "");
 
-const normalizeNipCode = (bank) => {
-  // Prefer 6-digit NIP code required by Squad /payout/account/lookup
-  const nip = String(bank.nipCode || bank.nip_code || "").trim();
-  if (/^\d{6}$/.test(nip)) return nip;
+const normalizeBankCode = (bank) => {
+  const cbnCode = String(bank.code || bank.bankCode || "").trim();
+  if (cbnCode) return cbnCode;
 
-  const rawCode = String(bank.code || bank.bankCode || "").trim();
-  if (/^\d{6}$/.test(rawCode)) return rawCode;
-
-  // Pad standard 3-digit CBN commercial bank codes (e.g., "058" -> "000058" fallback if needed)
-  return rawCode;
+  return String(bank.nipCode || bank.nip_code || "").trim();
 };
 
 const fetchAllBanks = () => {
@@ -44,7 +39,7 @@ const fetchAllBanks = () => {
       const formatted = list
         .map((item) => ({
           name: String(item.name || item.bank_name || "").trim(),
-          code: normalizeNipCode(item),
+          code: normalizeBankCode(item),
           cbnCode: String(item.code || "").trim(),
           logo: item.logo || null,
         }))
@@ -74,21 +69,6 @@ const findBank = (banksList, bankCode, bankName) => {
       (normalizedName && bank.name.toLowerCase() === normalizedName),
   );
 };
-
-const lookupBankAccount = ({ accountNumber, bankCode }) =>
-  squadRequest("/payout/account/lookup", {
-    method: "POST",
-    body: { account_number: accountNumber, bank_code: bankCode },
-  }).then((response) => {
-    const account = response.data || {};
-    if (!account.account_name) {
-      const error = new Error("Could not validate the bank account name.");
-      error.statusCode = 422;
-      throw error;
-    }
-
-    return account;
-  });
 
 const getBankDetails = (req, res) =>
   fetchAllBanks()
@@ -129,8 +109,8 @@ const resolveAccountDetail = (req, res) => {
         bankCode: bank.code,
       }).then((account) =>
         res.status(200).json({
-          accountName: account.account_name,
-          accountNumber: account.account_number || normalizedAccountNumber,
+          accountName: account.accountName,
+          accountNumber: account.accountNumber || normalizedAccountNumber,
           bankName: bank.name,
           bankCode: bank.code,
         }),
@@ -172,8 +152,8 @@ const saveAccountDetail = (req, res) => {
         bankCode: bank.code,
       }).then((resolvedAccount) => {
         user.settlementAccount = {
-          accountNumber: resolvedAccount.account_number || normalizedAccountNumber,
-          accountName: resolvedAccount.account_name,
+          accountNumber: resolvedAccount.accountNumber || normalizedAccountNumber,
+          accountName: resolvedAccount.accountName,
           bankName: bank.name,
           bankCode: bank.code,
         };

@@ -48,9 +48,9 @@ export const PaymentModal: React.FC<PaymentModalProps> = ({
           <div className="flex items-center justify-between">
             <div className="flex items-center gap-2.5 font-bold">
               <span className="flex h-7 w-7 items-center justify-center rounded-lg bg-white/20">
-                P
+                I
               </span>{" "}
-              Squad
+              Interswitch
             </div>
 
             <button
@@ -77,7 +77,7 @@ export const PaymentModal: React.FC<PaymentModalProps> = ({
           <div className="rounded-xl border border-slate-100 bg-slate-50 p-4 text-sm text-slate-600">
             <p className="font-bold text-slate-800 text-sm">Ready to pay?</p>
             <p className="mt-1 text-sm">
-              Continue to the secure Squad checkout.
+              Continue to the secure Interswitch Web Checkout.
             </p>
           </div>
           <button
@@ -98,7 +98,7 @@ export const PaymentModal: React.FC<PaymentModalProps> = ({
             </p>
           )}
           <p className="flex items-center justify-center gap-1 text-xs text-slate-400">
-            <LockKeyhole className="h-3 w-3" /> Secured by Squad
+            <LockKeyhole className="h-3 w-3" /> Secured by Interswitch
           </p>
           <button
             type="button"

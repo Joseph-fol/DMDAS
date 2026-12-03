@@ -1,6 +1,7 @@
 "use client";
 
-import React, { useMemo, useState, useEffect } from "react";
+import React, { useCallback, useMemo, useState, useEffect } from "react";
+import Script from "next/script";
 import axios from "axios";
 import {
   BookOpen,
@@ -13,9 +14,9 @@ import {
 import { PaymentModal } from "./component/paymentModal";
 import {
   getStudentRecords,
-  studentApiUrl,
-  studentRequestConfig,
-  toAmount,
+  initiateStudentPayment,
+  studentApiBaseUrl,
+  verifyStudentPayment,
 } from "../../lib/studentApi";
 
 type CourseRep = {
@@ -70,7 +71,37 @@ type PaymentConfirmation = {
 type StudentDetails = {
   department: string;
   level: string;
+  email: string;
+  fullName: string;
 };
+
+type InterswitchInitiatePayload = {
+  merchant_code?: string;
+  pay_item_id?: string;
+  txn_ref?: string;
+  amount?: number;
+  currency?: number;
+  site_redirect_url?: string;
+  manual?: Manual;
+};
+
+declare global {
+  interface Window {
+    webpayCheckout?: (request: {
+      merchant_code: string;
+      pay_item_id: string;
+      txn_ref: string;
+      amount: number;
+      currency: number;
+      site_redirect_url: string;
+      cust_email?: string;
+      cust_name?: string;
+      pay_item_name?: string;
+      mode?: string;
+      onComplete: (response: Record<string, unknown>) => void;
+    }) => void;
+  }
+}
 
 function formatCurrency(n: number | string | undefined | null) {
   if (n === undefined || n === null || n === "") return "₦0";
@@ -155,6 +186,57 @@ const getRepLevel = (m: Manual | null): string => {
   return asText(m.repLevel || m.courseRepLevel || m.level, "N/A");
 };
 
+const INTERSWITCH_INLINE_SCRIPT_SRC =
+  "https://newwebpay-sandbox.interswitchng.com/inline-checkout.js";
+
+const ensureWebpayCheckoutLoaded = async (): Promise<
+  NonNullable<Window["webpayCheckout"]>
+> => {
+  if (typeof window.webpayCheckout === "function") {
+    return window.webpayCheckout;
+  }
+
+  await new Promise<void>((resolve, reject) => {
+    const existingScript = document.querySelector<HTMLScriptElement>(
+      `script[src="${INTERSWITCH_INLINE_SCRIPT_SRC}"]`,
+    );
+
+    if (!existingScript) {
+      const script = document.createElement("script");
+      script.src = INTERSWITCH_INLINE_SCRIPT_SRC;
+      script.async = true;
+      script.onload = () => resolve();
+      script.onerror = () =>
+        reject(new Error("Unable to load Interswitch checkout script."));
+      document.body.appendChild(script);
+      return;
+    }
+
+    const startedAt = Date.now();
+    const timer = window.setInterval(() => {
+      if (typeof window.webpayCheckout === "function") {
+        window.clearInterval(timer);
+        resolve();
+      } else if (Date.now() - startedAt > 5000) {
+        window.clearInterval(timer);
+        reject(
+          new Error(
+            "Interswitch checkout script did not finish loading. Please try again.",
+          ),
+        );
+      }
+    }, 100);
+  });
+
+  if (typeof window.webpayCheckout !== "function") {
+    throw new Error(
+      "Interswitch checkout script is still loading. Please try again in a moment.",
+    );
+  }
+
+  return window.webpayCheckout;
+};
+
 export default function PurchaseManual() {
   const [studentDetails] = useState<StudentDetails>(() => {
     try {
@@ -173,9 +255,15 @@ export default function PurchaseManual() {
           typeof parsedStudent.level === "number"
             ? String(parsedStudent.level)
             : "",
+        email:
+          typeof parsedStudent.email === "string" ? parsedStudent.email : "",
+        fullName:
+          typeof parsedStudent.fullName === "string"
+            ? parsedStudent.fullName
+            : "",
       };
     } catch {
-      return { department: "", level: "" };
+      return { department: "", level: "", email: "", fullName: "" };
     }
   });
   const [selectedId, setSelectedId] = useState<string>("");
@@ -281,21 +369,20 @@ export default function PurchaseManual() {
   }, [token]);
 
   
-  useEffect(() => {
-    const confirmPayment = async () => {
-      const query = new URLSearchParams(window.location.search);
-      const reference =
-        query.get("transaction_ref") || query.get("reference") || query.get("trxref");
-      if (!reference || query.get("status") === "cancelled") return;
-
+  const verifyPaymentOnBackend = useCallback(
+    async (reference: string, fallbackManual?: Manual | null) => {
       setIsConfirmingPayment(true);
+      setPaymentError("");
+
       try {
-        const response = await axios.get(
-          studentApiUrl(`/transaction/verify/${encodeURIComponent(reference)}`),
-          studentRequestConfig(token),
-        );
-        
-        // console.log("Verify payment response:", response.data);
+        const maxAttempts = 3;
+        let response = await verifyStudentPayment(reference, token);
+
+        for (let attempt = 1; attempt < maxAttempts && response.status === 202; attempt += 1) {
+          await new Promise((resolve) => window.setTimeout(resolve, 2000));
+          response = await verifyStudentPayment(reference, token);
+        }
+
         const responseData = (response.data ?? {}) as Record<string, unknown>;
         const data = (responseData.data ?? responseData) as Record<string, unknown>;
         const transaction = (data.transaction ?? responseData.transaction ?? {}) as Record<string, unknown>;
@@ -308,15 +395,22 @@ export default function PurchaseManual() {
             transaction.status ??
             payment.status ??
             responseData.status ??
-            ""
+            "",
         ).toLowerCase();
+
+        if (response.status === 202 || ["pending", "processing"].includes(status)) {
+          throw new Error(
+            (responseData.message as string) ||
+              "Interswitch is still processing your payment. Check your transaction history shortly.",
+          );
+        }
 
         const keycode = String(
           data.keycode ??
             data.keyCode ??
             data.key ??
-          transaction.keycode ??
-          transaction.keyCode ??
+            transaction.keycode ??
+            transaction.keyCode ??
             payment.keycode ??
             payment.keyCode ??
             payment.key ??
@@ -325,7 +419,7 @@ export default function PurchaseManual() {
             manual.key ??
             responseData.keycode ??
             responseData.keyCode ??
-            ""
+            "",
         );
 
         const rawAmount =
@@ -342,7 +436,7 @@ export default function PurchaseManual() {
         if (!isSuccess) {
           throw new Error(
             (responseData.message as string) ||
-              "Payment could not be confirmed. Please check your transaction history."
+              "Payment could not be confirmed. Please check your transaction history.",
           );
         }
 
@@ -352,21 +446,32 @@ export default function PurchaseManual() {
           );
         }
 
+        if (fallbackManual) {
+          setPurchasedKeys((prev) => {
+            const next = new Set(prev);
+            const id = getManualId(fallbackManual);
+            const code = getManualCodeValue(fallbackManual);
+            if (id) next.add(id);
+            if (code) next.add(code);
+            return next;
+          });
+        }
+
         setConfirmation({
           manual: String(
             data.manualName ??
               data.manualTitle ??
-            transaction.courseTitle ??
-            transaction.manualName ??
-            transaction.manualTitle ??
+              transaction.courseTitle ??
+              transaction.manualName ??
+              transaction.manualTitle ??
               manual.title ??
               manual.courseTitle ??
-              "Course Manual",
+              getManualTitle(fallbackManual ?? null),
           ),
           amount: formatCurrency(
             typeof rawAmount === "string" || typeof rawAmount === "number"
               ? rawAmount
-              : undefined,
+              : fallbackManual?.price,
           ),
           reference: String(
             data.transactionRef ??
@@ -378,7 +483,7 @@ export default function PurchaseManual() {
           ),
           keycode,
         });
-        
+
         window.history.replaceState({}, "", window.location.pathname);
       } catch (error) {
         setPaymentError(
@@ -392,10 +497,23 @@ export default function PurchaseManual() {
       } finally {
         setIsConfirmingPayment(false);
       }
-    };
+    },
+    [token],
+  );
 
-    confirmPayment();
-  }, [token]);
+  useEffect(() => {
+    const query = new URLSearchParams(window.location.search);
+    const reference =
+      query.get("txnref") ||
+      query.get("txn_ref") ||
+      query.get("transactionRef") ||
+      query.get("transaction_ref") ||
+      query.get("reference") ||
+      query.get("trxref");
+    if (!reference || query.get("status") === "cancelled") return;
+
+    void Promise.resolve().then(() => verifyPaymentOnBackend(reference));
+  }, [verifyPaymentOnBackend]);
 
 
   if (isConfirmingPayment) {
@@ -415,7 +533,7 @@ export default function PurchaseManual() {
           </div>
           <h1 className="mt-3 text-base font-bold">Payment Confirmed</h1>
           <p className="mt-1 text-xs text-slate-500">
-            Your Squad payment is confirmed. Your keycode is ready; your Email Clearance Pass will be sent to your registered email.
+            Your Interswitch payment is confirmed. Your keycode is ready; your Email Clearance Pass will be sent to your registered email.
           </p>
         </section>
 
@@ -437,7 +555,7 @@ export default function PurchaseManual() {
               </span>
             </div>
             <div className="flex justify-between border-b border-slate-100 py-3">
-              <span className="text-slate-500">Squad Reference</span>
+              <span className="text-slate-500">Payment Reference</span>
               <span className="font-mono font-semibold">
                 {confirmation.reference}
               </span>
@@ -528,45 +646,84 @@ export default function PurchaseManual() {
     setIsInitializingPayment(true);
 
     try {
-      const response = await axios.post(
-        studentApiUrl("/transaction/initiate"),
-        {
-          manualId: getManualId(paymentManual),
-        },
-        studentRequestConfig(token),
-      );
-
-      const responseData = response.data as {
-        data?: {
-          manual?: Manual;
-          checkout_url?: string;
-        };
-
-        manual?: Manual;
-        checkout_url?: string;
-      };
-      
-      const data = responseData.data ?? responseData;
-      const authorizationUrl =
-        data.checkout_url ?? "";
-      setPaymentManual(data.manual ?? paymentManual);
-
-      if (!authorizationUrl) {
+      if (!studentApiBaseUrl) {
         throw new Error(
-          "Payment authorization URL was not returned by the server.",
+          "Backend API URL (NEXT_PUBLIC_API_URL) is not configured for this build.",
         );
       }
-      
-      window.location.assign(authorizationUrl);
+
+      const response = await initiateStudentPayment<
+        InterswitchInitiatePayload & {
+          data?: InterswitchInitiatePayload;
+        }
+      >(getManualId(paymentManual), token);
+
+      const responseData = response.data;
+      const checkout = responseData.data ?? responseData;
+      const merchantCode = checkout.merchant_code;
+      const payItemId = checkout.pay_item_id;
+      const txnRef = checkout.txn_ref;
+      const amount = Math.round(Number(checkout.amount));
+      const currency = Number(checkout.currency || 566);
+      const siteRedirectUrl =
+        checkout.site_redirect_url ||
+        `${window.location.origin}/purchase-manual/checkout-success`;
+
+      if (checkout.manual) {
+        setPaymentManual(checkout.manual);
+      }
+
+      if (!merchantCode || !payItemId || !txnRef || !Number.isFinite(amount) || amount <= 0) {
+        throw new Error(
+          "Interswitch checkout parameters were not returned by the server.",
+        );
+      }
+
+      const webpayCheckout = await ensureWebpayCheckoutLoaded();
+
+      const activeManual = checkout.manual ?? paymentManual;
+      setIsPaymentOpen(false);
+
+      webpayCheckout({
+        merchant_code: merchantCode,
+        pay_item_id: payItemId,
+        txn_ref: txnRef,
+        amount,
+        currency,
+        site_redirect_url: siteRedirectUrl,
+        ...(studentDetails.email ? { cust_email: studentDetails.email } : {}),
+        ...(studentDetails.fullName ? { cust_name: studentDetails.fullName } : {}),
+        pay_item_name: `${getManualCode(activeManual)} - ${getManualTitle(activeManual)}`,
+        mode: "TEST",
+        onComplete: (checkoutResponse) => {
+          const completedRef = String(
+            checkoutResponse?.txnref ||
+              checkoutResponse?.txn_ref ||
+              checkoutResponse?.transactionReference ||
+              txnRef,
+          );
+          void verifyPaymentOnBackend(completedRef, activeManual);
+        },
+      });
     } catch (error) {
-      setPaymentError(
-        axios.isAxiosError(error)
-          ? ((error.response?.data as { message?: string } | undefined)
-              ?.message ?? error.message)
-          : error instanceof Error
+      if (axios.isAxiosError(error)) {
+        const errorData = error.response?.data as
+          | { message?: string; error?: string }
+          | undefined;
+        setPaymentError(
+          errorData?.message ||
+            errorData?.error ||
+            (error.response?.status === 404
+              ? "Payment initiation endpoint (/api/payments/initiate) was not found on the configured backend server."
+              : error.message),
+        );
+      } else {
+        setPaymentError(
+          error instanceof Error
             ? error.message
             : "Unable to initialize payment.",
-      );
+        );
+      }
     } finally {
       setIsInitializingPayment(false);
     }
@@ -574,13 +731,17 @@ export default function PurchaseManual() {
 
   return (
     <div className="py-2">
+      <Script
+        src={INTERSWITCH_INLINE_SCRIPT_SRC}
+        strategy="afterInteractive"
+      />
       <div className="max-w-7xl mx-auto">
         <div className="mb-6">
           <h1 className="text-2xl font-semibold text-slate-900">
             Purchase Manual
           </h1>
           <p className="mt-2 text-sm text-slate-600">
-            Select a manual and pay securely via Squad. Your keycode is
+            Select a manual and pay securely via Interswitch. Your keycode is
             generated instantly.
           </p>
         </div>
@@ -607,7 +768,7 @@ export default function PurchaseManual() {
               <div
                 className={`text-sm ${selected ? "text-slate-700 font-medium" : "text-slate-400"}`}
               >
-                Pay with Squad
+                Pay with Interswitch
               </div>
             </div>
             <div className="flex-1 h-0.5 bg-slate-200" />
@@ -822,10 +983,10 @@ export default function PurchaseManual() {
             {selected && (
               <div className="bg-white rounded-xl shadow-sm p-6 mt-6">
                 <h3 className="text-lg font-semibold text-slate-800">
-                  Step 2 — Pay with Squad
+                  Step 2 — Pay with Interswitch
                 </h3>
                 <p className="mt-2 text-sm text-slate-600">
-                  Secure payment powered by Squad. Supports card, bank
+                  Secure payment powered by Interswitch. Supports card, bank
                   transfer, and USSD. Your keycode is issued immediately after
                   payment.
                 </p>
@@ -883,7 +1044,7 @@ export default function PurchaseManual() {
                     onClick={handleOpenPayment}
                     className="w-full rounded-lg py-3 text-white font-medium bg-linear-to-r from-cyan-500 to-blue-500"
                   >
-                    Pay {getManualPrice(selected)} with Squad
+                    Pay {getManualPrice(selected)} with Interswitch
                   </button>
                 </div>
 
@@ -906,7 +1067,7 @@ export default function PurchaseManual() {
                 </li>
                 <li className="flex items-start gap-3">
                   <span className="text-slate-400">💳</span> Pay securely via
-                  Squad
+                  Interswitch
                 </li>
                 <li className="flex items-start gap-3">
                   <span className="text-slate-400">🔑</span> Get your keycode

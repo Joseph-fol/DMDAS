@@ -3,7 +3,7 @@ import { Transaction } from "../types";
 
 const statDefinitions = [
     { label: "Total Paid", change: "3 transactions", icon: "book" },
-    { label: "Successful", change: "Via Squad", icon: "check" },
+    { label: "Successful", change: "Via Interswitch", icon: "check" },
     { label: "Active Keycodes", change: "Ready for pickup", icon: "key" },
     { label: "Manual Collected", change: "Distribution complete", icon: "box" },
 ];

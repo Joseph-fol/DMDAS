@@ -6,7 +6,15 @@ import { useRouter } from "next/navigation";
 // import { useRouter } from "next/router";
 import { useEffect, useState } from "react";
 import DashboardSkeleton from "@/components/dashboard/DashboardSkeleton";
+import { apiUrl } from "../../lib/apiUrl";
 import { getString, getStudentRecords, toAmount } from "../../lib/studentApi";
+import { resolvePostAuthRedirect, useAuth } from "@/app/context/AuthContext";
+import type {
+  AuthUser,
+  RepRequestDetails,
+  RepUpgradeStatus,
+  VerificationStatus,
+} from "@/app/(rep)/types/portal";
 
 type UserProfile = {
   fullName: string;
@@ -14,7 +22,11 @@ type UserProfile = {
   department: string;
   level: string;
   phoneNumber: string;
-  role: string;
+  role: AuthUser["role"];
+  verificationStatus?: VerificationStatus;
+  faceCaptureUrl?: string | null;
+  repUpgradeStatus?: RepUpgradeStatus;
+  repRequestDetails?: RepRequestDetails;
   purchasedManuals?: number; // Or a more specific type
   availableManuals?: number;
 };
@@ -206,10 +218,21 @@ export default function Dashboard() {
       return { department: "", level: "" };
     }
   });
+  const { user: authUser, updateUser } = useAuth();
   const [studentName, setStudentName] = useState("Student");
   const [recentPayments, setRecentPayments] = useState<RecentPayment[]>([]);
   const [availableManuals, setAvailableManuals] = useState<AvailableManual[]>([]);
   const [isLoading, setIsLoading] = useState(true);
+  const [repUpgradeStatus, setRepUpgradeStatus] = useState<RepUpgradeStatus>(
+    () => authUser?.repUpgradeStatus || "none",
+  );
+  const [repModalOpen, setRepModalOpen] = useState(false);
+  const [courseCodesInput, setCourseCodesInput] = useState("");
+  const [repLevel, setRepLevel] = useState(() => studentDetails.level || "100");
+  const [repReason, setRepReason] = useState("");
+  const [repSubmitting, setRepSubmitting] = useState(false);
+  const [repError, setRepError] = useState<string | null>(null);
+  const [repSuccess, setRepSuccess] = useState<string | null>(null);
   const router = useRouter();
 
   useEffect(() => {
@@ -232,13 +255,23 @@ export default function Dashboard() {
       }
 
       try {
-        const apiBaseUrl = process.env.NEXT_PUBLIC_API_URL?.replace(/\/$/, "") ?? "";
-        const profileUrl = `${apiBaseUrl}/api/student/profile`;
         const response = await axios.get<UserProfile>(
-          apiBaseUrl ? profileUrl : "/api/student/profile",
+          apiUrl("/api/student/profile"),
           { headers: { Authorization: `Bearer ${token}` } },
         );
-        const nameToSet = getNestedString(response.data as unknown as Record<string, unknown>, [
+        const profileData = response.data;
+        updateUser(profileData as Partial<AuthUser>);
+        if (profileData.role && profileData.role !== "student") {
+          router.replace(resolvePostAuthRedirect(profileData));
+          return;
+        }
+        if (profileData.repUpgradeStatus) {
+          setRepUpgradeStatus(profileData.repUpgradeStatus);
+        }
+        if (profileData.level) {
+          setRepLevel(profileData.level);
+        }
+        const nameToSet = getNestedString(profileData as unknown as Record<string, unknown>, [
           "fullName",
           "name",
         ]);
@@ -270,7 +303,81 @@ export default function Dashboard() {
     };
 
     fetchDashboardData();
-  }, [router, studentDetails]);
+  }, [router, studentDetails, updateUser]);
+
+  const handleRequestRepUpgrade = async (event: React.FormEvent<HTMLFormElement>) => {
+    event.preventDefault();
+    setRepError(null);
+    setRepSuccess(null);
+
+    const parsedCodes = Array.from(
+      new Set(
+        courseCodesInput
+          .split(",")
+          .map((code) => code.trim().toUpperCase())
+          .filter(Boolean),
+      ),
+    );
+
+    if (parsedCodes.length === 0) {
+      setRepError("Enter at least one course code (comma-separated, e.g., CSC 301, CPE 517).");
+      return;
+    }
+
+    if (repReason.trim().length < 10) {
+      setRepError("Please provide a brief reason (at least 10 characters).");
+      return;
+    }
+
+    const token = sessionStorage.getItem("token");
+    if (!token) {
+      router.replace("/signin");
+      return;
+    }
+
+    setRepSubmitting(true);
+    try {
+      const response = await axios.post<{
+        message?: string;
+        repUpgradeStatus?: RepUpgradeStatus;
+        user?: Partial<AuthUser>;
+      }>(
+        apiUrl("/api/student/request-rep-upgrade"),
+        {
+          courseCodes: parsedCodes,
+          level: repLevel,
+          reason: repReason.trim(),
+        },
+        { headers: { Authorization: `Bearer ${token}` } },
+      );
+
+      const nextStatus = response.data.repUpgradeStatus || "pending";
+      setRepUpgradeStatus(nextStatus);
+      updateUser({
+        ...(response.data.user || {}),
+        repUpgradeStatus: nextStatus,
+        repRequestDetails: {
+          courseCodes: parsedCodes,
+          level: repLevel,
+          reason: repReason.trim(),
+        },
+      });
+      setRepSuccess(
+        response.data.message ||
+          "Course Rep Upgrade Request Submitted! Awaiting Super Rep Approval.",
+      );
+      setRepModalOpen(false);
+    } catch (error) {
+      if (axios.isAxiosError(error)) {
+        const msg = (error.response?.data as { message?: string } | undefined)?.message;
+        setRepError(msg || error.message || "Unable to submit Course Rep upgrade request.");
+      } else {
+        setRepError("Unable to submit Course Rep upgrade request.");
+      }
+    } finally {
+      setRepSubmitting(false);
+    }
+  };
 
   if (isLoading) {
     return <DashboardSkeleton />;
@@ -501,8 +608,179 @@ export default function Dashboard() {
             <div className="mt-3 text-3xl font-bold text-[#381E25]">{collectedCount}</div>
             <div className="text-sm text-slate-500">Manuals received</div>
           </div>
+
+          <div className="rounded-2xl border border-slate-200 bg-white p-4">
+            <div className="flex items-start justify-between gap-2">
+              <h4 className="font-semibold text-slate-900">Course Rep Upgrade</h4>
+              {repUpgradeStatus === "pending" && (
+                <span className="rounded-full bg-amber-100 px-2.5 py-0.5 text-[11px] font-semibold text-amber-800">
+                  Pending
+                </span>
+              )}
+              {repUpgradeStatus === "rejected" && (
+                <span className="rounded-full bg-rose-100 px-2.5 py-0.5 text-[11px] font-semibold text-rose-800">
+                  Rejected
+                </span>
+              )}
+            </div>
+
+            {repSuccess && (
+              <p role="status" className="mt-2 text-xs font-medium text-emerald-700">
+                {repSuccess}
+              </p>
+            )}
+
+            {repUpgradeStatus === "pending" ? (
+              <div className="mt-3 rounded-xl border border-amber-200 bg-amber-50 p-3 text-xs font-medium text-amber-900">
+                Course Rep Upgrade Request Pending Super Rep Approval.
+              </div>
+            ) : repUpgradeStatus === "rejected" ? (
+              <div className="mt-3 space-y-3">
+                <div className="rounded-xl border border-rose-200 bg-rose-50 p-3 text-xs font-medium text-rose-800">
+                  Your previous Course Rep upgrade request was rejected by your Super Rep. You may update your details and reapply.
+                </div>
+                <button
+                  type="button"
+                  onClick={() => {
+                    setRepError(null);
+                    setRepModalOpen(true);
+                  }}
+                  className="w-full rounded-xl bg-[#381E25] px-4 py-2.5 text-xs font-bold text-white transition hover:bg-rose-600"
+                >
+                  Reapply for Course Rep
+                </button>
+              </div>
+            ) : (
+              <div className="mt-2 space-y-3">
+                <p className="text-xs leading-relaxed text-slate-600">
+                  Representing a course in your department? Apply to upgrade your verified student account to upload manuals and confirm student pickups.
+                </p>
+                <button
+                  type="button"
+                  onClick={() => {
+                    setRepError(null);
+                    setRepModalOpen(true);
+                  }}
+                  className="w-full rounded-xl bg-rose-600 px-4 py-2.5 text-xs font-bold text-white transition hover:bg-rose-700"
+                >
+                  Request Course Rep Upgrade
+                </button>
+              </div>
+            )}
+          </div>
         </aside>
       </div>
+
+      {repModalOpen && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/45 p-4 backdrop-blur-xs">
+          <div
+            role="dialog"
+            aria-modal="true"
+            aria-labelledby="rep-upgrade-modal-title"
+            className="w-full max-w-md rounded-2xl border border-slate-200 bg-white p-6 shadow-2xl"
+          >
+            <div className="flex items-center justify-between border-b border-slate-100 pb-3">
+              <h3 id="rep-upgrade-modal-title" className="text-base font-bold text-slate-900">
+                Request Course Rep Upgrade
+              </h3>
+              <button
+                type="button"
+                onClick={() => setRepModalOpen(false)}
+                aria-label="Close upgrade modal"
+                className="rounded-lg px-2 py-1 text-sm font-semibold text-slate-400 hover:bg-slate-100 hover:text-slate-700"
+              >
+                ✕
+              </button>
+            </div>
+
+            <form onSubmit={handleRequestRepUpgrade} className="mt-4 space-y-4">
+              {repError && (
+                <div
+                  role="alert"
+                  className="rounded-xl border border-rose-200 bg-rose-50 px-3 py-2 text-xs font-medium text-rose-700"
+                >
+                  {repError}
+                </div>
+              )}
+
+              <div>
+                <label
+                  htmlFor="rep-course-codes"
+                  className="mb-1 block text-xs font-semibold text-slate-700"
+                >
+                  Course Codes (comma-separated) *
+                </label>
+                <input
+                  id="rep-course-codes"
+                  type="text"
+                  value={courseCodesInput}
+                  onChange={(e) => setCourseCodesInput(e.target.value)}
+                  placeholder="e.g. CSC 301, CPE 517"
+                  required
+                  className="w-full rounded-xl border border-slate-200 px-3.5 py-2.5 text-xs text-slate-900 focus:border-rose-500 focus:outline-none"
+                />
+              </div>
+
+              <div>
+                <label
+                  htmlFor="rep-upgrade-level"
+                  className="mb-1 block text-xs font-semibold text-slate-700"
+                >
+                  Academic Level *
+                </label>
+                <select
+                  id="rep-upgrade-level"
+                  value={repLevel}
+                  onChange={(e) => setRepLevel(e.target.value)}
+                  required
+                  className="w-full rounded-xl border border-slate-200 bg-white px-3.5 py-2.5 text-xs text-slate-900 focus:border-rose-500 focus:outline-none"
+                >
+                  {["100", "200", "300", "400", "500"].map((lvl) => (
+                    <option key={lvl} value={lvl}>
+                      {lvl} Level
+                    </option>
+                  ))}
+                </select>
+              </div>
+
+              <div>
+                <label
+                  htmlFor="rep-upgrade-reason"
+                  className="mb-1 block text-xs font-semibold text-slate-700"
+                >
+                  Reason / Appointment Note *
+                </label>
+                <textarea
+                  id="rep-upgrade-reason"
+                  rows={3}
+                  value={repReason}
+                  onChange={(e) => setRepReason(e.target.value)}
+                  placeholder="Briefly state your Course Rep appointment or courses handled..."
+                  required
+                  className="w-full rounded-xl border border-slate-200 px-3.5 py-2.5 text-xs text-slate-900 focus:border-rose-500 focus:outline-none"
+                />
+              </div>
+
+              <div className="flex items-center justify-end gap-2 pt-2">
+                <button
+                  type="button"
+                  onClick={() => setRepModalOpen(false)}
+                  className="rounded-xl border border-slate-200 px-4 py-2 text-xs font-semibold text-slate-700 hover:bg-slate-50"
+                >
+                  Cancel
+                </button>
+                <button
+                  type="submit"
+                  disabled={repSubmitting}
+                  className="rounded-xl bg-rose-600 px-4 py-2 text-xs font-bold text-white hover:bg-rose-700 disabled:opacity-60"
+                >
+                  {repSubmitting ? "Submitting..." : "Submit Request"}
+                </button>
+              </div>
+            </form>
+          </div>
+        </div>
+      )}
     </section>
   );
 }

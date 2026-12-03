@@ -3,6 +3,11 @@
 import { useEffect, useState } from "react";
 import axios from "axios";
 import { apiUrl } from "../../lib/apiUrl";
+import {
+  isValidNigerianPhone,
+  NIGERIAN_PHONE_ERROR,
+  normalizeNigerianPhone,
+} from "../../lib/phone";
 import { studentRequestConfig } from "../../lib/studentApi";
 import {
   getStudentNotifications,
@@ -250,8 +255,13 @@ export default function Page() {
     setProfileError(null);
     setIsSubmittingProfile(true);
 
-    const baseURL = process.env.NEXT_PUBLIC_API_URL?.replace(/\/$/, "") ?? "";
-    const requestUrl = `${baseURL}/api/updateProfileSetting`;
+    const normalizedPhone = normalizeNigerianPhone(editFormData.phoneNumber);
+    if (!isValidNigerianPhone(normalizedPhone)) {
+      setProfileError(NIGERIAN_PHONE_ERROR);
+      setIsSubmittingProfile(false);
+      return;
+    }
+
     const token =
       typeof window !== "undefined" ? sessionStorage.getItem("token") : null;
 
@@ -261,14 +271,14 @@ export default function Page() {
       fullName: editFormData.fullName.trim(),
       department: editFormData.department.trim(),
       level: editFormData.level.trim(),
-      phoneNumber: editFormData.phoneNumber.trim(),
+      phoneNumber: normalizedPhone,
     };
 
     try {
       const response = await axios.put<{
         message?: string;
         user?: Partial<StudentProfile>;
-      }>(baseURL ? requestUrl : "/api/updateProfileSetting", payload, {
+      }>(apiUrl("/api/updateProfileSetting"), payload, {
         headers: token ? { Authorization: `Bearer ${token}` } : {},
       });
 
@@ -277,7 +287,7 @@ export default function Page() {
         fullName: editFormData.fullName,
         department: editFormData.department,
         level: editFormData.level,
-        phoneNumber: editFormData.phoneNumber,
+        phoneNumber: normalizedPhone,
         ...(response.data.user || {}),
       };
 
@@ -307,10 +317,20 @@ export default function Page() {
       setIsEditingProfile(false);
     } catch (err) {
       if (axios.isAxiosError(err)) {
+        const errData = err.response?.data as
+          | { message?: string; errors?: Array<{ message?: string }> }
+          | undefined;
+        const fieldMessages = Array.isArray(errData?.errors)
+          ? errData.errors
+              .map((item) => item.message)
+              .filter((msg): msg is string => Boolean(msg))
+          : [];
         setProfileError(
-          (err.response?.data as { message?: string })?.message ||
-            err.message ||
-            "Failed to update profile. Sending payload to backend failed.",
+          fieldMessages.length > 0
+            ? fieldMessages.join(" • ")
+            : errData?.message ||
+                err.message ||
+                "Failed to update profile. Sending payload to backend failed.",
         );
       } else {
         setProfileError(
@@ -340,8 +360,6 @@ export default function Page() {
     }
 
     setIsSubmittingPassword(true);
-    const baseURL = process.env.NEXT_PUBLIC_API_URL?.replace(/\/$/, "") ?? "";
-    const requestUrl = `${baseURL}/api/updatePinSetting`;
     const token =
       typeof window !== "undefined" ? sessionStorage.getItem("token") : null;
 
@@ -355,7 +373,7 @@ export default function Page() {
 
     try {
       const response = await axios.put<{ message?: string }>(
-        baseURL ? requestUrl : "/api/updatePinSetting",
+        apiUrl("/api/updatePinSetting"),
         payload,
         {
           headers: token ? { Authorization: `Bearer ${token}` } : {},

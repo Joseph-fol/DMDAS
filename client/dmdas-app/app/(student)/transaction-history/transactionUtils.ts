@@ -75,7 +75,7 @@ export function normalizeTransaction(
       ]) || "N/A",
     channel:
       getNestedString(record, ["channel", "paymentChannel", "method"]) ||
-      "Squad",
+      "Interswitch",
     date,
     time: getNestedString(record, ["timeOfPayment", "time"]) || "-",
     amount: toAmount(
@@ -102,7 +102,7 @@ function transactionDetails(transaction: Transaction): string {
     "DMDAS Transaction Receipt",
     `Course: ${transaction.courseCode} - ${transaction.courseTitle}`,
     `Status: ${transaction.status}`,
-    `Squad Reference: ${transaction.transactionRef}`,
+    `Payment Reference: ${transaction.transactionRef}`,
     `Channel: ${transaction.channel}`,
     `Date: ${transaction.date} ${transaction.time}`,
     `Amount: N${transaction.amount.toLocaleString()}`,

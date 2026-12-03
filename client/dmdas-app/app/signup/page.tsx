@@ -7,6 +7,13 @@ import * as Yup from "yup";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { apiUrl } from "../lib/apiUrl";
+import { resolvePostAuthRedirect, useAuth } from "../context/AuthContext";
+import type { AuthUser } from "../(rep)/types/portal";
+import {
+  isValidNigerianPhone,
+  NIGERIAN_PHONE_ERROR,
+  normalizeNigerianPhone,
+} from "../lib/phone";
 
 type RegistrationValues = {
   fullName: string;
@@ -53,7 +60,12 @@ const validationSchema = Yup.object({
   email: Yup.string().trim().email("Enter a valid email").required("Email is required"),
   matricNumber: Yup.string().trim().matches(/^[A-Za-z0-9_-]+$/, "Use letters, numbers, hyphen or underscore only").required("Matric number is required"),
   department: Yup.string().required("Department is required"),
-  phoneNumber: Yup.string().trim().matches(/^[0-9+\s-]{8,20}$/, "Enter a valid WhatsApp number").required("WhatsApp number is required"),
+  phoneNumber: Yup.string()
+    .trim()
+    .required("WhatsApp number is required")
+    .test("valid-ng-phone", NIGERIAN_PHONE_ERROR, (value) =>
+      isValidNigerianPhone(value),
+    ),
   level: Yup.string().required("Level is required"),
   role: Yup.mixed<RegistrationValues["role"]>().oneOf(["student", "rep"]).required(),
   pin: Yup.string().matches(/^\d{6}$/, "PIN must be exactly 6 digits").required("PIN is required"),
@@ -65,29 +77,73 @@ function InputError({ name }: { name: keyof RegistrationValues }) {
 
 export default function Signup() {
   const router = useRouter();
+  const { login } = useAuth();
   const pinInputRefs = useRef<Array<HTMLInputElement | null>>([]);
   const [successMessage, setSuccessMessage] = useState<string | null>(null);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
   const [remainingAttempts, setRemainingAttempts] = useState<number | null>(null);
 
-  const handleSubmit = async ( values: RegistrationValues, actions: FormikHelpers<RegistrationValues>,) =>{
+  const handleSubmit = async (values: RegistrationValues, actions: FormikHelpers<RegistrationValues>,) => {
     setSuccessMessage(null);
     setErrorMessage(null);
     setRemainingAttempts(null);
 
-    const payload = {...values, whatsapp: values.phoneNumber,};
+    const normalizedPhone = normalizeNigerianPhone(values.phoneNumber);
+    const payload = {
+      ...values,
+      phoneNumber: normalizedPhone,
+    };
     // console.log("Registration payload:", payload);
     try {
-      const response = await axios.post<{ message?: string }>(apiUrl("/api/signup"), payload);
+      const response = await axios.post<
+        Partial<AuthUser> & {
+          message?: string;
+          token?: string;
+          user?: Partial<AuthUser>;
+        }
+      >(apiUrl("/api/signup"), payload);
       const data = response.data;
 
       setRemainingAttempts(
         getVisibleRemainingAttempts(response.headers["ratelimit-remaining"]),
       );
-      setSuccessMessage(data.message ?? "Registration request received successfully.");
-      setTimeout(() => {
-        router.push("/signin")
-      }, 2000);
+
+      const registeredUser: AuthUser = {
+        fullName: values.fullName.trim(),
+        email: values.email.trim().toLowerCase(),
+        matricNumber: values.matricNumber.trim().toUpperCase(),
+        department: values.department,
+        phoneNumber: normalizedPhone,
+        level: values.level,
+        role: values.role,
+        verificationMethod: null,
+        verificationStatus: "unverified",
+        faceCaptureUrl: null,
+        repUpgradeStatus: "none",
+        ...(data.user || {}),
+        ...(data.verificationStatus ? { verificationStatus: data.verificationStatus } : {}),
+        ...(data.token ? { token: data.token } : {}),
+      };
+
+      if (data.token) {
+        login(registeredUser, data.token);
+        setSuccessMessage(
+          data.message ??
+          "Account created! Redirecting to complete your student verification...",
+        );
+        const destination =
+          registeredUser.role === "student" &&
+            (registeredUser.verificationStatus === "unverified" ||
+              !registeredUser.faceCaptureUrl)
+            ? "/verify-account"
+            : resolvePostAuthRedirect(registeredUser);
+        router.replace(destination);
+      } else {
+        setSuccessMessage(data.message ?? "Registration request received successfully.");
+        setTimeout(() => {
+          router.replace("/signin");
+        }, 1500);
+      }
     } catch (error) {
       if (axios.isAxiosError(error)) {
         setRemainingAttempts(
@@ -95,8 +151,28 @@ export default function Signup() {
             error.response?.headers["ratelimit-remaining"],
           ),
         );
+        const errorData = error.response?.data as
+          | {
+            message?: string;
+            errors?: Array<{ field?: string; message?: string }>;
+          }
+          | undefined;
+
+        const fieldErrors = Array.isArray(errorData?.errors) ? errorData.errors : [];
+        for (const item of fieldErrors) {
+          if (item.field && item.message && item.field in values) {
+            actions.setFieldTouched(item.field, true, false);
+            actions.setFieldError(item.field, item.message);
+          }
+        }
+
+        const detailedMessages = fieldErrors
+          .map((item) => item.message)
+          .filter((msg): msg is string => Boolean(msg));
         setErrorMessage(
-          (error.response?.data as { message?: string } | undefined)?.message ?? error.message ?? "Unable to submit registration.",
+          detailedMessages.length > 0
+            ? detailedMessages.join(" • ")
+            : (errorData?.message ?? error.message ?? "Unable to submit registration."),
         );
       } else {
         setErrorMessage(error instanceof Error ? error.message : "Unable to submit registration.");
@@ -155,7 +231,10 @@ export default function Signup() {
             ) : null}
 
             {errorMessage ? (
-              <div className="mb-6 rounded-2xl border border-rose-200 bg-rose-50 px-4 py-3 text-sm font-medium text-rose-800">
+              <div
+                role="alert"
+                className="mb-6 rounded-2xl border border-rose-200 bg-rose-50 px-4 py-3 text-sm font-medium text-rose-800"
+              >
                 {errorMessage}
               </div>
             ) : null}
@@ -178,14 +257,14 @@ export default function Signup() {
                       <label className="mb-2 block text-sm font-semibold text-slate-900" htmlFor="fullName">
                         Full Name
                       </label>
+
                       <Field
                         id="fullName"
                         name="fullName"
                         type="text"
                         placeholder="Enter your fullname"
-                        className={`h-11 w-full rounded-xl border px-4 text-sm outline-none transition focus:border-blue-500 focus:ring-4 focus:ring-blue-100 ${
-                          touched.fullName && errors.fullName ? "border-rose-400" : "border-slate-200"
-                        }`}
+                        className={`h-11 w-full rounded-xl border px-4 text-sm outline-none transition focus:border-blue-500 focus:ring-4 focus:ring-blue-100 ${touched.fullName && errors.fullName ? "border-rose-400" : "border-slate-200"
+                          }`}
                       />
                       <InputError name="fullName" />
                     </div>
@@ -199,9 +278,8 @@ export default function Signup() {
                         name="email"
                         type="email"
                         placeholder="student@edu.ng"
-                        className={`h-11 w-full rounded-xl border px-4 text-sm outline-none transition focus:border-blue-500 focus:ring-4 focus:ring-blue-100 ${
-                          touched.email && errors.email ? "border-rose-400" : "border-slate-200"
-                        }`}
+                        className={`h-11 w-full rounded-xl border px-4 text-sm outline-none transition focus:border-blue-500 focus:ring-4 focus:ring-blue-100 ${touched.email && errors.email ? "border-rose-400" : "border-slate-200"
+                          }`}
                       />
                       <InputError name="email" />
                     </div>
@@ -215,9 +293,8 @@ export default function Signup() {
                         name="matricNumber"
                         type="text"
                         placeholder="e.g., 2021_0451"
-                        className={`h-11 w-full rounded-xl border px-4 text-sm outline-none transition focus:border-blue-500 focus:ring-4 focus:ring-blue-100 ${
-                          touched.matricNumber && errors.matricNumber ? "border-rose-400" : "border-slate-200"
-                        }`}
+                        className={`h-11 w-full rounded-xl border px-4 text-sm outline-none transition focus:border-blue-500 focus:ring-4 focus:ring-blue-100 ${touched.matricNumber && errors.matricNumber ? "border-rose-400" : "border-slate-200"
+                          }`}
                       />
                       <InputError name="matricNumber" />
                     </div>
@@ -230,9 +307,8 @@ export default function Signup() {
                         as="select"
                         id="department"
                         name="department"
-                        className={`h-11 w-full rounded-xl border bg-white px-4 text-sm outline-none transition focus:border-blue-500 focus:ring-4 focus:ring-blue-100 ${
-                          touched.department && errors.department ? "border-rose-400" : "border-slate-200"
-                        }`}
+                        className={`h-11 w-full rounded-xl border bg-white px-4 text-sm outline-none transition focus:border-blue-500 focus:ring-4 focus:ring-blue-100 ${touched.department && errors.department ? "border-rose-400" : "border-slate-200"
+                          }`}
                       >
                         <option value="" disabled hidden>Select Option</option>
                         {departments.map((department) => (
@@ -252,11 +328,16 @@ export default function Signup() {
                         id="whatsapp"
                         name="phoneNumber"
                         type="tel"
-                        placeholder="e.g., 234803..."
-                        className={`h-11 w-full rounded-xl border px-4 text-sm outline-none transition focus:border-blue-500 focus:ring-4 focus:ring-blue-100 ${
-                          touched.phoneNumber && errors.phoneNumber ? "border-rose-400" : "border-slate-200"
-                        }`}
+                        autoComplete="tel"
+                        placeholder="e.g., 08123456789 or +2348123456789"
+                        aria-describedby="whatsapp-help"
+                        aria-invalid={Boolean(touched.phoneNumber && errors.phoneNumber)}
+                        className={`h-11 w-full rounded-xl border px-4 text-sm outline-none transition focus:border-blue-500 focus:ring-4 focus:ring-blue-100 ${touched.phoneNumber && errors.phoneNumber ? "border-rose-400" : "border-slate-200"
+                          }`}
                       />
+                      <p id="whatsapp-help" className="mt-1 text-xs text-slate-500">
+                        Accepts Nigerian numbers starting with 080/081/090/070 or +234.
+                      </p>
                       <InputError name="phoneNumber" />
                     </div>
 
@@ -268,9 +349,8 @@ export default function Signup() {
                         as="select"
                         id="level"
                         name="level"
-                        className={`h-11 w-full rounded-xl border bg-white px-4 text-sm outline-none transition focus:border-blue-500 focus:ring-4 focus:ring-blue-100 ${
-                          touched.level && errors.level ? "border-rose-400" : "border-slate-200"
-                        }`}
+                        className={`h-11 w-full rounded-xl border bg-white px-4 text-sm outline-none transition focus:border-blue-500 focus:ring-4 focus:ring-blue-100 ${touched.level && errors.level ? "border-rose-400" : "border-slate-200"
+                          }`}
                       >
                         <option value="" disabled hidden>Select Option</option>
                         {levels.map((level) => (
@@ -297,11 +377,10 @@ export default function Signup() {
                             key={option.value}
                             type="button"
                             onClick={() => setFieldValue("role", option.value)}
-                            className={`rounded-xl px-2 py-2 text-xs font-semibold transition sm:px-3 sm:text-sm ${
-                              active
-                                ? "bg-white text-slate-950 ring-1 ring-slate-200"
-                                : "text-slate-500 hover:text-slate-800"
-                            }`}
+                            className={`rounded-xl px-2 py-2 text-xs font-semibold transition sm:px-3 sm:text-sm ${active
+                              ? "bg-white text-slate-950 ring-1 ring-slate-200"
+                              : "text-slate-500 hover:text-slate-800"
+                              }`}
                           >
                             {option.label}
                           </button>
@@ -339,9 +418,8 @@ export default function Signup() {
                               pinInputRefs.current[index - 1]?.focus();
                             }
                           }}
-                          className={`h-11 w-full min-w-0 rounded-xl border text-center text-base font-bold outline-none transition focus:border-blue-500 focus:ring-4 focus:ring-blue-100 sm:h-12 sm:text-lg ${
-                            touched.pin && errors.pin ? "border-rose-400" : "border-slate-200"
-                          }`}
+                          className={`h-11 w-full min-w-0 rounded-xl border text-center text-base font-bold outline-none transition focus:border-blue-500 focus:ring-4 focus:ring-blue-100 sm:h-12 sm:text-lg ${touched.pin && errors.pin ? "border-rose-400" : "border-slate-200"
+                            }`}
                         />
                       ))}
                     </div>

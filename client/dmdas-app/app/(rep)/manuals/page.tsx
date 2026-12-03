@@ -45,6 +45,47 @@ export default function ManualsPage() {
     loadManuals();
   }, []);
 
+  useEffect(() => {
+    const handleFillManualForm = (event: Event) => {
+      const customEvent = event as CustomEvent<{
+        courseTitle?: string;
+        courseCode?: string;
+        price?: number | string;
+        printedStock?: number | string;
+        semester?: string;
+      }>;
+      const detail = customEvent.detail;
+      if (!detail || typeof detail !== "object") return;
+
+      setEditingManual(null);
+      setFormData((prev) => ({
+        ...prev,
+        ...(detail.courseTitle ? { courseTitle: String(detail.courseTitle) } : {}),
+        ...(detail.courseCode
+          ? { courseCode: String(detail.courseCode).toUpperCase() }
+          : {}),
+        ...(detail.price !== undefined &&
+        detail.price !== null &&
+        Number.isFinite(Number(detail.price))
+          ? { price: String(detail.price) }
+          : {}),
+        ...(detail.printedStock !== undefined &&
+        detail.printedStock !== null &&
+        Number.isFinite(Number(detail.printedStock))
+          ? { printedStock: String(detail.printedStock) }
+          : {}),
+        ...(detail.semester ? { semester: String(detail.semester) } : {}),
+      }));
+      setModalOpen(true);
+      showToast("Manual form pre-filled by DMDAS AI. Review and submit.", "success");
+    };
+
+    window.addEventListener("dmdas:fill-manual-form", handleFillManualForm);
+    return () => {
+      window.removeEventListener("dmdas:fill-manual-form", handleFillManualForm);
+    };
+  }, [showToast]);
+
   const openAddModal = () => {
     setEditingManual(null);
     setFormData({
