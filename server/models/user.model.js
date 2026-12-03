@@ -100,6 +100,10 @@ let userSchema = mongoose.Schema({
         type: String,
         default: null
     },
+    faceConsentAcceptedAt: {
+        type: Date,
+        default: null
+    },
     repUpgradeStatus: {
         type: String,
         enum: ["none", "pending", "approved", "rejected"],

@@ -12,6 +12,7 @@ import {
   CreditCard,
   IdCard,
   Loader2,
+  Lock,
   LogOut,
   MailCheck,
   RefreshCw,
@@ -53,6 +54,8 @@ export default function VerifyAccountPage() {
     school_email: useId(),
     id_card: useId(),
   };
+  const consentTitleId = useId();
+  const consentCheckboxId = useId();
 
   const [checkingAuth, setCheckingAuth] = useState(true);
   const [step, setStep] = useState<Step>(1);
@@ -81,6 +84,11 @@ export default function VerifyAccountPage() {
   const [capturedPreviewUrl, setCapturedPreviewUrl] = useState<string | null>(null);
   const [submittingFace, setSubmittingFace] = useState(false);
   const [checkingReview, setCheckingReview] = useState(false);
+
+  // NDPA biometric & facial consent gate (camera remains off until accepted)
+  const [showConsentDrawer, setShowConsentDrawer] = useState(false);
+  const [ndpaConsentAccepted, setNdpaConsentAccepted] = useState(false);
+  const [cameraConsentGranted, setCameraConsentGranted] = useState(false);
 
   const stopCamera = useCallback(() => {
     if (streamRef.current) {
@@ -128,6 +136,27 @@ export default function VerifyAccountPage() {
       setCameraActive(false);
     }
   }, [stopCamera]);
+
+  const enterStep2WithConsent = useCallback(() => {
+    setNdpaConsentAccepted(false);
+    setCameraConsentGranted(false);
+    setShowConsentDrawer(true);
+    setStep(2);
+  }, []);
+
+  const handleCancelConsent = useCallback(() => {
+    stopCamera();
+    setShowConsentDrawer(false);
+    setNdpaConsentAccepted(false);
+    setCameraConsentGranted(false);
+    setStep(1);
+  }, [stopCamera]);
+
+  const handleAcceptConsentAndStartCamera = () => {
+    if (!ndpaConsentAccepted) return;
+    setCameraConsentGranted(true);
+    setShowConsentDrawer(false);
+  };
 
   const syncUserSession = useCallback(
     (freshUser: AuthUser) => {
@@ -198,7 +227,7 @@ export default function VerifyAccountPage() {
 
         if (freshUser.verificationMethod && !freshUser.faceCaptureUrl) {
           setActiveTab(freshUser.verificationMethod);
-          setStep(2);
+          enterStep2WithConsent();
           return;
         }
 
@@ -240,7 +269,7 @@ export default function VerifyAccountPage() {
         if (isManualRefresh) setCheckingReview(false);
       }
     },
-    [clearAuthSession, router, syncUserSession]
+    [clearAuthSession, enterStep2WithConsent, router, syncUserSession]
   );
 
   useEffect(() => {
@@ -248,7 +277,7 @@ export default function VerifyAccountPage() {
   }, [evaluateProfileState]);
 
   useEffect(() => {
-    if (step === 2 && !capturedPreviewUrl) {
+    if (step === 2 && cameraConsentGranted && !capturedPreviewUrl) {
       void startCamera();
     } else {
       stopCamera();
@@ -257,7 +286,20 @@ export default function VerifyAccountPage() {
     return () => {
       stopCamera();
     };
-  }, [step, capturedPreviewUrl, startCamera, stopCamera]);
+  }, [step, cameraConsentGranted, capturedPreviewUrl, startCamera, stopCamera]);
+
+  useEffect(() => {
+    if (!showConsentDrawer) return;
+    const handleKeyDown = (event: KeyboardEvent) => {
+      if (event.key === "Escape") {
+        handleCancelConsent();
+      }
+    };
+    window.addEventListener("keydown", handleKeyDown);
+    return () => {
+      window.removeEventListener("keydown", handleKeyDown);
+    };
+  }, [showConsentDrawer, handleCancelConsent]);
 
   useEffect(() => {
     return () => {
@@ -288,9 +330,9 @@ export default function VerifyAccountPage() {
       setRejectedNotice(false);
       setStatusNote(
         res.data.message ||
-          "Matriculation number validated. Complete your live face capture below."
+        "Matriculation number validated. Please review the NDPA privacy notice to continue."
       );
-      setStep(2);
+      enterStep2WithConsent();
     } catch (err) {
       setErrorMsg(getApiErrorMessage(err, "Unable to verify matric number."));
     } finally {
@@ -351,9 +393,9 @@ export default function VerifyAccountPage() {
       setRejectedNotice(false);
       setStatusNote(
         res.data.message ||
-          "Institutional email confirmed. Proceed to live face capture."
+        "Institutional email confirmed. Please review the NDPA privacy notice to continue."
       );
-      setStep(2);
+      enterStep2WithConsent();
     } catch (err) {
       setErrorMsg(getApiErrorMessage(err, "OTP confirmation failed."));
     } finally {
@@ -410,9 +452,9 @@ export default function VerifyAccountPage() {
       setRejectedNotice(false);
       setStatusNote(
         res.data.message ||
-          "ID card uploaded. Complete your live face capture to submit for review."
+        "ID card uploaded. Please review the NDPA privacy notice before live face capture."
       );
-      setStep(2);
+      enterStep2WithConsent();
     } catch (err) {
       setErrorMsg(getApiErrorMessage(err, "Unable to upload ID card."));
     } finally {
@@ -483,6 +525,7 @@ export default function VerifyAccountPage() {
 
     const formData = new FormData();
     formData.append("faceCapture", capturedBlob, "face-capture.jpg");
+    formData.append("ndpaConsentAccepted", String(ndpaConsentAccepted));
 
     setSubmittingFace(true);
     try {
@@ -575,11 +618,10 @@ export default function VerifyAccountPage() {
           {step !== "pending_review" && (
             <div className="mb-6 flex items-center gap-3">
               <div
-                className={`flex flex-1 items-center gap-2 rounded-xl border px-3 py-2 text-xs font-semibold ${
-                  step === 1
+                className={`flex flex-1 items-center gap-2 rounded-xl border px-3 py-2 text-xs font-semibold ${step === 1
                     ? "border-[#E1193E] bg-[#FFF0F3] text-[#E1193E]"
                     : "border-emerald-200 bg-emerald-50 text-emerald-700"
-                }`}
+                  }`}
               >
                 {step === 2 ? (
                   <CheckCircle2 className="h-4 w-4 shrink-0" aria-hidden="true" />
@@ -592,18 +634,16 @@ export default function VerifyAccountPage() {
               </div>
               <div className="h-px w-6 bg-slate-200" aria-hidden="true" />
               <div
-                className={`flex flex-1 items-center gap-2 rounded-xl border px-3 py-2 text-xs font-semibold ${
-                  step === 2
+                className={`flex flex-1 items-center gap-2 rounded-xl border px-3 py-2 text-xs font-semibold ${step === 2
                     ? "border-[#E1193E] bg-[#FFF0F3] text-[#E1193E]"
                     : "border-slate-200 bg-slate-50 text-slate-500"
-                }`}
+                  }`}
               >
                 <span
-                  className={`flex h-5 w-5 shrink-0 items-center justify-center rounded-full text-[11px] ${
-                    step === 2
+                  className={`flex h-5 w-5 shrink-0 items-center justify-center rounded-full text-[11px] ${step === 2
                       ? "bg-[#E1193E] text-white"
                       : "bg-slate-200 text-slate-600"
-                  }`}
+                    }`}
                 >
                   2
                 </span>
@@ -678,11 +718,10 @@ export default function VerifyAccountPage() {
                         setActiveTab(tab.id);
                         setErrorMsg(null);
                       }}
-                      className={`relative flex shrink-0 items-center gap-2 px-4 py-3 text-xs font-semibold transition sm:text-sm ${
-                        selected
+                      className={`relative flex shrink-0 items-center gap-2 px-4 py-3 text-xs font-semibold transition sm:text-sm ${selected
                           ? "text-[#E1193E] after:absolute after:inset-x-0 after:bottom-0 after:border-b-2 after:border-[#E1193E]"
                           : "text-slate-500 hover:text-slate-800"
-                      }`}
+                        }`}
                     >
                       <Icon className="h-4 w-4" aria-hidden="true" />
                       <span>{tab.label}</span>
@@ -897,7 +936,7 @@ export default function VerifyAccountPage() {
                   type="button"
                   onClick={() => {
                     handleRetake();
-                    setStep(1);
+                    handleCancelConsent();
                   }}
                   className="text-xs font-semibold text-slate-500 underline hover:text-[#E1193E]"
                 >
@@ -922,7 +961,28 @@ export default function VerifyAccountPage() {
               )}
 
               <div className="mt-5 overflow-hidden rounded-2xl border border-slate-200 bg-slate-950">
-                {!capturedPreviewUrl ? (
+                {!cameraConsentGranted ? (
+                  <div className="flex aspect-4/3 w-full flex-col items-center justify-center gap-3 px-6 text-center text-white">
+                    <div className="flex h-12 w-12 items-center justify-center rounded-2xl bg-white/10 text-[#F43F5E]">
+                      <Lock className="h-6 w-6" aria-hidden="true" />
+                    </div>
+                    <div>
+                      <p className="text-sm font-bold">
+                        Camera Locked Until Privacy Notice Is Accepted
+                      </p>
+                      <p className="mt-1 max-w-sm text-xs text-slate-300">
+                        Review and accept the NDPA facial verification privacy notice before enabling your webcam.
+                      </p>
+                    </div>
+                    <button
+                      type="button"
+                      onClick={() => setShowConsentDrawer(true)}
+                      className="mt-1 rounded-xl bg-[#E1193E] px-4 py-2 text-xs font-bold text-white transition hover:bg-[#B81131]"
+                    >
+                      Review Privacy Notice
+                    </button>
+                  </div>
+                ) : !capturedPreviewUrl ? (
                   <div className="relative aspect-4/3 w-full">
                     <video
                       ref={videoRef}
@@ -1024,6 +1084,104 @@ export default function VerifyAccountPage() {
             </div>
           )}
         </div>
+      </div>
+
+      {/* Bottom-Sliding NDPA Facial Verification Consent Drawer */}
+      <div
+        className={`fixed inset-0 z-[60] transition-opacity duration-300 motion-reduce:transition-none ${showConsentDrawer
+            ? "pointer-events-auto bg-slate-950/55 opacity-100 backdrop-blur-xs"
+            : "pointer-events-none bg-slate-950/0 opacity-0"
+          }`}
+        aria-hidden={!showConsentDrawer}
+      >
+        <section
+          role="dialog"
+          aria-modal="true"
+          aria-labelledby={consentTitleId}
+          className={`fixed inset-x-0 bottom-0 z-[61] max-h-[88dvh] overflow-y-auto rounded-t-3xl border-t border-slate-200 bg-white px-5 pt-4 pb-6 shadow-2xl transition-transform duration-300 ease-out motion-reduce:transition-none sm:px-8 sm:pb-8 ${showConsentDrawer ? "translate-y-0" : "translate-y-full"
+            }`}
+        >
+          <div className="mx-auto max-w-2xl">
+            <div
+              className="mx-auto mb-4 h-1.5 w-12 rounded-full bg-slate-200"
+              aria-hidden="true"
+            />
+
+            <div className="flex items-start gap-3">
+              <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-[#FFF0F3] text-[#E1193E]">
+                <ShieldCheck className="h-5 w-5" aria-hidden="true" />
+              </div>
+              <div>
+                <h2
+                  id={consentTitleId}
+                  className="text-base font-black text-slate-950 sm:text-lg"
+                >
+                  Facial Verification &amp; Data Privacy Notice (NDPA Compliant)
+                </h2>
+                <p className="mt-1 text-xs text-slate-600 sm:text-sm">
+                  Before enabling your camera, please review why DMDAS collects your live facial verification photograph.
+                </p>
+              </div>
+            </div>
+
+            <div className="mt-4 space-y-3 rounded-2xl border border-slate-200 bg-slate-50/70 p-4 text-xs leading-relaxed text-slate-700 sm:text-sm">
+              <div>
+                <h3 className="font-bold text-slate-900">Why we capture your live photo</h3>
+                <ol className="mt-1.5 list-decimal space-y-1 pl-5">
+                  <li>
+                    To prevent manual theft and proxy impersonation during physical manual handover.
+                  </li>
+                  <li>
+                    To verify student and Course Rep identity within their department.
+                  </li>
+                </ol>
+              </div>
+
+              <div className="border-t border-slate-200 pt-3">
+                <h3 className="font-bold text-slate-900">Data Rights &amp; Retention</h3>
+                <p className="mt-1">
+                  Your verification image is stored securely with restricted departmental access, is never sold or shared with third parties, and can be permanently deleted upon request or after graduation.
+                </p>
+              </div>
+            </div>
+
+            <label
+              htmlFor={consentCheckboxId}
+              className="mt-4 flex cursor-pointer items-start gap-3 rounded-xl border border-slate-200 bg-white p-3.5 text-xs font-medium leading-relaxed text-slate-800 transition hover:border-[#E1193E]/50 sm:text-sm"
+            >
+              <input
+                id={consentCheckboxId}
+                type="checkbox"
+                checked={ndpaConsentAccepted}
+                onChange={(event) => setNdpaConsentAccepted(event.target.checked)}
+                className="mt-0.5 h-4 w-4 shrink-0 rounded border-slate-300 accent-[#E1193E]"
+              />
+              <span>
+                I understand and explicitly consent to DMDAS capturing and storing my live facial photograph strictly for campus identity and manual collection verification.
+              </span>
+            </label>
+
+            <div className="mt-5 flex flex-col-reverse gap-3 sm:flex-row sm:items-center sm:justify-end">
+              <button
+                type="button"
+                onClick={handleCancelConsent}
+                className="inline-flex h-11 items-center justify-center rounded-xl border border-slate-200 bg-white px-5 text-xs font-bold text-slate-700 transition hover:bg-slate-50 sm:text-sm"
+              >
+                Cancel / Go Back
+              </button>
+
+              <button
+                type="button"
+                disabled={!ndpaConsentAccepted}
+                onClick={handleAcceptConsentAndStartCamera}
+                className="inline-flex h-11 items-center justify-center gap-2 rounded-xl bg-[#E1193E] px-6 text-xs font-bold text-white shadow-sm transition hover:bg-[#B81131] disabled:cursor-not-allowed disabled:opacity-50 sm:text-sm"
+              >
+                <Camera className="h-4 w-4" aria-hidden="true" />
+                <span>Allow Camera &amp; Continue</span>
+              </button>
+            </div>
+          </div>
+        </section>
       </div>
     </main>
   );

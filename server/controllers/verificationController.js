@@ -23,6 +23,7 @@ function formatSafeUser(user) {
     verificationStatus: user.verificationStatus || "unverified",
     idCardUrl: user.idCardUrl ?? null,
     faceCaptureUrl: user.faceCaptureUrl ?? null,
+    faceConsentAcceptedAt: user.faceConsentAcceptedAt ?? null,
     repUpgradeStatus: user.repUpgradeStatus || "none",
     repRequestDetails: user.repRequestDetails || {
       courseCodes: [],
@@ -348,12 +349,23 @@ const verifyFaceCapture = async (req, res) => {
       });
     }
 
+    const consentAcceptedRaw = req.body?.ndpaConsentAccepted;
+    if (consentAcceptedRaw === false || consentAcceptedRaw === "false") {
+      return res.status(400).json({
+        success: false,
+        message: "Explicit NDPA facial verification consent is required before submitting.",
+      });
+    }
+
     const faceCaptureUrl = await uploadBufferToCloudinary(
       req.file.buffer,
       "dmdas/face-captures"
     );
 
     user.faceCaptureUrl = faceCaptureUrl;
+    if (consentAcceptedRaw === true || consentAcceptedRaw === "true") {
+      user.faceConsentAcceptedAt = new Date();
+    }
     user.verificationStatus =
       user.verificationMethod === "id_card" ? "pending_review" : "verified";
     await user.save();

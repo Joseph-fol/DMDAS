@@ -34,6 +34,7 @@ export interface AuthUser {
   verificationStatus?: VerificationStatus;
   idCardUrl?: string | null;
   faceCaptureUrl?: string | null;
+  faceConsentAcceptedAt?: string | null;
   repUpgradeStatus?: RepUpgradeStatus;
   repRequestDetails?: RepRequestDetails;
   token?: string;
