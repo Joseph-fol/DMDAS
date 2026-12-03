@@ -30,7 +30,6 @@ const emptyProfile: RepProfile = {
 };
 
 const departments = [
-  "Computer Science",
   "Computer Engineering",
   "Electrical & Electronics Engineering",
   "Civil Engineering",
@@ -263,11 +262,10 @@ export default function RepSettingsPage() {
             <h2 className="mt-1 text-2xl font-bold">{profile.fullName || "Your profile"}</h2>
             <p className="mt-1 text-sm text-white/80">{profile.email || "Add your email address"}</p>
             <span
-              className={`mt-3 inline-flex rounded-full px-3 py-1 text-xs font-bold ${
-                profile.isFree
+              className={`mt-3 inline-flex rounded-full px-3 py-1 text-xs font-bold ${profile.isFree
                   ? "bg-emerald-100 text-emerald-700"
                   : "bg-amber-100 text-amber-800"
-              }`}
+                }`}
             >
               {profile.tierName || "Free tier"}
               {!profile.isFree && ` · ${profile.feePercentage ?? 0}% fee`}
@@ -284,11 +282,10 @@ export default function RepSettingsPage() {
                 key={id}
                 type="button"
                 onClick={() => setActiveTab(id)}
-                className={`flex w-full items-center gap-3 rounded-xl px-3 py-2.5 text-left text-sm ${
-                  activeTab === id
+                className={`flex w-full items-center gap-3 rounded-xl px-3 py-2.5 text-left text-sm ${activeTab === id
                     ? "bg-[#FFF0F3] font-semibold text-[#E1193E]"
                     : "text-slate-600 hover:bg-slate-50"
-                }`}
+                  }`}
               >
                 <Icon className="h-4 w-4" />
                 {label}
