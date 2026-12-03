@@ -294,6 +294,17 @@ export async function requestWithdrawal(
   });
 }
 
+export async function lookupAccountName(
+  accountNumber: string,
+  bankCode: string,
+): Promise<{ accountName: string; accountNumber?: string; nameMatchesProfile: boolean }> {
+  const params = new URLSearchParams({ accountNumber, bankCode });
+  return apiRequest<{ accountName: string; accountNumber?: string; nameMatchesProfile: boolean }>(
+    `/api/settlement/lookup-account?${params.toString()}`,
+    { method: 'GET' },
+  );
+}
+
 export async function resolveAccountDetails(
   accountNumber: string,
   bankName: string,

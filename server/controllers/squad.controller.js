@@ -121,34 +121,53 @@ const completeSuccessfulPayment = async ({
     throw createHttpError("Payment student does not match the transaction.", 400);
   }
 
-  const updatedTransaction = await Transaction.findOneAndUpdate(
-    { transactionRef, status: { $ne: "SUCCESS" } },
-    {
-      $set: {
-        status: "SUCCESS",
-        paymentStatus: "paid",
-        gatewayResponse,
-        keycode: pendingTransaction.keycode || generateKeycode(),
-        claimToken:
-          pendingTransaction.claimToken || crypto.randomBytes(16).toString("hex"),
-        dispatchStatus: pendingTransaction.dispatchStatus || "UNCLAIMED",
-        collectionStatus: pendingTransaction.collectionStatus || "uncollected",
-        isRedeemed: Boolean(pendingTransaction.isRedeemed),
-        isPhysicalCollected: Boolean(pendingTransaction.isPhysicalCollected),
-        channel: channel || "Squad",
-        paymentDate: paymentDate ? new Date(paymentDate) : new Date(),
-      },
-    },
-    { new: true, runValidators: true }
-  );
+  for (let attempt = 0; attempt < 6; attempt += 1) {
+    const candidateKeycode =
+      pendingTransaction.keycode || generateKeycode(attempt < 5 ? 4 : 5);
+    try {
+      const updatedTransaction = await Transaction.findOneAndUpdate(
+        { transactionRef, status: { $ne: "SUCCESS" } },
+        {
+          $set: {
+            status: "SUCCESS",
+            paymentStatus: "paid",
+            gatewayResponse,
+            keycode: candidateKeycode,
+            claimToken:
+              pendingTransaction.claimToken ||
+              crypto.randomBytes(16).toString("hex"),
+            dispatchStatus: pendingTransaction.dispatchStatus || "UNCLAIMED",
+            collectionStatus:
+              pendingTransaction.collectionStatus || "uncollected",
+            isRedeemed: Boolean(pendingTransaction.isRedeemed),
+            isPhysicalCollected: Boolean(pendingTransaction.isPhysicalCollected),
+            channel: channel || "Squad",
+            paymentDate: paymentDate ? new Date(paymentDate) : new Date(),
+          },
+        },
+        { new: true, runValidators: true }
+      );
 
-  if (updatedTransaction) {
-    const qty = Math.max(1, Number(updatedTransaction.quantity || 1));
-    await Manual.updateOne(
-      { _id: updatedTransaction.manual },
-      { $inc: { salesCount: qty } }
-    );
-    return { transaction: updatedTransaction, fulfilledNow: true };
+      if (updatedTransaction) {
+        const qty = Math.max(1, Number(updatedTransaction.quantity || 1));
+        await Manual.updateOne(
+          { _id: updatedTransaction.manual },
+          { $inc: { salesCount: qty } }
+        );
+        return { transaction: updatedTransaction, fulfilledNow: true };
+      }
+      break;
+    } catch (err) {
+      if (
+        err?.code === 11000 &&
+        err?.keyPattern?.keycode &&
+        !pendingTransaction.keycode &&
+        attempt < 5
+      ) {
+        continue;
+      }
+      throw err;
+    }
   }
 
   const existingTransaction = await Transaction.findOne({ transactionRef });

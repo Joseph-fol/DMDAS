@@ -1,10 +1,12 @@
 const crypto = require("crypto");
 
 /**
- * Generates an uppercase alphanumeric pickup keycode (e.g., DMDAS-A1B2C3).
+ * Generates a short pickup keycode in DM-XXXX format (e.g., DM-1234).
  */
-function generateKeycode() {
-  return `DMDAS-${crypto.randomBytes(3).toString("hex").toUpperCase()}`;
+function generateKeycode(digits = 4) {
+  const min = Math.pow(10, digits - 1);
+  const max = Math.pow(10, digits);
+  return `DM-${crypto.randomInt(min, max)}`;
 }
 
 function isOrderPaid(order) {

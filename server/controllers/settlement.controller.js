@@ -8,27 +8,12 @@ const { getRepTier } = require("../util/tier");
 const { invalidateRepPortal } = require("../util/redis");
 const { squadRequest } = require("../services/squadApi.service");
 
-// Official Squad / NIBSS NIP bank codes for Nigerian commercial & microfinance banks
-const SQUAD_NIGERIAN_BANKS = [
-  { name: "Access Bank", code: "000014" },
-  { name: "Ecobank Nigeria", code: "000010" },
-  { name: "FCMB", code: "000003" },
-  { name: "Fidelity Bank", code: "000007" },
-  { name: "First Bank of Nigeria", code: "000016" },
-  { name: "GTBank (Guaranty Trust Bank)", code: "000013" },
-  { name: "Kuda Microfinance Bank", code: "090267" },
-  { name: "Moniepoint Microfinance Bank", code: "090405" },
-  { name: "OPay Digital Services", code: "100004" },
-  { name: "PalmPay", code: "100033" },
-  { name: "Polaris Bank", code: "000008" },
-  { name: "Providus Bank", code: "000023" },
-  { name: "Stanbic IBTC Bank", code: "000012" },
-  { name: "Sterling Bank", code: "000001" },
-  { name: "UBA (United Bank for Africa)", code: "000004" },
-  { name: "Union Bank of Nigeria", code: "000018" },
-  { name: "Wema Bank", code: "000017" },
-  { name: "Zenith Bank", code: "000015" },
-];
+const BANKS_CACHE_TTL_MS = 12 * 60 * 60 * 1000; // 12 hours
+const NIGERIAN_BANKS_API_URL =
+  process.env.NIGERIAN_BANKS_API_URL || "https://nigerianbanks.xyz";
+
+let cachedBanks = null;
+let cacheExpiresAt = 0;
 
 const normalizeAccountNumber = (value) => String(value || "").replace(/\D/g, "");
 
@@ -53,6 +38,136 @@ const verifyNameMatchesProfile = (profileName, resolvedAccountName) => {
     matchedTokens: matches,
     requiredMatches,
   };
+};
+
+const getPaystackBanksList = async () => {
+  if (cachedBanks && Date.now() < cacheExpiresAt) {
+    return cachedBanks;
+  }
+
+  const paystackSecret = String(process.env.PAYSTACK_SECRET_KEY || "").trim();
+  if (!paystackSecret) {
+    const error = new Error(
+      "Bank list service is not configured (missing PAYSTACK_SECRET_KEY)."
+    );
+    error.statusCode = 500;
+    throw error;
+  }
+
+  const response = await fetch("https://api.paystack.co/bank?country=nigeria", {
+    method: "GET",
+    headers: {
+      Authorization: `Bearer ${paystackSecret}`,
+      Accept: "application/json",
+    },
+  });
+
+  const payload = await response.json().catch(() => ({}));
+  if (!response.ok || payload?.status === false || !Array.isArray(payload?.data)) {
+    const error = new Error(
+      payload?.message || "Unable to fetch Nigerian banks from Paystack API."
+    );
+    error.statusCode = response.status >= 400 ? response.status : 502;
+    throw error;
+  }
+
+  const normalized = payload.data
+    .filter(
+      (bank) => bank && bank.name && bank.code && !bank.is_deleted && bank.active !== false
+    )
+    .map((bank) => ({
+      name: String(bank.name).trim(),
+      code: String(bank.code).trim(),
+      nipCode: bank.nip_code ? String(bank.nip_code).trim() : undefined,
+    }))
+    .sort((a, b) => a.name.localeCompare(b.name));
+
+  if (normalized.length === 0) {
+    const error = new Error("Paystack bank API returned no active Nigerian banks.");
+    error.statusCode = 502;
+    throw error;
+  }
+
+  cachedBanks = normalized;
+  cacheExpiresAt = Date.now() + BANKS_CACHE_TTL_MS;
+  return cachedBanks;
+};
+
+const resolveBankAccountViaPaystack = async ({ accountNumber, bankCode }) => {
+  const paystackSecret = String(process.env.PAYSTACK_SECRET_KEY || "").trim();
+  if (!paystackSecret) {
+    const error = new Error(
+      "Bank verification service is not configured (missing PAYSTACK_SECRET_KEY)."
+    );
+    error.statusCode = 500;
+    throw error;
+  }
+
+  const url = `https://api.paystack.co/bank/resolve?account_number=${encodeURIComponent(
+    accountNumber
+  )}&bank_code=${encodeURIComponent(bankCode)}`;
+
+  const response = await fetch(url, {
+    method: "GET",
+    headers: {
+      Authorization: `Bearer ${paystackSecret}`,
+      Accept: "application/json",
+    },
+  });
+
+  const payload = await response.json().catch(() => ({}));
+  if (!response.ok || payload?.status !== true || !payload?.data?.account_name) {
+    const error = new Error(
+      payload?.message || "Could not resolve account details with Paystack."
+    );
+    error.statusCode = response.status >= 400 ? response.status : 422;
+    throw error;
+  }
+
+  return {
+    accountName: String(payload.data.account_name).trim(),
+    accountNumber: String(payload.data.account_number || accountNumber).trim(),
+  };
+};
+
+const resolveSquadTransferBankCode = async (storedBankCode, storedBankName) => {
+  const code = String(storedBankCode || "").trim();
+  const banks = await getPaystackBanksList().catch(() => []);
+  const matchedCached = banks.find((b) => b.code === code);
+  if (matchedCached?.nipCode) {
+    return matchedCached.nipCode;
+  }
+
+  try {
+    const response = await fetch(NIGERIAN_BANKS_API_URL, {
+      method: "GET",
+      headers: { Accept: "application/json" },
+    });
+    if (response.ok) {
+      const data = await response.json().catch(() => []);
+      const list = Array.isArray(data) ? data : data?.data || [];
+      const nameLower = String(storedBankName || "").trim().toLowerCase();
+      const dynamicMatch = list.find(
+        (item) =>
+          String(item.code || "").trim() === code ||
+          String(item.nipCode || item.nip_code || "").trim() === code ||
+          (nameLower &&
+            String(item.name || item.bank_name || "")
+              .trim()
+              .toLowerCase() === nameLower)
+      );
+      const dynamicNip = String(
+        dynamicMatch?.nipCode || dynamicMatch?.nip_code || dynamicMatch?.code || ""
+      ).trim();
+      if (dynamicNip) {
+        return dynamicNip;
+      }
+    }
+  } catch (err) {
+    console.warn("Dynamic NIP bank lookup fallback skipped:", err.message);
+  }
+
+  return code;
 };
 
 const buildSummaryData = async (repId) => {
@@ -157,26 +272,70 @@ const buildSummaryData = async (repId) => {
 
 /**
  * GET /api/settlement/banks
+ * Returns Nigerian banks dynamically from Paystack API (12-hour in-memory cache).
  */
 const getBanks = async (req, res) => {
   try {
+    const banks = await getPaystackBanksList();
     return res.status(200).json({
       success: true,
-      banks: SQUAD_NIGERIAN_BANKS,
+      banks: banks.map(({ name, code }) => ({ name, code })),
     });
   } catch (error) {
-    console.error("Error returning Squad Nigerian banks:", error);
-    return res.status(500).json({
+    console.error("Error fetching Nigerian banks from Paystack API:", error);
+    return res.status(error.statusCode || 502).json({
       success: false,
-      message: "Unable to load banks list.",
+      message: error.message || "Unable to load Nigerian banks from API.",
+    });
+  }
+};
+
+/**
+ * GET /api/settlement/lookup-account?accountNumber=...&bankCode=...
+ * Instant read-only Paystack NIBSS account name lookup & profile name check.
+ */
+const lookupSettlementAccount = async (req, res) => {
+  try {
+    const accountNumber = normalizeAccountNumber(
+      req.query.accountNumber || req.query.account_number
+    );
+    const bankCode = String(req.query.bankCode || req.query.bank_code || "").trim();
+
+    if (!/^\d{10}$/.test(accountNumber) || !bankCode) {
+      return res.status(400).json({
+        success: false,
+        message: "A valid 10-digit accountNumber and bankCode are required.",
+      });
+    }
+
+    const resolved = await resolveBankAccountViaPaystack({
+      accountNumber,
+      bankCode,
+    });
+    const nameCheck = verifyNameMatchesProfile(
+      req.user.fullName,
+      resolved.accountName
+    );
+
+    return res.status(200).json({
+      success: true,
+      accountName: resolved.accountName,
+      accountNumber: resolved.accountNumber,
+      nameMatchesProfile: nameCheck.isMatch,
+    });
+  } catch (error) {
+    console.error("Paystack lookupSettlementAccount error:", error);
+    return res.status(error.statusCode || 502).json({
+      success: false,
+      message: error.message || "Unable to look up account name.",
     });
   }
 };
 
 /**
  * POST /api/settlement/resolve-account
- * Calls Squad NIP payout account lookup, confirms >= 2 name tokens match rep's fullName,
- * and saves verified settlementAccount on the User document.
+ * Re-verifies account via Paystack GET /bank/resolve, enforces name match,
+ * and saves verified settlementAccount onto the Course Rep's User document.
  */
 const resolveSettlementAccount = async (req, res) => {
   try {
@@ -195,7 +354,8 @@ const resolveSettlementAccount = async (req, res) => {
       });
     }
 
-    const matchedBank = SQUAD_NIGERIAN_BANKS.find(
+    const banks = await getPaystackBanksList();
+    const matchedBank = banks.find(
       (b) =>
         b.code === bankCode ||
         (requestedBankName &&
@@ -203,25 +363,10 @@ const resolveSettlementAccount = async (req, res) => {
     );
     const resolvedBankName = requestedBankName || matchedBank?.name || "Nigerian Bank";
 
-    const squadResponse = await squadRequest("/payout/account/lookup", {
-      method: "POST",
-      body: {
-        bank_code: bankCode,
-        account_number: accountNumber,
-      },
+    const resolved = await resolveBankAccountViaPaystack({
+      accountNumber,
+      bankCode,
     });
-
-    const lookupData = squadResponse.data || {};
-    const resolvedAccountName = String(
-      lookupData.account_name || lookupData.accountName || ""
-    ).trim();
-
-    if (!resolvedAccountName) {
-      return res.status(422).json({
-        success: false,
-        message: "Squad could not resolve an account holder name for those details.",
-      });
-    }
 
     const repUser = await User.findById(req.user._id);
     if (!repUser) {
@@ -231,26 +376,28 @@ const resolveSettlementAccount = async (req, res) => {
       });
     }
 
-    const nameCheck = verifyNameMatchesProfile(repUser.fullName, resolvedAccountName);
+    const nameCheck = verifyNameMatchesProfile(
+      repUser.fullName,
+      resolved.accountName
+    );
     if (!nameCheck.isMatch) {
       return res.status(403).json({
         success: false,
         code: "ACCOUNT_NAME_MISMATCH",
-        message: `Account name "${resolvedAccountName}" does not match your registered profile name "${repUser.fullName}". At least two matching name words are required to prevent third-party diversion.`,
-        resolvedAccountName,
+        message: `Account name "${resolved.accountName}" does not match your registered profile name "${repUser.fullName}". At least two matching name words are required to prevent third-party diversion.`,
+        accountName: resolved.accountName,
+        nameMatchesProfile: false,
       });
     }
 
-    const verifiedSettlementAccount = {
+    repUser.settlementAccount = {
       bankName: resolvedBankName,
       bankCode,
-      accountNumber,
-      accountName: resolvedAccountName,
+      accountNumber: resolved.accountNumber,
+      accountName: resolved.accountName,
       isVerified: true,
       updatedAt: new Date(),
     };
-
-    repUser.settlementAccount = verifiedSettlementAccount;
     await repUser.save();
 
     try {
@@ -265,10 +412,10 @@ const resolveSettlementAccount = async (req, res) => {
       settlementAccount: repUser.settlementAccount,
     });
   } catch (error) {
-    console.error("Squad resolveSettlementAccount error:", error);
+    console.error("resolveSettlementAccount error:", error);
     return res.status(error.statusCode || 502).json({
       success: false,
-      message: error.message || "Unable to verify bank account with Squad.",
+      message: error.message || "Unable to verify bank account.",
     });
   }
 };
@@ -429,9 +576,14 @@ const withdrawFunds = async (req, res) => {
     }
 
     try {
+      const squadBankCode = await resolveSquadTransferBankCode(
+        account.bankCode,
+        account.bankName
+      );
+
       const transferPayload = {
         remark: `DMDAS Rep Payout - ${repWithSecret.fullName}`,
-        bank_code: account.bankCode,
+        bank_code: squadBankCode,
         account_number: account.accountNumber,
         account_name: account.accountName,
         amount: Math.round(requestedAmount * 100),
@@ -447,9 +599,9 @@ const withdrawFunds = async (req, res) => {
       const transferData = squadTransfer.data || {};
       const rawStatus = String(
         transferData.status ||
-          transferData.transaction_status ||
-          transferData.response_description ||
-          ""
+        transferData.transaction_status ||
+        transferData.response_description ||
+        ""
       ).toLowerCase();
 
       const resolvedStatus = [
@@ -471,18 +623,18 @@ const withdrawFunds = async (req, res) => {
             gatewayResponse: squadTransfer,
             ...(resolvedStatus === "failed"
               ? {
-                  failureReason:
-                    squadTransfer.message ||
-                    transferData.response_description ||
-                    "Squad payout transfer failed.",
-                }
+                failureReason:
+                  squadTransfer.message ||
+                  transferData.response_description ||
+                  "Squad payout transfer failed.",
+              }
               : {}),
           },
         },
         { new: true }
       );
 
-      await invalidateRepPortal(repId).catch(() => {});
+      await invalidateRepPortal(repId).catch(() => { });
 
       if (resolvedStatus === "failed") {
         return res.status(502).json({
@@ -521,7 +673,7 @@ const withdrawFunds = async (req, res) => {
           failureReason: transferError.message || "Squad payout transfer failed.",
         },
       });
-      await invalidateRepPortal(repId).catch(() => {});
+      await invalidateRepPortal(repId).catch(() => { });
 
       return res.status(transferError.statusCode || 502).json({
         success: false,
@@ -546,13 +698,14 @@ const withdrawFunds = async (req, res) => {
             withdrawalLockExpiresAt: 1,
           },
         }
-      ).catch(() => {});
+      ).catch(() => { });
     }
   }
 };
 
 module.exports = {
   getBanks,
+  lookupSettlementAccount,
   resolveSettlementAccount,
   getSettlementSummary,
   withdrawFunds,

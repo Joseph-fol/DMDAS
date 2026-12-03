@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useCallback, useEffect, useState } from "react";
+import React, { useCallback, useEffect, useRef, useState } from "react";
 import {
   AlertTriangle,
   Building,
@@ -15,6 +15,7 @@ import { BankAccount, SettlementSummary, WithdrawalRecord } from "@/types/portal
 import {
   getBanks,
   getSettlementData,
+  lookupAccountName,
   requestWithdrawal,
   resolveAccountDetails,
 } from "@/lib/api";
@@ -57,6 +58,11 @@ function renderStatusBadge(status: WithdrawalRecord["status"]) {
   );
 }
 
+interface LookupResult {
+  accountName: string;
+  nameMatchesProfile: boolean;
+}
+
 export default function SettlementPage() {
   const { showToast } = useToast();
   const { updateUser } = useAuth();
@@ -66,12 +72,16 @@ export default function SettlementPage() {
   const [banks, setBanks] = useState<Array<{ name: string; code: string }>>([]);
   const [loadingBanks, setLoadingBanks] = useState(false);
 
-  // Squad bank verification form state
+  // Instant bank account lookup & verification form state
   const [selectedBankCode, setSelectedBankCode] = useState("");
   const [selectedBankName, setSelectedBankName] = useState("");
   const [accountNumberInput, setAccountNumberInput] = useState("");
-  const [verifyingAccount, setVerifyingAccount] = useState(false);
+  const [resolvingName, setResolvingName] = useState(false);
+  const [lookupResult, setLookupResult] = useState<LookupResult | null>(null);
+  const [lookupError, setLookupError] = useState<string | null>(null);
+  const [savingAccount, setSavingAccount] = useState(false);
   const [showChangeForm, setShowChangeForm] = useState(false);
+  const lastLookupKeyRef = useRef("");
 
   // Withdraw funds modal state
   const [withdrawModalOpen, setWithdrawModalOpen] = useState(false);
@@ -109,19 +119,88 @@ export default function SettlementPage() {
 
   useEffect(() => {
     void loadData();
-    setLoadingBanks(true);
+    let cancelled = false;
+    Promise.resolve().then(() => {
+      if (!cancelled) setLoadingBanks(true);
+    });
     getBanks()
-      .then((list) => setBanks(list))
-      .catch((err: unknown) => {
-        showToast(
-          err instanceof Error ? err.message : "Unable to load Nigerian banks",
-          "error"
-        );
+      .then((list) => {
+        if (!cancelled) setBanks(list);
       })
-      .finally(() => setLoadingBanks(false));
+      .catch((err: unknown) => {
+        if (!cancelled) {
+          showToast(
+            err instanceof Error ? err.message : "Unable to load Nigerian banks",
+            "error"
+          );
+        }
+      })
+      .finally(() => {
+        if (!cancelled) setLoadingBanks(false);
+      });
+    return () => {
+      cancelled = true;
+    };
   }, [loadData, showToast]);
 
-  const handleVerifyAccount = async (e: React.FormEvent) => {
+  const isCurrentlyVerified = Boolean(
+    data?.settlementAccount?.isVerified && data?.settlementAccount?.accountNumber
+  );
+  const isEditingFormVisible = !isCurrentlyVerified || showChangeForm;
+
+  // Automatically resolve account name when a bank is chosen AND 10 NUBAN digits are entered
+  useEffect(() => {
+    const cleaned = accountNumberInput.replace(/\D/g, "");
+    if (!isEditingFormVisible || !selectedBankCode || cleaned.length !== 10) {
+      return;
+    }
+
+    const lookupKey = `${selectedBankCode}:${cleaned}`;
+    if (lastLookupKeyRef.current === lookupKey) {
+      return;
+    }
+    lastLookupKeyRef.current = lookupKey;
+
+    let cancelled = false;
+    const runLookup = async () => {
+      await Promise.resolve();
+      if (cancelled) return;
+      setResolvingName(true);
+      setLookupError(null);
+      setLookupResult(null);
+
+      try {
+        const res = await lookupAccountName(cleaned, selectedBankCode);
+        if (!cancelled) {
+          setLookupResult({
+            accountName: res.accountName,
+            nameMatchesProfile: res.nameMatchesProfile,
+          });
+        }
+      } catch (err: unknown) {
+        if (!cancelled) {
+          lastLookupKeyRef.current = "";
+          setLookupResult(null);
+          setLookupError(
+            err instanceof Error
+              ? err.message
+              : "Could not resolve account name."
+          );
+        }
+      } finally {
+        if (!cancelled) {
+          setResolvingName(false);
+        }
+      }
+    };
+
+    void runLookup();
+    return () => {
+      cancelled = true;
+    };
+  }, [isEditingFormVisible, selectedBankCode, accountNumberInput]);
+
+  const handleVerifyAndSaveAccount = async (e: React.FormEvent) => {
     e.preventDefault();
     const cleanedNumber = accountNumberInput.replace(/\D/g, "");
     if (!selectedBankCode || cleanedNumber.length !== 10) {
@@ -131,8 +210,15 @@ export default function SettlementPage() {
       );
       return;
     }
+    if (!lookupResult?.accountName || !lookupResult.nameMatchesProfile) {
+      showToast(
+        "Your resolved bank account name must match your DMDAS profile name before saving.",
+        "error"
+      );
+      return;
+    }
 
-    setVerifyingAccount(true);
+    setSavingAccount(true);
     try {
       const verified: BankAccount = await resolveAccountDetails(
         cleanedNumber,
@@ -143,25 +229,25 @@ export default function SettlementPage() {
       setData((prev) =>
         prev
           ? {
-            ...prev,
-            settlementAccount: verified,
-          }
+              ...prev,
+              settlementAccount: verified,
+            }
           : prev
       );
       setShowChangeForm(false);
       showToast(
-        `Bank account verified: ${verified.accountName} (${verified.bankName})`,
+        `Bank account verified & saved: ${verified.accountName} (${verified.bankName})`,
         "success"
       );
     } catch (err: unknown) {
       showToast(
         err instanceof Error
           ? err.message
-          : "Could not verify bank account with Squad.",
+          : "Could not verify and save bank account.",
         "error"
       );
     } finally {
-      setVerifyingAccount(false);
+      setSavingAccount(false);
     }
   };
 
@@ -227,7 +313,7 @@ export default function SettlementPage() {
             Settlement &amp; Payout
           </h2>
           <p className="text-sm text-slate-500 mt-1">
-            Verify your payout bank account with Squad (GTCO) and withdraw manual revenue.
+            Verify your payout bank account and withdraw manual revenue via Squad (GTCO).
           </p>
         </div>
 
@@ -304,13 +390,13 @@ export default function SettlementPage() {
         </div>
       </div>
 
-      {/* Squad Bank Account Verification Card */}
+      {/* Bank Account Verification Card */}
       <div className="bg-white rounded-2xl p-6 border border-slate-100 shadow-xs space-y-4">
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
           <div>
             <div className="flex items-center gap-2">
               <h3 className="text-sm font-bold text-slate-900">
-                Squad Bank Account Verification
+                Bank Account Verification
               </h3>
               {isVerified && (
                 <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-emerald-50 text-emerald-700 border border-emerald-200">
@@ -320,14 +406,19 @@ export default function SettlementPage() {
               )}
             </div>
             <p className="text-xs text-slate-500 mt-0.5">
-              Account holder name is verified against your DMDAS profile via Squad NIBSS lookup to prevent third-party diversion.
+              Enter your 10-digit NUBAN account number to automatically resolve and match your bank account name before saving.
             </p>
           </div>
 
           {isVerified && (
             <button
               type="button"
-              onClick={() => setShowChangeForm((prev) => !prev)}
+              onClick={() => {
+                lastLookupKeyRef.current = "";
+                setLookupResult(null);
+                setLookupError(null);
+                setShowChangeForm((prev) => !prev);
+              }}
               className="px-3 py-1.5 border border-slate-200 text-[#E1193E] hover:bg-red-50/60 rounded-xl text-xs font-semibold transition-colors self-start sm:self-auto"
             >
               {showChangeForm ? "Cancel Update" : "Change Bank Account"}
@@ -367,9 +458,9 @@ export default function SettlementPage() {
           </div>
         )}
 
-        {(!isVerified || showChangeForm) && (
+        {isEditingFormVisible && (
           <form
-            onSubmit={handleVerifyAccount}
+            onSubmit={handleVerifyAndSaveAccount}
             className="rounded-xl border border-slate-200 bg-slate-50/60 p-4 sm:p-5 space-y-4"
           >
             {!isVerified && (
@@ -384,18 +475,21 @@ export default function SettlementPage() {
             <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
               <div>
                 <label
-                  htmlFor="squad-bank-select"
+                  htmlFor="settlement-bank-select"
                   className="block text-xs font-semibold text-slate-700 mb-1"
                 >
                   Nigerian Bank
                 </label>
                 <select
-                  id="squad-bank-select"
+                  id="settlement-bank-select"
                   value={selectedBankCode}
-                  disabled={loadingBanks || verifyingAccount}
+                  disabled={loadingBanks || savingAccount}
                   onChange={(e) => {
                     const code = e.target.value;
                     const found = banks.find((b) => b.code === code);
+                    lastLookupKeyRef.current = "";
+                    setLookupResult(null);
+                    setLookupError(null);
                     setSelectedBankCode(code);
                     setSelectedBankName(found?.name || "");
                   }}
@@ -406,7 +500,7 @@ export default function SettlementPage() {
                     {loadingBanks ? "Loading Nigerian banks..." : "Select bank"}
                   </option>
                   {banks.map((bank) => (
-                    <option key={bank.code} value={bank.code}>
+                    <option key={`${bank.code}-${bank.name}`} value={bank.code}>
                       {bank.name}
                     </option>
                   ))}
@@ -415,22 +509,25 @@ export default function SettlementPage() {
 
               <div>
                 <label
-                  htmlFor="squad-nuban-input"
+                  htmlFor="settlement-nuban-input"
                   className="block text-xs font-semibold text-slate-700 mb-1"
                 >
                   10-Digit NUBAN Account Number
                 </label>
                 <input
-                  id="squad-nuban-input"
+                  id="settlement-nuban-input"
                   type="text"
                   inputMode="numeric"
                   maxLength={10}
                   value={accountNumberInput}
-                  onChange={(e) =>
+                  onChange={(e) => {
+                    lastLookupKeyRef.current = "";
+                    setLookupResult(null);
+                    setLookupError(null);
                     setAccountNumberInput(
                       e.target.value.replace(/\D/g, "").slice(0, 10)
-                    )
-                  }
+                    );
+                  }}
                   placeholder="0123456789"
                   required
                   className="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 text-slate-900 text-xs font-mono bg-white focus:outline-none focus:ring-2 focus:ring-red-100 focus:border-[#E1193E]"
@@ -438,20 +535,72 @@ export default function SettlementPage() {
               </div>
             </div>
 
+            {/* Instant Account Resolution Preview */}
+            {resolvingName && (
+              <div
+                role="status"
+                className="flex items-center gap-2 rounded-xl border border-slate-200 bg-white px-3.5 py-2.5 text-xs text-slate-600"
+              >
+                <Loader2 className="w-4 h-4 animate-spin text-[#E1193E]" />
+                <span>Resolving account name...</span>
+              </div>
+            )}
+
+            {!resolvingName && lookupResult && (
+              <div
+                aria-live="polite"
+                className={`rounded-xl border px-4 py-3 flex items-start gap-2.5 text-xs ${
+                  lookupResult.nameMatchesProfile
+                    ? "border-emerald-200 bg-emerald-50 text-emerald-800"
+                    : "border-amber-200 bg-amber-50 text-amber-900"
+                }`}
+              >
+                {lookupResult.nameMatchesProfile ? (
+                  <CheckCircle2 className="w-4 h-4 text-emerald-600 shrink-0 mt-0.5" />
+                ) : (
+                  <AlertTriangle className="w-4 h-4 text-amber-600 shrink-0 mt-0.5" />
+                )}
+                <div className="min-w-0">
+                  <p className="text-[11px] uppercase tracking-wider font-bold opacity-80">
+                    Resolved Account Name
+                  </p>
+                  <p className="text-sm font-extrabold tracking-wide mt-0.5 uppercase">
+                    {lookupResult.accountName}
+                  </p>
+                  <p className="mt-1">
+                    {lookupResult.nameMatchesProfile
+                      ? "Account name matches your registered DMDAS profile."
+                      : "Warning: This account appears to belong to someone else and does not match your DMDAS profile name."}
+                  </p>
+                </div>
+              </div>
+            )}
+
+            {!resolvingName && lookupError && (
+              <div
+                role="alert"
+                className="rounded-xl border border-rose-200 bg-rose-50 px-4 py-3 flex items-start gap-2.5 text-xs text-rose-800"
+              >
+                <AlertTriangle className="w-4 h-4 text-rose-600 shrink-0 mt-0.5" />
+                <span>{lookupError}</span>
+              </div>
+            )}
+
             <div className="flex justify-end">
               <button
                 type="submit"
                 disabled={
-                  verifyingAccount ||
-                  !selectedBankCode ||
-                  accountNumberInput.length !== 10
+                  savingAccount ||
+                  resolvingName ||
+                  !lookupResult?.accountName ||
+                  !lookupResult.nameMatchesProfile
                 }
-                className="px-4 py-2.5 bg-[#E1193E] hover:bg-[#C20E30] disabled:opacity-50 text-white rounded-xl text-xs font-semibold flex items-center gap-2 transition-colors"
+                className="px-4 py-2.5 bg-[#E1193E] hover:bg-[#C20E30] disabled:opacity-50 disabled:cursor-not-allowed text-white rounded-xl text-xs font-semibold flex items-center gap-2 transition-colors"
               >
-                {verifyingAccount && (
+                {savingAccount && (
                   <Loader2 className="w-3.5 h-3.5 animate-spin" />
                 )}
-                <span>Verify &amp; Link Bank Account</span>
+                <span>Verify &amp; Save Account</span>
               </button>
             </div>
           </form>

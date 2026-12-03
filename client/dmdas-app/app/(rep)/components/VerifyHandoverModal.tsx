@@ -536,7 +536,7 @@ export function VerifyHandoverModal({
                           setManualCodeInput(e.target.value.toUpperCase());
                           if (lookupError) setLookupError(null);
                         }}
-                        placeholder="e.g. DMDAS-849201 or DM-7K9P"
+                        placeholder="e.g. DM-1234"
                         className="flex-1 px-3.5 py-2.5 rounded-xl border border-slate-200 bg-slate-50 text-sm font-mono font-bold tracking-wider text-slate-900 placeholder:font-sans placeholder:font-normal placeholder:tracking-normal placeholder:text-slate-400 focus:outline-none focus:bg-white focus:border-[#E1193E] focus:ring-2 focus:ring-[#E1193E]/15"
                         autoFocus
                       />
