@@ -107,7 +107,7 @@ async function compressIdCardImage(file: File): Promise<File> {
 
 export default function VerifyAccountPage() {
   const router = useRouter();
-  const { setAuthSession, updateUser, clearAuthSession } = useAuth();
+  const { user: authUser, setAuthSession, updateUser, clearAuthSession } = useAuth();
 
   const tabIds = {
     matric: useId(),
@@ -255,13 +255,13 @@ export default function VerifyAccountPage() {
         };
         syncUserSession(freshUser);
 
-        if (freshUser.role !== "student") {
+        if (freshUser.role !== "student" && freshUser.role !== "rep") {
           router.replace(resolvePostAuthRedirect(freshUser));
           return;
         }
 
         if (freshUser.verificationStatus === "verified" && freshUser.faceCaptureUrl) {
-          router.replace("/dashboard");
+          router.replace(resolvePostAuthRedirect(freshUser));
           return;
         }
 
@@ -305,12 +305,12 @@ export default function VerifyAccountPage() {
         if (raw) {
           try {
             const parsed = JSON.parse(raw) as AuthUser;
-            if (parsed.role && parsed.role !== "student") {
+            if (parsed.role && parsed.role !== "student" && parsed.role !== "rep") {
               router.replace(resolvePostAuthRedirect(parsed));
               return;
             }
             if (parsed.verificationStatus === "verified" && parsed.faceCaptureUrl) {
-              router.replace("/dashboard");
+              router.replace(resolvePostAuthRedirect(parsed));
               return;
             }
             if (
@@ -644,7 +644,7 @@ export default function VerifyAccountPage() {
       const nextStatus =
         res.data.verificationStatus || res.data.user?.verificationStatus;
       if (nextStatus === "verified") {
-        router.replace("/dashboard");
+        router.replace(resolvePostAuthRedirect(res.data.user || authUser));
         return;
       }
 
@@ -696,7 +696,7 @@ export default function VerifyAccountPage() {
                 DMDAS
               </span>
               <span className="block text-[11px] font-medium text-slate-500">
-                Student Verification Gate
+                Identity Verification Gate
               </span>
             </div>
           </Link>
@@ -721,8 +721,8 @@ export default function VerifyAccountPage() {
             <div className="mb-6 flex items-center gap-3">
               <div
                 className={`flex flex-1 items-center gap-2 rounded-xl border px-3 py-2 text-xs font-semibold ${step === 1
-                    ? "border-[#E1193E] bg-[#FFF0F3] text-[#E1193E]"
-                    : "border-emerald-200 bg-emerald-50 text-emerald-700"
+                  ? "border-[#E1193E] bg-[#FFF0F3] text-[#E1193E]"
+                  : "border-emerald-200 bg-emerald-50 text-emerald-700"
                   }`}
               >
                 {step === 2 ? (
@@ -737,14 +737,14 @@ export default function VerifyAccountPage() {
               <div className="h-px w-6 bg-slate-200" aria-hidden="true" />
               <div
                 className={`flex flex-1 items-center gap-2 rounded-xl border px-3 py-2 text-xs font-semibold ${step === 2
-                    ? "border-[#E1193E] bg-[#FFF0F3] text-[#E1193E]"
-                    : "border-slate-200 bg-slate-50 text-slate-500"
+                  ? "border-[#E1193E] bg-[#FFF0F3] text-[#E1193E]"
+                  : "border-slate-200 bg-slate-50 text-slate-500"
                   }`}
               >
                 <span
                   className={`flex h-5 w-5 shrink-0 items-center justify-center rounded-full text-[11px] ${step === 2
-                      ? "bg-[#E1193E] text-white"
-                      : "bg-slate-200 text-slate-600"
+                    ? "bg-[#E1193E] text-white"
+                    : "bg-slate-200 text-slate-600"
                     }`}
                 >
                   2
@@ -821,8 +821,8 @@ export default function VerifyAccountPage() {
                         setErrorMsg(null);
                       }}
                       className={`relative flex shrink-0 items-center gap-2 px-4 py-3 text-xs font-semibold transition sm:text-sm ${selected
-                          ? "text-[#E1193E] after:absolute after:inset-x-0 after:bottom-0 after:border-b-2 after:border-[#E1193E]"
-                          : "text-slate-500 hover:text-slate-800"
+                        ? "text-[#E1193E] after:absolute after:inset-x-0 after:bottom-0 after:border-b-2 after:border-[#E1193E]"
+                        : "text-slate-500 hover:text-slate-800"
                         }`}
                     >
                       <Icon className="h-4 w-4" aria-hidden="true" />
@@ -982,8 +982,8 @@ export default function VerifyAccountPage() {
                         {compressingIdCard
                           ? "Compressing ID image..."
                           : idCardFile
-                          ? `${idCardFile.name} (${(idCardFile.size / 1024).toFixed(0)} KB)`
-                          : "Choose JPEG, PNG, or WebP ID photo"}
+                            ? `${idCardFile.name} (${(idCardFile.size / 1024).toFixed(0)} KB)`
+                            : "Choose JPEG, PNG, or WebP ID photo"}
                       </span>
                       <span className="mt-1 text-xs text-slate-500">
                         Automatically resized &amp; compressed for fast upload. Reviewed by your Departmental Super Rep.
@@ -1200,8 +1200,8 @@ export default function VerifyAccountPage() {
       {/* Bottom-Sliding NDPA Facial Verification Consent Drawer */}
       <div
         className={`fixed inset-0 z-[60] transition-opacity duration-300 motion-reduce:transition-none ${showConsentDrawer
-            ? "pointer-events-auto bg-slate-950/55 opacity-100 backdrop-blur-xs"
-            : "pointer-events-none bg-slate-950/0 opacity-0"
+          ? "pointer-events-auto bg-slate-950/55 opacity-100 backdrop-blur-xs"
+          : "pointer-events-none bg-slate-950/0 opacity-0"
           }`}
         aria-hidden={!showConsentDrawer}
       >

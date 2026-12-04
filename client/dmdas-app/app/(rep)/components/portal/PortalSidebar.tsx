@@ -15,6 +15,7 @@ import {
   ChevronLeft,
   ChevronRight,
   Settings,
+  HelpCircle,
 } from 'lucide-react';
 import Image from 'next/image';
 
@@ -31,6 +32,7 @@ const navItems = [
   { name: 'Settlement & Payout', href: '/settlement', icon: CreditCard },
   { name: 'History', href: '/history', icon: Clock },
   { name: 'Reports', href: '/reports', icon: BarChart2 },
+  { name: 'FAQ & Feedback', href: '/help', icon: HelpCircle },
   { name: 'Settings', href: '/settings', icon: Settings },
 ];
 

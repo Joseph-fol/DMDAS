@@ -91,6 +91,17 @@ export default function Home() {
                 Sign up
               </Link>
             </div>
+            <div className="mt-6 flex flex-wrap items-center gap-x-5 gap-y-2 text-xs font-medium text-[#381E25]/80 sm:text-sm">
+              <Link href="/help" className="underline-offset-4 hover:text-[#E1193E] hover:underline">
+                FAQ &amp; Feedback
+              </Link>
+              <Link href="/terms" className="underline-offset-4 hover:text-[#E1193E] hover:underline">
+                Terms
+              </Link>
+              <Link href="/privacy" className="underline-offset-4 hover:text-[#E1193E] hover:underline">
+                Privacy
+              </Link>
+            </div>
           </div>
 
           <div className="relative hidden min-h-[30rem] items-center justify-center lg:flex lg:min-h-[42rem]">

@@ -21,6 +21,8 @@ function formatSafeUser(user) {
     role: user.role,
     verificationMethod: user.verificationMethod ?? null,
     verificationStatus: user.verificationStatus || "unverified",
+    isVerified:
+      user.verificationStatus === "verified" && Boolean(user.faceCaptureUrl),
     idCardUrl: user.idCardUrl ?? null,
     faceCaptureUrl: user.faceCaptureUrl ?? null,
     faceConsentAcceptedAt: user.faceConsentAcceptedAt ?? null,

@@ -28,6 +28,8 @@ const buildAuthUserPayload = (user) => ({
   phoneNumber: user.phoneNumber,
   verificationMethod: user.verificationMethod ?? null,
   verificationStatus: user.verificationStatus || "unverified",
+  isVerified:
+    user.verificationStatus === "verified" && Boolean(user.faceCaptureUrl),
   idCardUrl: user.idCardUrl ?? null,
   faceCaptureUrl: user.faceCaptureUrl ?? null,
   termsAccepted: Boolean(user.termsAccepted),

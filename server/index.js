@@ -16,6 +16,7 @@ const repRequestRoutes = require("./routes/repRequestRoutes");
 const adminRoutes = require("./routes/adminRoutes");
 const superRepRoutes = require("./routes/superRepRoutes");
 const orderRoutes = require("./routes/orderRoutes");
+const feedbackRoutes = require("./routes/feedback.routes");
 const { checkInternetConnection } = require("./middleware/network");
 const mongoSanitize = require("express-mongo-sanitize");
 
@@ -142,6 +143,7 @@ app.use("/api", checkInternetConnection, repRequestRoutes);
 app.use("/api", checkInternetConnection, adminRoutes);
 app.use("/api", checkInternetConnection, superRepRoutes);
 app.use("/api", checkInternetConnection, orderRoutes);
+app.use("/api/feedback", checkInternetConnection, feedbackRoutes);
 
 // 5. Catch-all 404 handler
 app.use((req, res) => {

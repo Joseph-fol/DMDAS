@@ -5,6 +5,7 @@ import { useEffect } from 'react';
 import { useRouter } from 'next/navigation';
 import PortalSidebar from './PortalSidebar';
 import PortalHeader from './PortalHeader';
+import RepVerificationBanner from '../RepVerificationBanner';
 import { ToastProvider } from '@/context/ToastContext';
 
 export default function PortalLayout({ children }: { children: React.ReactNode }) {
@@ -20,7 +21,14 @@ export default function PortalLayout({ children }: { children: React.ReactNode }
     }
     try {
       const user = JSON.parse(storedUser || "{}") as { role?: string };
-      if (user.role !== "rep" && user.role !== "superRep") router.replace("/dashboard");
+      if (
+        user.role !== "rep" &&
+        user.role !== "superRep" &&
+        user.role !== "super_rep" &&
+        user.role !== "admin"
+      ) {
+        router.replace("/dashboard");
+      }
     } catch {
       router.replace("/signin");
     }
@@ -53,6 +61,7 @@ export default function PortalLayout({ children }: { children: React.ReactNode }
         <div className="flex-1 flex flex-col min-w-0 overflow-y-auto min-h-screen">
           <PortalHeader onOpenMobileMenu={() => setMobileMenuOpen(true)} />
           <main className="flex-1 p-4 sm:p-6 lg:p-8 max-w-7xl w-full mx-auto">
+            <RepVerificationBanner />
             {children}
           </main>
         </div>

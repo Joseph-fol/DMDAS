@@ -95,6 +95,26 @@ const navigationItems = [
     ),
   },
   {
+    label: "FAQ & Feedback",
+    href: "/help",
+    icon: (
+      <svg
+        viewBox="0 0 24 24"
+        fill="none"
+        stroke="currentColor"
+        strokeWidth="1.8"
+        strokeLinecap="round"
+        strokeLinejoin="round"
+        className="h-4 w-4"
+        aria-hidden="true"
+      >
+        <circle cx="12" cy="12" r="9" />
+        <path d="M9.5 9a2.5 2.5 0 0 1 5 0c0 1.5-2.5 2-2.5 3.5" />
+        <line x1="12" y1="16.5" x2="12.01" y2="16.5" />
+      </svg>
+    ),
+  },
+  {
     label: "Settings",
     href: "/my-profile-settings",
     icon: (
@@ -138,9 +158,8 @@ export default function DashboardSidebar({
 
   return (
     <aside
-      className={`flex h-screen flex-col justify-between border-r border-slate-100 bg-white transition-all duration-300 ${
-        collapsed ? "w-20" : "w-64"
-      }`}
+      className={`flex h-screen flex-col justify-between border-r border-slate-100 bg-white transition-all duration-300 ${collapsed ? "w-20" : "w-64"
+        }`}
     >
       <div className="p-4">
         <div className="flex items-center justify-between">
@@ -190,11 +209,10 @@ export default function DashboardSidebar({
                 title={collapsed ? item.label : undefined}
                 onClick={() => setIsSidebarOpen(false)}
                 aria-current={isActive ? "page" : undefined}
-                className={`group flex items-center gap-3 rounded-xl px-3.5 py-2.5 text-sm font-medium transition-all ${
-                  isActive
+                className={`group flex items-center gap-3 rounded-xl px-3.5 py-2.5 text-sm font-medium transition-all ${isActive
                     ? "bg-[#FFF0F3] font-semibold text-[#E1193E]"
                     : "text-[#64748B] hover:bg-slate-50 hover:text-[#1E293B]"
-                }`}
+                  }`}
               >
                 <span className={`h-4 w-4 shrink-0 ${isActive ? "text-[#E1193E]" : "text-[#64748B] group-hover:text-[#1E293B]"}`}>
                   {item.icon}
@@ -213,12 +231,12 @@ export default function DashboardSidebar({
             <p className="mt-0.5 text-[11px] leading-snug text-slate-500">
               Contact support for assistance
             </p>
-            <a
-              href="mailto:support@dmdas.com.ng"
+            <Link
+              href="/help"
               className="mt-2 inline-flex items-center text-[11px] font-semibold text-[#E1193E] hover:underline"
             >
-              Get Support &rarr;
-            </a>
+              FAQ &amp; Feedback &rarr;
+            </Link>
           </div>
         )}
 

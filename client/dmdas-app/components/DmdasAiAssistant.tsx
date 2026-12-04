@@ -292,7 +292,7 @@ export default function DmdasAiAssistant() {
           role="dialog"
           aria-modal="false"
           aria-labelledby={titleId}
-          className="fixed bottom-36 right-5 z-[9999] flex h-[min(32rem,calc(100dvh-10.5rem))] w-[calc(100vw-2.5rem)] max-w-sm flex-col overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-2xl"
+          className="fixed bottom-44 right-4 sm:bottom-40 sm:right-6 z-40 flex h-[min(30rem,calc(100dvh-13rem))] w-[calc(100vw-2rem)] max-w-sm flex-col overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-2xl"
         >
           <header className="flex items-center justify-between border-b border-slate-100 bg-gradient-to-r from-[#E1193E] to-[#B81131] px-4 py-3 text-white">
             <div className="flex items-center gap-2.5">
@@ -332,8 +332,8 @@ export default function DmdasAiAssistant() {
                 >
                   <div
                     className={`max-w-[85%] rounded-2xl px-3.5 py-2.5 text-xs leading-relaxed whitespace-pre-wrap ${isUser
-                        ? "rounded-br-sm bg-[#E1193E] text-white"
-                        : "rounded-bl-sm border border-slate-200 bg-white text-slate-800 shadow-xs"
+                      ? "rounded-br-sm bg-[#E1193E] text-white"
+                      : "rounded-bl-sm border border-slate-200 bg-white text-slate-800 shadow-xs"
                       }`}
                   >
                     {msg.text}
@@ -423,7 +423,7 @@ export default function DmdasAiAssistant() {
         aria-label={isOpen ? "Close DMDAS AI Assistant" : "Open DMDAS AI Assistant"}
         aria-expanded={isOpen}
         aria-controls={drawerId}
-        className="fixed bottom-20 right-5 z-[9999] inline-flex items-center gap-2 rounded-full bg-[#E1193E] px-4 py-3 text-xs font-semibold text-white shadow-lg transition-transform hover:scale-[1.02] hover:bg-[#B81131] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#E1193E]"
+        className="fixed bottom-28 right-4 sm:bottom-24 sm:right-6 z-40 inline-flex items-center gap-2 rounded-full bg-[#E1193E] px-4 py-3 text-xs font-semibold text-white shadow-lg transition-transform hover:scale-[1.02] hover:bg-[#B81131] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#E1193E]"
       >
         {isOpen ? (
           <X className="h-4 w-4" aria-hidden="true" />

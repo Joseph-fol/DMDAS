@@ -32,6 +32,7 @@ export interface AuthUser {
   role: UserRole;
   verificationMethod?: VerificationMethod;
   verificationStatus?: VerificationStatus;
+  isVerified?: boolean;
   idCardUrl?: string | null;
   faceCaptureUrl?: string | null;
   faceConsentAcceptedAt?: string | null;

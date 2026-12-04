@@ -267,7 +267,7 @@ export default function InstallPrompt() {
     <aside
       role="region"
       aria-label="Install DMDAS app"
-      className={`fixed inset-x-3 sm:inset-x-auto sm:right-4 z-40 sm:w-[calc(100vw-2rem)] sm:max-w-sm rounded-2xl border border-slate-200 bg-white p-4 shadow-2xl transition-all duration-300 ease-out motion-reduce:transition-none ${cookieBannerActive
+      className={`fixed inset-x-3 sm:inset-x-auto sm:right-4 z-50 sm:w-[calc(100vw-2rem)] sm:max-w-sm rounded-2xl border border-slate-200 bg-white p-4 shadow-2xl transition-all duration-300 ease-out motion-reduce:transition-none ${cookieBannerActive
           ? "bottom-44 sm:bottom-28"
           : "bottom-3 sm:bottom-4"
         } ${isVisible
