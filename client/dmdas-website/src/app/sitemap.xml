@@ -38,4 +38,15 @@
        <changefreq>daily</changefreq>
        <priority>0.8000</priority>
   </url>
-</urlset>
+  <url>
+     <loc>https://www.dmdas.com.ng/privacy</loc>
+     <lastmod>2026-12-04T11:17:50+00:00</lastmod>
+     <priority>0.8000</priority>
+  </url>
+
+   <url>
+     <loc>https://www.dmdas.com.ng/terms</loc>
+     <lastmod>2026-12-04T11:17:50+00:00</lastmod>
+     <priority>0.8000</priority>
+   </url>
+</urlset> 
