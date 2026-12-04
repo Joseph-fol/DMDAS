@@ -142,11 +142,11 @@ function VerifyCheckoutContent() {
           ),
           amount: toAmount(
             data.amount ??
-              transaction.amount ??
-              transaction.amountPaid ??
-              payment.amount ??
-              data.paidAmount ??
-              manual.price,
+            transaction.amount ??
+            transaction.amountPaid ??
+            payment.amount ??
+            data.paidAmount ??
+            manual.price,
           ),
           reference: getString(
             data,
@@ -269,7 +269,7 @@ function VerifyCheckoutContent() {
           >
             Go back to manuals
           </button>
-          
+
           <div className="rounded-[14px] border border-[#9ad7b2] bg-[#dff5e5] px-6 py-8 text-center shadow-[0_2px_6px_rgba(14,24,36,0.06)]">
             <div className="mx-auto flex h-14 w-14 items-center justify-center rounded-full bg-[#80d39b] text-white shadow-inner">
               <Check className="h-7 w-7" strokeWidth={3} />
@@ -373,7 +373,7 @@ function VerifyCheckoutContent() {
             {failureMessage ||
               (reference
                 ? 'Could not verify payment reference or retrieve keycode.'
-                : 'No payment reference was returned by Interswitch.')}
+                : 'No payment reference was returned by Squad.')}
           </p>
         </div>
       )}

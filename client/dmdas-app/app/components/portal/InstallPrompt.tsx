@@ -33,6 +33,21 @@ function isWithinDismissCooldown(): boolean {
   }
 }
 
+function hasCookieConsent(): boolean {
+  if (typeof window === "undefined") return true;
+  try {
+    if (window.localStorage.getItem("dmdas_cookie_consent")) return true;
+  } catch {
+    // Ignore storage read errors
+  }
+  if (typeof document !== "undefined") {
+    return document.cookie
+      .split(";")
+      .some((entry) => entry.trim().startsWith("dmdas_cookie_consent="));
+  }
+  return false;
+}
+
 export default function InstallPrompt() {
   const [deferredPrompt, setDeferredPrompt] =
     useState<BeforeInstallPromptEvent | null>(null);
@@ -40,6 +55,7 @@ export default function InstallPrompt() {
   const [isInstallable, setIsInstallable] = useState(false);
   const [isIos, setIsIos] = useState(false);
   const [showIosGuide, setShowIosGuide] = useState(false);
+  const [cookieBannerActive, setCookieBannerActive] = useState(false);
   const [isDismissed, setIsDismissed] = useState(false);
   const [isVisible, setIsVisible] = useState(false);
   const [isInstalling, setIsInstalling] = useState(false);
@@ -98,6 +114,7 @@ export default function InstallPrompt() {
     const earlyCapturedPrompt = win.__deferredInstallPrompt || null;
 
     const initTimer = window.setTimeout(() => {
+      setCookieBannerActive(!hasCookieConsent());
       if (earlyCapturedPrompt) {
         setDeferredPrompt(earlyCapturedPrompt);
         setIsInstallable(true);
@@ -147,8 +164,13 @@ export default function InstallPrompt() {
       }
     };
 
+    const handleCookieConsentUpdated = () => {
+      setCookieBannerActive(false);
+    };
+
     window.addEventListener("beforeinstallprompt", handleBeforeInstallPrompt);
     window.addEventListener("dmdas:beforeinstallprompt", handleEarlyCapturedEvent);
+    window.addEventListener("dmdas:cookie-consent-updated", handleCookieConsentUpdated);
     window.addEventListener("appinstalled", handleAppInstalled);
     displayModeQuery.addEventListener("change", handleDisplayModeChange);
 
@@ -164,6 +186,10 @@ export default function InstallPrompt() {
       window.removeEventListener(
         "dmdas:beforeinstallprompt",
         handleEarlyCapturedEvent,
+      );
+      window.removeEventListener(
+        "dmdas:cookie-consent-updated",
+        handleCookieConsentUpdated,
       );
       window.removeEventListener("appinstalled", handleAppInstalled);
       displayModeQuery.removeEventListener("change", handleDisplayModeChange);
@@ -241,11 +267,13 @@ export default function InstallPrompt() {
     <aside
       role="region"
       aria-label="Install DMDAS app"
-      className={`fixed inset-x-3 bottom-3 sm:inset-x-auto sm:bottom-4 sm:right-4 z-50 sm:w-[calc(100vw-2rem)] sm:max-w-sm rounded-2xl border border-slate-200 bg-white p-4 shadow-2xl transition-all duration-300 ease-out motion-reduce:transition-none ${
-        isVisible
+      className={`fixed inset-x-3 sm:inset-x-auto sm:right-4 z-40 sm:w-[calc(100vw-2rem)] sm:max-w-sm rounded-2xl border border-slate-200 bg-white p-4 shadow-2xl transition-all duration-300 ease-out motion-reduce:transition-none ${cookieBannerActive
+          ? "bottom-44 sm:bottom-28"
+          : "bottom-3 sm:bottom-4"
+        } ${isVisible
           ? "translate-y-0 opacity-100"
           : "pointer-events-none translate-y-6 opacity-0"
-      }`}
+        }`}
     >
       <div className="flex items-start gap-3">
         <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-[#FFF0F3] text-[#E1193E]">

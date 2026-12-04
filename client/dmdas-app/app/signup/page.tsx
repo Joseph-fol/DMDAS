@@ -24,6 +24,7 @@ type RegistrationValues = {
   level: string;
   role: "student" | "rep";
   pin: string;
+  acceptedTerms: boolean;
 };
 
 const departments = [
@@ -46,6 +47,7 @@ const initialValues: RegistrationValues = {
   level: "",
   role: "student",
   pin: "",
+  acceptedTerms: false,
 };
 
 const getVisibleRemainingAttempts = (header: unknown) => {
@@ -69,6 +71,9 @@ const validationSchema = Yup.object({
   level: Yup.string().required("Level is required"),
   role: Yup.mixed<RegistrationValues["role"]>().oneOf(["student", "rep"]).required(),
   pin: Yup.string().matches(/^\d{6}$/, "PIN must be exactly 6 digits").required("PIN is required"),
+  acceptedTerms: Yup.boolean()
+    .oneOf([true], "You must agree to the Terms & Conditions and Privacy Policy to continue.")
+    .required("You must agree to the Terms & Conditions and Privacy Policy to continue."),
 });
 
 function InputError({ name }: { name: keyof RegistrationValues }) {
@@ -92,6 +97,7 @@ export default function Signup() {
     const payload = {
       ...values,
       phoneNumber: normalizedPhone,
+      acceptedTerms: values.acceptedTerms === true,
     };
     // console.log("Registration payload:", payload);
     try {
@@ -426,12 +432,47 @@ export default function Signup() {
                     <InputError name="pin" />
                   </div>
 
+                  <div className="rounded-xl border border-slate-200 bg-slate-50/70 p-3.5">
+                    <label className="flex cursor-pointer items-start gap-2.5 text-xs leading-relaxed text-slate-600">
+                      <input
+                        id="acceptedTerms"
+                        name="acceptedTerms"
+                        type="checkbox"
+                        checked={values.acceptedTerms}
+                        onChange={(e) => setFieldValue("acceptedTerms", e.target.checked)}
+                        className="mt-0.5 h-4 w-4 shrink-0 rounded border-slate-300 accent-[#E1193E]"
+                      />
+                      <span>
+                        I have read and agree to the DMDAS{" "}
+                        <Link
+                          href="/terms"
+                          target="_blank"
+                          rel="noopener noreferrer"
+                          className="font-semibold text-[#E1193E] underline underline-offset-2"
+                        >
+                          Terms &amp; Conditions
+                        </Link>{" "}
+                        and{" "}
+                        <Link
+                          href="/privacy"
+                          target="_blank"
+                          rel="noopener noreferrer"
+                          className="font-semibold text-[#E1193E] underline underline-offset-2"
+                        >
+                          Privacy Policy
+                        </Link>
+                        , including identity and facial verification processing.
+                      </span>
+                    </label>
+                    <InputError name="acceptedTerms" />
+                  </div>
+
                   <button
                     type="submit"
-                    disabled={isSubmitting}
-                    className="mt-3 flex h-14 w-full items-center justify-center rounded-2xl bg-[#381E25] text-sm font-bold text-white transition hover:bg-[#F43F5E] disabled:cursor-not-allowed disabled:opacity-70"
+                    disabled={isSubmitting || !values.acceptedTerms}
+                    className="mt-3 flex h-14 w-full items-center justify-center rounded-2xl bg-[#381E25] text-sm font-bold text-white transition hover:bg-[#F43F5E] disabled:cursor-not-allowed disabled:opacity-60"
                   >
-                    {isSubmitting ? "Authenticating..." : "Complete Registration"}
+                    {isSubmitting ? "Authenticating..." : "Create Account"}
                   </button>
                 </Form>
               )}

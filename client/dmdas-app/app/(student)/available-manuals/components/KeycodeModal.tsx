@@ -82,7 +82,7 @@ export const KeycodeModal: React.FC<KeycodeModalProps> = ({ manual, onClose }) =
               <Check className="w-5 h-5 stroke-[2.5]" />
             </div>
             <p className="text-[11px] font-bold text-slate-400 tracking-wider uppercase mt-3">
-              Payment Confirmed via Interswitch
+              Payment Confirmed via Squad
             </p>
           </div>
 

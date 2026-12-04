@@ -1,6 +1,7 @@
 "use client";
 
 import React from "react";
+import Link from "next/link";
 import { ArrowLeft, ExternalLink, LockKeyhole, X } from "lucide-react";
 
 interface PaymentModalProps {
@@ -89,6 +90,27 @@ export const PaymentModal: React.FC<PaymentModalProps> = ({
             {isLoading ? "Redirecting to Squad..." : "Proceed to Squad Checkout"}
             {!isLoading && <ExternalLink className="h-4 w-4" />}
           </button>
+          <p className="text-center text-[11px] leading-relaxed text-slate-500">
+            By proceeding, you agree to the DMDAS{" "}
+            <Link
+              href="/terms"
+              target="_blank"
+              rel="noopener noreferrer"
+              className="font-semibold text-[#E1193E] underline underline-offset-2"
+            >
+              Terms &amp; Conditions
+            </Link>{" "}
+            (including single-use QR/keycode redemption rules) and{" "}
+            <Link
+              href="/privacy"
+              target="_blank"
+              rel="noopener noreferrer"
+              className="font-semibold text-[#E1193E] underline underline-offset-2"
+            >
+              Privacy Policy
+            </Link>
+            .
+          </p>
           {errorMessage && (
             <p
               role="alert"

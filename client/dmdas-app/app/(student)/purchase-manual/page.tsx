@@ -1,6 +1,7 @@
 "use client";
 
 import React, { useCallback, useMemo, useState, useEffect } from "react";
+import Link from "next/link";
 import axios from "axios";
 import {
   BookOpen,
@@ -347,7 +348,7 @@ export default function PurchaseManual() {
         if (response.status === 202 || ["pending", "processing"].includes(status)) {
           throw new Error(
             (responseData.message as string) ||
-              "Squad is still processing your payment. Check your transaction history shortly.",
+            "Squad is still processing your payment. Check your transaction history shortly.",
           );
         }
 
@@ -636,10 +637,10 @@ export default function PurchaseManual() {
           | undefined;
         setPaymentError(
           errorData?.message ||
-            errorData?.error ||
-            (error.response?.status === 404
-              ? "Payment initiation endpoint (/api/payments/squad/initiate) was not found on the configured backend server."
-              : error.message),
+          errorData?.error ||
+          (error.response?.status === 404
+            ? "Payment initiation endpoint (/api/payments/squad/initiate) was not found on the configured backend server."
+            : error.message),
         );
       } else {
         setPaymentError(
@@ -965,6 +966,27 @@ export default function PurchaseManual() {
                   >
                     Pay {getManualPrice(selected)} with Squad
                   </button>
+                  <p className="mt-2.5 text-center text-xs leading-relaxed text-slate-500">
+                    By proceeding, you agree to the DMDAS{" "}
+                    <Link
+                      href="/terms"
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="font-semibold text-[#E1193E] underline underline-offset-2"
+                    >
+                      Terms &amp; Conditions
+                    </Link>{" "}
+                    (including single-use QR/keycode redemption rules) and{" "}
+                    <Link
+                      href="/privacy"
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="font-semibold text-[#E1193E] underline underline-offset-2"
+                    >
+                      Privacy Policy
+                    </Link>
+                    .
+                  </p>
                 </div>
 
                 <div className="mt-4 text-xs text-slate-400 flex items-center justify-center gap-4">

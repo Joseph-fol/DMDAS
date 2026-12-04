@@ -7,6 +7,7 @@ import KeycodeModal from "@/components/KeycodeModal";
 import AuthModal from "@/components/AuthModal";
 import { ModalProvider } from "@/context/ModalContext";
 import ScrollReveal from "@/components/ScrollReveal";
+import CookieConsentBanner from "@/components/CookieConsentBanner";
 
 export const metadata: Metadata = {
   title: "DMDAS | Digital Manual Distribution and Accountability System",
@@ -39,6 +40,7 @@ export default function RootLayout({
           <Footer />
           <KeycodeModal />
           <AuthModal />
+          <CookieConsentBanner />
         </ModalProvider>
       </body>
     </html>

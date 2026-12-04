@@ -30,6 +30,9 @@ const buildAuthUserPayload = (user) => ({
   verificationStatus: user.verificationStatus || "unverified",
   idCardUrl: user.idCardUrl ?? null,
   faceCaptureUrl: user.faceCaptureUrl ?? null,
+  termsAccepted: Boolean(user.termsAccepted),
+  termsAcceptedAt: user.termsAcceptedAt ?? null,
+  termsVersion: user.termsVersion || "2026-12-03",
   repUpgradeStatus: user.repUpgradeStatus || "none",
   repRequestDetails: user.repRequestDetails || {
     courseCodes: [],
@@ -47,13 +50,29 @@ const buildAuthUserPayload = (user) => ({
 });
 
 const userSignup = async (req, res) => {
-  const { fullName, email, matricNumber, department, phoneNumber, level, pin, role } = req.body;
+  const {
+    fullName,
+    email,
+    matricNumber,
+    department,
+    phoneNumber,
+    level,
+    pin,
+    role,
+    acceptedTerms,
+  } = req.body;
 
   if (!fullName || !email || !matricNumber || !department || !phoneNumber || !level || !pin || !role) {
     return res.status(400).json({ message: "All input fields are required" });
   }
   if (!isSixDigitPin(pin)) {
     return res.status(400).json({ message: "PIN must be exactly 6 digits" });
+  }
+  if (acceptedTerms !== true) {
+    return res.status(400).json({
+      message:
+        "You must read and agree to the DMDAS Terms & Conditions and Privacy Policy to create an account.",
+    });
   }
 
   try {
@@ -77,6 +96,9 @@ const userSignup = async (req, res) => {
       pin: hashedPin,
       role: role === "rep" ? "rep" : "student",
       subscriptionTier: getRepTier(),
+      termsAccepted: true,
+      termsAcceptedAt: new Date(),
+      termsVersion: "2026-12-03",
     });
 
     await newUserInformation.save();

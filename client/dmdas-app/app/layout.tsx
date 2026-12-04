@@ -4,6 +4,7 @@ import { satoshi } from "./fonts";
 import NextTopLoader from 'nextjs-toploader';
 import InstallPrompt from "./components/portal/InstallPrompt";
 import ServiceWorkerRegistration from "./components/portal/ServiceWorkerRegistration";
+import CookieConsentBanner from "@/components/portal/CookieConsentBanner";
 import DmdasAiAssistant from "@/components/DmdasAiAssistant";
 import { AuthProvider } from "./context/AuthContext";
 
@@ -73,6 +74,7 @@ export default function RootLayout({
           {children}
           <ServiceWorkerRegistration />
           <InstallPrompt />
+          <CookieConsentBanner />
           <DmdasAiAssistant />
           <NextTopLoader color="#EC003F" showSpinner={false} height={3} />
         </AuthProvider>

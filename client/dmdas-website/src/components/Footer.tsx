@@ -118,12 +118,12 @@ export default function Footer() {
                 </Link>
               </li>
               <li>
-                <Link href="/faq" className="text-gray-600 hover:text-[#E1193E] transition-colors">
+                <Link href="/privacy" className="text-gray-600 hover:text-[#E1193E] transition-colors">
                   Privacy Policy
                 </Link>
               </li>
               <li>
-                <Link href="/faq" className="text-gray-600 hover:text-[#E1193E] transition-colors">
+                <Link href="/terms" className="text-gray-600 hover:text-[#E1193E] transition-colors">
                   Terms of Service
                 </Link>
               </li>
