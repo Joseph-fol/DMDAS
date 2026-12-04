@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { ArrowLeft } from "lucide-react";
+import ThemeToggle from "@/components/portal/ThemeToggle";
 
 export const metadata: Metadata = {
   title: "Privacy Policy | DMDAS",
@@ -76,34 +77,37 @@ const sections = [
 
 export default function PrivacyPage() {
   return (
-    <article className="min-h-screen bg-white py-12 sm:py-16">
+    <article className="min-h-screen bg-white py-12 text-gray-900 dark:bg-black dark:text-white sm:py-16">
       <div className="mx-auto max-w-4xl px-4 sm:px-6 lg:px-8">
-        <Link
-          href="/"
-          className="mb-8 inline-flex items-center gap-2 text-sm font-semibold text-[#E1193E] transition-colors hover:text-[#C20E30]"
-        >
-          <ArrowLeft className="h-4 w-4" aria-hidden="true" />
-          Back to home
-        </Link>
-        <header className="mb-10 border-b border-gray-100 pb-8">
+        <div className="mb-8 flex items-center justify-between gap-4">
+          <Link
+            href="/"
+            className="inline-flex items-center gap-2 text-sm font-semibold text-[#E1193E] transition-colors hover:text-[#C20E30]"
+          >
+            <ArrowLeft className="h-4 w-4" aria-hidden="true" />
+            Back to home
+          </Link>
+          <ThemeToggle compact />
+        </div>
+        <header className="mb-10 border-b border-gray-100 pb-8 dark:border-neutral-800">
           <p className="mb-3 text-xs font-bold uppercase tracking-wider text-[#E1193E]">
             Legal
           </p>
-          <h1 className="text-3xl font-black leading-tight text-gray-900 sm:text-4xl">
+          <h1 className="text-3xl font-black leading-tight text-gray-900 dark:text-white sm:text-4xl">
             Privacy Policy
           </h1>
-          <p className="mt-3 text-sm text-gray-500">
+          <p className="mt-3 text-sm text-gray-500 dark:text-zinc-400">
             Effective date: December 3, 2026
           </p>
-          <p className="mt-5 max-w-3xl leading-relaxed text-gray-600">
+          <p className="mt-5 max-w-3xl leading-relaxed text-gray-600 dark:text-zinc-400">
             This policy describes how DMDAS handles personal data when you use our website and course manual distribution services, including verification and payment-related information.
           </p>
         </header>
-        <div className="divide-y divide-gray-100">
+        <div className="divide-y divide-gray-100 dark:divide-neutral-800">
           {sections.map((section) => (
             <section key={section.title} className="py-7 first:pt-0 last:pb-0">
-              <h2 className="text-lg font-bold text-gray-900">{section.title}</h2>
-              <div className="mt-3 space-y-3 text-sm leading-7 text-gray-600 sm:text-base">
+              <h2 className="text-lg font-bold text-gray-900 dark:text-white">{section.title}</h2>
+              <div className="mt-3 space-y-3 text-sm leading-7 text-gray-600 dark:text-zinc-400 sm:text-base">
                 {section.paragraphs.map((paragraph) => (
                   <p key={paragraph}>{paragraph}</p>
                 ))}

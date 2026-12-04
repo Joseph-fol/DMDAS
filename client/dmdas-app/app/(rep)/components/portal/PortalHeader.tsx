@@ -5,6 +5,7 @@ import { usePathname, useRouter } from 'next/navigation';
 import { Bell, Menu, Check, ChevronDown, Settings, LogOut } from 'lucide-react';
 import Link from 'next/link';
 import { useRepProfile } from '@/app/lib/repProfile';
+import ThemeToggle from '@/components/portal/ThemeToggle';
 
 interface PortalHeaderProps {
   onOpenMobileMenu?: () => void;
@@ -67,41 +68,43 @@ export default function PortalHeader({ onOpenMobileMenu }: PortalHeaderProps) {
   };
 
   return (
-    <header className="sticky top-0 z-20 bg-white/95 backdrop-blur-sm border-b border-slate-100 px-4 sm:px-6 py-3.5 flex items-center justify-between">
+    <header className="sticky top-0 z-20 bg-white/95 backdrop-blur-sm border-b border-slate-100 dark:bg-neutral-950/95 dark:border-neutral-800 px-4 sm:px-6 py-3.5 flex items-center justify-between gap-3">
       {/* Left Title / Mobile Hamburger */}
       <div className="flex items-center gap-3">
         {onOpenMobileMenu && (
           <button
             onClick={onOpenMobileMenu}
-            className="md:hidden p-1.5 rounded-lg text-slate-500 hover:text-slate-800 hover:bg-slate-50 focus:outline-none"
+            className="md:hidden p-1.5 rounded-lg text-slate-500 hover:text-slate-800 hover:bg-slate-50 dark:text-zinc-300 dark:hover:text-white dark:hover:bg-neutral-900 focus:outline-none"
             aria-label="Open navigation menu"
           >
             <Menu className="w-5 h-5" />
           </button>
         )}
-        <h1 className="text-base sm:text-lg font-semibold text-slate-800 tracking-tight">
+        <h1 className="text-base sm:text-lg font-semibold text-slate-800 dark:text-white tracking-tight">
           {pageTitle}
         </h1>
       </div>
 
       {/* Right User Actions */}
-      <div className="flex items-center gap-4">
+      <div className="flex items-center gap-2 sm:gap-3">
+        <ThemeToggle compact />
+
         {/* Notification Bell */}
         <div className="relative">
           <button
             onClick={() => setShowNotifications(!showNotifications)}
-            className="relative p-2 rounded-xl text-slate-500 hover:text-slate-800 hover:bg-slate-50 transition-colors"
+            className="relative p-2 rounded-xl text-slate-500 hover:text-slate-800 hover:bg-slate-50 dark:text-zinc-300 dark:hover:text-white dark:hover:bg-neutral-900 transition-colors"
             aria-label="View notifications"
           >
             <Bell className="w-5 h-5" />
             {unreadCount > 0 && (
-              <span className="absolute top-1.5 right-1.5 w-2 h-2 rounded-full bg-[#E1193E] ring-2 ring-white" />
+              <span className="absolute top-1.5 right-1.5 w-2 h-2 rounded-full bg-[#E1193E] ring-2 ring-white dark:ring-neutral-950" />
             )}
           </button>
 
           {/* Notifications Dropdown */}
           {showNotifications && (
-            <div className="absolute right-0 mt-2 w-80 bg-white rounded-2xl shadow-xl border border-slate-100 py-3 z-50 animate-in fade-in slide-in-from-top-2 duration-150">
+            <div className="absolute right-0 mt-2 w-80 bg-white dark:bg-neutral-950 rounded-2xl shadow-xl border border-slate-100 dark:border-neutral-800 py-3 z-50 animate-in fade-in slide-in-from-top-2 duration-150">
               <div className="flex items-center justify-between px-4 pb-2 border-b border-slate-100">
                 <span className="text-xs font-bold text-slate-800">Notifications</span>
                 {unreadCount > 0 && (
@@ -143,11 +146,11 @@ export default function PortalHeader({ onOpenMobileMenu }: PortalHeaderProps) {
         </div>
 
         {/* User Profile */}
-        <div className="relative pl-2 border-l border-slate-100">
+        <div className="relative pl-2 border-l border-slate-100 dark:border-neutral-800">
           <button
             type="button"
             onClick={() => setShowProfileMenu((open) => !open)}
-            className="flex items-center gap-2.5 rounded-xl p-1 transition-colors hover:bg-slate-50"
+            className="flex items-center gap-2.5 rounded-xl p-1 transition-colors hover:bg-slate-50 dark:hover:bg-neutral-900"
             aria-haspopup="menu"
             aria-expanded={showProfileMenu}
           >
@@ -155,10 +158,10 @@ export default function PortalHeader({ onOpenMobileMenu }: PortalHeaderProps) {
               {initials}
             </div>
             <div className="hidden sm:flex flex-col text-left">
-              <span className="text-xs font-bold text-slate-800 leading-tight">
+              <span className="text-xs font-bold text-slate-800 dark:text-white leading-tight">
                 {firstName}
               </span>
-              <span className="text-[10px] text-slate-400 font-medium leading-none">
+              <span className="text-[10px] text-slate-400 dark:text-zinc-400 font-medium leading-none">
                 Course Rep
               </span>
             </div>
@@ -168,13 +171,13 @@ export default function PortalHeader({ onOpenMobileMenu }: PortalHeaderProps) {
           {showProfileMenu && (
             <div
               role="menu"
-              className="absolute right-0 top-full mt-2 w-48 overflow-hidden rounded-xl border border-slate-200 bg-white py-1.5 shadow-xl"
+              className="absolute right-0 top-full mt-2 w-48 overflow-hidden rounded-xl border border-slate-200 bg-white py-1.5 shadow-xl dark:border-neutral-800 dark:bg-neutral-950"
             >
               <Link
                 role="menuitem"
                 href="/settings"
                 onClick={() => setShowProfileMenu(false)}
-                className="flex items-center gap-2.5 px-4 py-2.5 text-sm font-semibold text-slate-700 transition-colors hover:bg-slate-50"
+                className="flex items-center gap-2.5 px-4 py-2.5 text-sm font-semibold text-slate-700 transition-colors hover:bg-slate-50 dark:text-zinc-200 dark:hover:bg-neutral-900"
               >
                 <Settings className="w-4 h-4" />
                 Settings

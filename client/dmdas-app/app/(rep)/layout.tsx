@@ -13,7 +13,7 @@ export default function RepRootLayout({
   children: React.ReactNode;
 }>) {
   return (
-    <div className="font-sans antialiased min-h-screen bg-[#F8FAFC] text-[#1E293B]">
+    <div className="font-sans antialiased min-h-screen bg-[#F8FAFC] text-[#1E293B] dark:bg-black dark:text-white">
       <PortalLayout>{children}</PortalLayout>
     </div>
   );

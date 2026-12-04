@@ -516,12 +516,12 @@ export default function PurchaseManual() {
           </div>
         </section>
 
-        <section className="rounded-xl border border-slate-200 bg-white px-4 py-5 text-center shadow-sm">
-          <div className="flex items-center justify-center gap-2 text-[11px] font-bold uppercase tracking-wider">
+        <section className="rounded-xl border border-slate-200 dark:border-neutral-800 bg-white dark:bg-neutral-950 px-4 py-5 text-center shadow-sm">
+          <div className="flex items-center justify-center gap-2 text-[11px] font-bold uppercase tracking-wider dark:text-zinc-400">
             <KeyRound className="h-3.5 w-3.5" /> Your Pickup QR &amp; Keycode
           </div>
           {confirmation.keycode && (
-            <div className="mt-3 inline-flex items-center justify-center rounded-xl border border-slate-200 bg-white p-2.5 shadow-xs">
+            <div className="dmdas-qr-box mt-3 inline-flex items-center justify-center rounded-xl border border-slate-200 bg-white dark:bg-white p-3 shadow-xs">
               <QRCodeSVG
                 value={confirmation.keycode}
                 size={160}

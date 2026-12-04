@@ -24,6 +24,7 @@ import {
 import { apiUrl } from "@/app/lib/apiUrl";
 import { resolvePostAuthRedirect, useAuth } from "@/app/context/AuthContext";
 import type { AuthUser, VerificationMethod } from "@/app/(rep)/types/portal";
+import ThemeToggle from "@/components/portal/ThemeToggle";
 
 type Step = 1 | 2 | "pending_review";
 type MethodTab = Exclude<VerificationMethod, null>;
@@ -701,18 +702,21 @@ export default function VerifyAccountPage() {
             </div>
           </Link>
 
-          <button
-            type="button"
-            onClick={() => {
-              stopCamera();
-              clearAuthSession();
-              router.replace("/signin");
-            }}
-            className="inline-flex items-center gap-1.5 rounded-xl border border-slate-200 bg-white px-3 py-2 text-xs font-semibold text-slate-700 transition hover:bg-slate-50"
-          >
-            <LogOut className="h-3.5 w-3.5" aria-hidden="true" />
-            Sign Out
-          </button>
+          <div className="flex items-center gap-2.5">
+            <ThemeToggle compact />
+            <button
+              type="button"
+              onClick={() => {
+                stopCamera();
+                clearAuthSession();
+                router.replace("/signin");
+              }}
+              className="inline-flex items-center gap-1.5 rounded-xl border border-slate-200 bg-white px-3 py-2 text-xs font-semibold text-slate-700 transition hover:bg-slate-50 dark:border-neutral-800 dark:bg-neutral-950 dark:text-zinc-200 dark:hover:bg-neutral-900"
+            >
+              <LogOut className="h-3.5 w-3.5" aria-hidden="true" />
+              Sign Out
+            </button>
+          </div>
         </header>
 
         <div className="rounded-2xl border border-slate-200/80 bg-white p-5 shadow-sm sm:p-8">

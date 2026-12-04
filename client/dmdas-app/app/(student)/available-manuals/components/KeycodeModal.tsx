@@ -87,12 +87,12 @@ export const KeycodeModal: React.FC<KeycodeModalProps> = ({ manual, onClose }) =
           </div>
 
           {/* QR Code & Keycode Display Box */}
-          <div className="bg-[#FFF5F7] border border-dashed border-pink-300 rounded-2xl p-5 text-center mt-4">
-            <span className="text-[11px] font-bold tracking-widest text-slate-400 uppercase block mb-3">
+          <div className="bg-[#FFF5F7] dark:bg-neutral-900 border border-dashed border-pink-300 dark:border-rose-900/70 rounded-2xl p-5 text-center mt-4">
+            <span className="text-[11px] font-bold tracking-widest text-slate-400 dark:text-zinc-400 uppercase block mb-3">
               Scan to Verify &amp; Collect
             </span>
             {manual.keycode && (
-              <div className="inline-flex items-center justify-center bg-white p-3 rounded-2xl border border-slate-200 shadow-xs mb-3">
+              <div className="dmdas-qr-box inline-flex items-center justify-center bg-white dark:bg-white p-3 rounded-xl border border-slate-200 shadow-xs mb-3">
                 <QRCodeSVG
                   value={manual.keycode}
                   size={160}

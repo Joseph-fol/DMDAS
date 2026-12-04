@@ -572,8 +572,8 @@ export default function RepVerificationBanner() {
         aria-label="Course Rep identity verification"
         className={`mb-6 rounded-2xl border p-4 sm:p-5 shadow-sm ${
           isPendingReview
-            ? "border-amber-200 bg-amber-50/90 text-amber-950"
-            : "border-[#E1193E]/25 bg-gradient-to-r from-[#FFF0F3] via-white to-[#FFF8F9] text-[#381E25]"
+            ? "border-amber-200 bg-amber-50/90 text-amber-950 dark:border-amber-900/60 dark:bg-amber-950/30 dark:text-amber-100"
+            : "border-[#E1193E]/25 bg-gradient-to-r from-[#FFF0F3] via-white to-[#FFF8F9] text-[#381E25] dark:border-rose-900/50 dark:from-neutral-950 dark:via-neutral-950 dark:to-[#1a0a10] dark:text-white"
         }`}
       >
         <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">

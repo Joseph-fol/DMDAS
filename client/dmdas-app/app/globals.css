@@ -1,8 +1,17 @@
 @import "tailwindcss";
 
+@custom-variant dark (&:where(.dark, .dark *));
+
 :root {
   --background: #ffffff;
   --foreground: #171717;
+  color-scheme: light;
+}
+
+.dark {
+  --background: #000000;
+  --foreground: #fafafa;
+  color-scheme: dark;
 }
 
 @theme inline {
@@ -18,17 +27,66 @@ body {
   max-width: 100%;
 }
 
-@media (prefers-color-scheme: dark) {
-  :root {
-    --background: #0a0a0a;
-    --foreground: #ededed;
-  }
-}
-
 body {
   width: 100%;
   min-height: 100%;
   overflow-x: hidden;
   background: var(--background);
   color: var(--foreground);
+}
+
+/* Crisp black & neutral-950 surface system for dark mode across shared portal views */
+:where(.dark .bg-\[\#F8FAFC\], .dark .bg-\[\#fdf8f9\], .dark .bg-\[\#fff8fa\], .dark .bg-slate-50, .dark .bg-slate-50\/50, .dark .bg-slate-50\/60) {
+  background-color: #000000;
+}
+
+:where(.dark .bg-white:not(.dmdas-qr-box), .dark .bg-white\/90:not(.dmdas-qr-box), .dark .bg-white\/95:not(.dmdas-qr-box)) {
+  background-color: #09090b;
+}
+
+:where(.dark .bg-slate-100) {
+  background-color: #171717;
+}
+
+:where(.dark .border-slate-100, .dark .border-slate-200, .dark .border-slate-200\/70, .dark .border-slate-200\/80, .dark .border-slate-200\/90, .dark .ring-slate-200\/70) {
+  border-color: #262626;
+  --tw-ring-color: #262626;
+}
+
+:where(.dark .divide-slate-50 > :not([hidden]) ~ :not([hidden]), .dark .divide-slate-100 > :not([hidden]) ~ :not([hidden]), .dark .divide-slate-200 > :not([hidden]) ~ :not([hidden])) {
+  border-color: #262626;
+}
+
+:where(.dark .text-slate-950, .dark .text-slate-900, .dark .text-slate-800, .dark .text-\[\#1E293B\], .dark .text-\[\#0b1324\], .dark .text-\[\#081124\], .dark .text-\[\#381E25\], .dark .text-\[\#0d1b2a\]) {
+  color: #ffffff;
+}
+
+:where(.dark .text-slate-700, .dark .text-slate-600, .dark .text-slate-500, .dark .text-\[\#64748B\], .dark .text-\[\#5d7597\], .dark .text-\[\#495d73\], .dark .text-\[\#596f89\], .dark .text-\[\#7a8aa0\]) {
+  color: #a1a1aa;
+}
+
+:where(.dark input:not([type="checkbox"]):not([type="radio"]), .dark select, .dark textarea) {
+  background-color: #171717;
+  border-color: #262626;
+  color: #ffffff;
+}
+
+:where(.dark .dmdas-qr-box) {
+  background-color: #ffffff;
+  color: #09090b;
+}
+
+.dark ::-webkit-scrollbar {
+  width: 6px;
+  height: 6px;
+}
+.dark ::-webkit-scrollbar-track {
+  background: #000000;
+}
+.dark ::-webkit-scrollbar-thumb {
+  background: #27272a;
+  border-radius: 4px;
+}
+.dark ::-webkit-scrollbar-thumb:hover {
+  background: #3f3f46;
 }

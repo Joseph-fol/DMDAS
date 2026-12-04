@@ -1,13 +1,14 @@
 import Image from "next/image";
 import Link from "next/link";
+import ThemeToggle from "@/components/portal/ThemeToggle";
 
 function BackgroundRings() {
   return (
     <div className="pointer-events-none absolute inset-0 overflow-hidden" aria-hidden="true">
-      <div className="absolute left-1/2 top-1/2 h-[42rem] w-[42rem] -translate-x-1/2 -translate-y-1/2 rounded-full border border-[#f6afbf]/55 sm:h-[58rem] sm:w-[58rem]" />
-      <div className="absolute left-1/2 top-1/2 h-[32rem] w-[32rem] -translate-x-1/2 -translate-y-1/2 rounded-full border border-[#f6a4b7]/65 sm:h-[44rem] sm:w-[44rem]" />
-      <div className="absolute left-1/2 top-1/2 h-[23rem] w-[23rem] -translate-x-1/2 -translate-y-1/2 rounded-full border border-[#f68fa8]/70 sm:h-[32rem] sm:w-[32rem]" />
-      <div className="absolute left-1/2 top-1/2 h-[15rem] w-[15rem] -translate-x-1/2 -translate-y-1/2 rounded-full border border-[#f77c98]/75 sm:h-[22rem] sm:w-[22rem]" />
+      <div className="absolute left-1/2 top-1/2 h-[42rem] w-[42rem] -translate-x-1/2 -translate-y-1/2 rounded-full border border-[#f6afbf]/55 dark:border-neutral-800/80 sm:h-[58rem] sm:w-[58rem]" />
+      <div className="absolute left-1/2 top-1/2 h-[32rem] w-[32rem] -translate-x-1/2 -translate-y-1/2 rounded-full border border-[#f6a4b7]/65 dark:border-neutral-800 sm:h-[44rem] sm:w-[44rem]" />
+      <div className="absolute left-1/2 top-1/2 h-[23rem] w-[23rem] -translate-x-1/2 -translate-y-1/2 rounded-full border border-[#f68fa8]/70 dark:border-rose-950/80 sm:h-[32rem] sm:w-[32rem]" />
+      <div className="absolute left-1/2 top-1/2 h-[15rem] w-[15rem] -translate-x-1/2 -translate-y-1/2 rounded-full border border-[#f77c98]/75 dark:border-rose-900/70 sm:h-[22rem] sm:w-[22rem]" />
       <span className="absolute left-[13%] top-[17%] h-3.5 w-3.5 rounded-full bg-[#f53d5d]" />
       <span className="absolute right-[10%] top-[25%] h-5 w-5 rounded-full bg-[#f4657d]" />
       <span className="absolute bottom-[29%] right-[14%] h-3 w-3 rounded-full bg-[#f53d5d]" />
@@ -59,20 +60,30 @@ function PhonePreview() {
 
 export default function Home() {
   return (
-    <main className="relative h-[100dvh] w-full overflow-hidden bg-[#fff8fa] text-[#3d1a27]">
+    <main className="relative h-[100dvh] w-full overflow-hidden bg-[#fff8fa] text-[#3d1a27] dark:bg-black dark:text-white">
       <BackgroundRings />
 
-      <section className="relative z-10 mx-auto flex h-full w-full max-w-[90rem] items-center overflow-hidden px-6 py-6 sm:px-12 sm:py-8 lg:px-20 lg:py-10">
+      <header className="relative z-20 mx-auto flex w-full max-w-[90rem] items-center justify-between px-6 pt-4 sm:px-12 lg:px-20">
+        <Link
+          href="/help"
+          className="text-xs font-semibold text-[#795965] hover:text-[#E1193E] dark:text-zinc-400 dark:hover:text-white sm:text-sm"
+        >
+          Support &amp; FAQ
+        </Link>
+        <ThemeToggle />
+      </header>
+
+      <section className="relative z-10 mx-auto flex h-[calc(100dvh-3.5rem)] w-full max-w-[90rem] items-center overflow-hidden px-6 py-4 sm:px-12 sm:py-6 lg:px-20 lg:py-8">
         <div className="grid w-full min-w-0 items-center gap-8 lg:grid-cols-[1fr_0.95fr] lg:gap-16">
           <div className="flex flex-col items-center text-center py-5 lg:items-start lg:text-left">
             <BrandLogo className="w-48 sm:w-56 lg:w-44" />
 
             <div className="mt-6 sm:mt-8 lg:mt-10">
               <h1 className="max-w-[35rem] text-3xl font-black leading-[0.98] tracking-[-0.04em] sm:text-6xl lg:text-[4.4rem]">
-                <span className="block text-[#351923]">Pay online.</span>
+                <span className="block text-[#351923] dark:text-white">Pay online.</span>
                 <span className="block text-[#f43c5d]">Collect with proof.</span>
               </h1>
-              <p className="mt-4 text-base text-[#795965] sm:mt-6 sm:text-xl">
+              <p className="mt-4 text-base text-[#795965] dark:text-zinc-400 sm:mt-6 sm:text-xl">
                 Buy, track and collect your course manuals securely.
               </p>
             </div>
@@ -86,12 +97,12 @@ export default function Home() {
               </Link>
               <Link
                 href="/signup"
-                className="inline-flex h-14 flex-1 items-center justify-center rounded-md border-[3px] border-[#765963] bg-transparent text-xl font-black text-[#371a26] transition hover:bg-white/60 sm:h-16"
+                className="inline-flex h-14 flex-1 items-center justify-center rounded-md border-[3px] border-[#765963] bg-transparent text-xl font-black text-[#371a26] transition hover:bg-white/60 dark:border-neutral-700 dark:text-white dark:hover:bg-neutral-900 sm:h-16"
               >
                 Sign up
               </Link>
             </div>
-            <div className="mt-6 flex flex-wrap items-center gap-x-5 gap-y-2 text-xs font-medium text-[#381E25]/80 sm:text-sm">
+            <div className="mt-6 flex flex-wrap items-center gap-x-5 gap-y-2 text-xs font-medium text-[#381E25]/80 dark:text-zinc-400 sm:text-sm">
               <Link href="/help" className="underline-offset-4 hover:text-[#E1193E] hover:underline">
                 FAQ &amp; Feedback
               </Link>

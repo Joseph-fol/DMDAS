@@ -116,7 +116,7 @@ export default function StudentDashboardLayout({ children }: { children: ReactNo
 
   if (!isAuthorized) {
     return (
-      <div className="flex min-h-screen items-center justify-center bg-[#F8FAFC] text-slate-600">
+      <div className="flex min-h-screen items-center justify-center bg-[#F8FAFC] text-slate-600 dark:bg-black dark:text-zinc-400">
         <div className="text-center">
           <div className="mx-auto mb-3 h-7 w-7 animate-spin rounded-full border-2 border-[#EC003F] border-t-transparent" />
           <p className="text-xs font-medium">Verifying student access...</p>
@@ -126,7 +126,7 @@ export default function StudentDashboardLayout({ children }: { children: ReactNo
   }
 
   return (
-    <div className={`min-h-screen bg-[#F8FAFC] text-slate-900 lg:grid ${isSidebarCollapsed ? "lg:grid-cols-[5rem_minmax(0,1fr)]" : "lg:grid-cols-[16rem_minmax(0,1fr)]"} transition-[grid-template-columns] duration-300`}>
+    <div className={`min-h-screen bg-[#F8FAFC] text-slate-900 dark:bg-black dark:text-white lg:grid ${isSidebarCollapsed ? "lg:grid-cols-[5rem_minmax(0,1fr)]" : "lg:grid-cols-[16rem_minmax(0,1fr)]"} transition-[grid-template-columns] duration-300`}>
       <div className="hidden lg:block lg:sticky lg:top-0 lg:h-screen">
         <DashboardSidebar
           isSidebarOpen={isSidebarOpen}
@@ -143,7 +143,7 @@ export default function StudentDashboardLayout({ children }: { children: ReactNo
         <div className={`fixed inset-0 z-40 lg:hidden ${isSidebarOpen ? "block" : "hidden"}`}>
           {/* Overlay */}
           <div
-            className="absolute inset-0 bg-slate-900/50 backdrop-blur-sm"
+            className="absolute inset-0 bg-slate-900/50 dark:bg-black/75 backdrop-blur-sm"
             onClick={() => setIsSidebarOpen(false)}
             aria-hidden="true"
           />

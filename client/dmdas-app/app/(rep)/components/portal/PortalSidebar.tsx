@@ -44,7 +44,7 @@ export default function PortalSidebar({ onCloseMobile }: PortalSidebarProps) {
 
   return (
     <aside
-      className={`bg-white border-r border-slate-100 flex flex-col justify-between transition-all duration-300 h-screen sticky top-0 z-30 ${
+      className={`bg-white dark:bg-neutral-950 border-r border-slate-100 dark:border-neutral-800 flex flex-col justify-between transition-all duration-300 h-screen sticky top-0 z-30 ${
         collapsed ? 'w-20' : 'w-64'
       }`}
     >
@@ -68,10 +68,10 @@ export default function PortalSidebar({ onCloseMobile }: PortalSidebarProps) {
 
             {!collapsed && (
               <div className="flex flex-col min-w-0">
-                <span className="font-bold text-slate-800 text-md tracking-tight leading-none">
+                <span className="font-bold text-slate-800 dark:text-white text-md tracking-tight leading-none">
                   DMDAS
                 </span>
-                <span className="text-[10px] text-slate-400 font-medium leading-none mt-1">
+                <span className="text-[10px] text-slate-400 dark:text-zinc-400 font-medium leading-none mt-1">
                   REP PORTAL
                 </span>
               </div>
@@ -81,7 +81,7 @@ export default function PortalSidebar({ onCloseMobile }: PortalSidebarProps) {
           <button
             onClick={toggleCollapsed}
             aria-label="Toggle sidebar collapse"
-            className="hidden md:flex w-6 h-6 items-center justify-center rounded-lg bg-slate-50 hover:bg-slate-100 text-slate-400 hover:text-slate-600 transition-colors"
+            className="hidden md:flex w-6 h-6 items-center justify-center rounded-lg bg-slate-50 hover:bg-slate-100 text-slate-400 hover:text-slate-600 dark:bg-neutral-900 dark:hover:bg-neutral-800 dark:text-zinc-400 dark:hover:text-white transition-colors"
           >
             {collapsed ? (
               <ChevronRight className="w-3.5 h-3.5" />
@@ -108,14 +108,14 @@ export default function PortalSidebar({ onCloseMobile }: PortalSidebarProps) {
                 title={collapsed ? item.name : undefined}
                 className={`group flex items-center justify-between px-3.5 py-2.5 rounded-xl text-sm font-medium transition-all ${
                   isActive
-                    ? 'bg-[#FFF0F3] text-[#E1193E] font-semibold'
-                    : 'text-[#64748B] hover:text-[#1E293B] hover:bg-slate-50'
+                    ? 'bg-[#FFF0F3] text-[#E1193E] font-semibold dark:bg-[#E1193E]/15 dark:text-[#ff4d6d]'
+                    : 'text-[#64748B] hover:text-[#1E293B] hover:bg-slate-50 dark:text-zinc-400 dark:hover:text-white dark:hover:bg-neutral-900'
                 }`}
               >
                 <div className="flex items-center gap-3 min-w-0">
                   <Icon
                     className={`w-4 h-4 shrink-0 transition-colors ${
-                      isActive ? 'text-[#E1193E]' : 'text-[#64748B] group-hover:text-[#1E293B]'
+                      isActive ? 'text-[#E1193E] dark:text-[#ff4d6d]' : 'text-[#64748B] group-hover:text-[#1E293B] dark:text-zinc-400 dark:group-hover:text-white'
                     }`}
                   />
                   {!collapsed && <span className="truncate">{item.name}</span>}
@@ -136,9 +136,9 @@ export default function PortalSidebar({ onCloseMobile }: PortalSidebarProps) {
       <div className="p-4 space-y-4">
         {/* Need Help Card */}
         {!collapsed && (
-          <div className="bg-[#F8FAFC] border border-slate-100 rounded-2xl p-3.5">
-            <h4 className="text-xs font-semibold text-slate-800">Need Help?</h4>
-            <p className="text-[11px] text-slate-500 mt-0.5 leading-snug">
+          <div className="bg-[#F8FAFC] border border-slate-100 dark:bg-neutral-900 dark:border-neutral-800 rounded-2xl p-3.5">
+            <h4 className="text-xs font-semibold text-slate-800 dark:text-white">Need Help?</h4>
+            <p className="text-[11px] text-slate-500 dark:text-zinc-400 mt-0.5 leading-snug">
               Contact support for assistance
             </p>
             <a

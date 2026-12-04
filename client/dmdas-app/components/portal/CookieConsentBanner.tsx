@@ -99,15 +99,15 @@ export default function CookieConsentBanner() {
         isVisible ? "translate-y-0" : "translate-y-full"
       }`}
     >
-      <div className="pointer-events-auto mx-auto max-w-4xl rounded-2xl border border-slate-200 bg-white/95 backdrop-blur-md p-4 sm:p-5 shadow-2xl">
+      <div className="pointer-events-auto mx-auto max-w-4xl rounded-2xl border border-slate-200 bg-white/95 backdrop-blur-md p-4 sm:p-5 shadow-2xl dark:border-neutral-800 dark:bg-neutral-950/95">
         <div className="flex flex-col gap-4 md:flex-row md:items-center md:justify-between">
           <div className="flex items-start gap-3">
-            <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-[#FFF0F3] text-[#E1193E]">
+            <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-[#FFF0F3] text-[#E1193E] dark:bg-[#E1193E]/15">
               <Cookie className="h-5 w-5" aria-hidden="true" />
             </div>
 
-            <div className="space-y-1 text-xs leading-relaxed text-slate-600">
-              <div className="flex items-center gap-1.5 text-sm font-bold text-slate-900">
+            <div className="space-y-1 text-xs leading-relaxed text-slate-600 dark:text-zinc-400">
+              <div className="flex items-center gap-1.5 text-sm font-bold text-slate-900 dark:text-white">
                 <span>Cookie &amp; Storage Preferences</span>
                 <ShieldCheck className="h-4 w-4 text-emerald-600" aria-hidden="true" />
               </div>

@@ -267,7 +267,7 @@ export default function InstallPrompt() {
     <aside
       role="region"
       aria-label="Install DMDAS app"
-      className={`fixed inset-x-3 sm:inset-x-auto sm:right-4 z-50 sm:w-[calc(100vw-2rem)] sm:max-w-sm rounded-2xl border border-slate-200 bg-white p-4 shadow-2xl transition-all duration-300 ease-out motion-reduce:transition-none ${cookieBannerActive
+      className={`fixed inset-x-3 sm:inset-x-auto sm:right-4 z-50 sm:w-[calc(100vw-2rem)] sm:max-w-sm rounded-2xl border border-slate-200 bg-white p-4 shadow-2xl dark:border-neutral-800 dark:bg-neutral-950 transition-all duration-300 ease-out motion-reduce:transition-none ${cookieBannerActive
           ? "bottom-44 sm:bottom-28"
           : "bottom-3 sm:bottom-4"
         } ${isVisible
@@ -276,17 +276,17 @@ export default function InstallPrompt() {
         }`}
     >
       <div className="flex items-start gap-3">
-        <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-[#FFF0F3] text-[#E1193E]">
+        <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-[#FFF0F3] text-[#E1193E] dark:bg-[#E1193E]/15">
           <Download className="h-5 w-5" aria-hidden="true" />
         </div>
 
         <div className="min-w-0 flex-1">
           <div className="flex items-start justify-between gap-2">
             <div>
-              <h2 className="text-sm font-bold text-slate-900">
+              <h2 className="text-sm font-bold text-slate-900 dark:text-white">
                 Install DMDAS App
               </h2>
-              <p className="mt-1 text-xs leading-relaxed text-slate-600">
+              <p className="mt-1 text-xs leading-relaxed text-slate-600 dark:text-zinc-400">
                 {isInstallable
                   ? "Download and install DMDAS on your phone for offline receipts, QR codes, and alerts."
                   : "Install DMDAS as a standalone app on your iPhone using Safari's Share menu."}

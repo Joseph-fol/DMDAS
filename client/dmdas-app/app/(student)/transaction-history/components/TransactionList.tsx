@@ -142,9 +142,9 @@ export default function TransactionList({
                   <h4 className="text-[11px] font-bold uppercase tracking-wider text-slate-400">
                     Pickup QR &amp; Keycode
                   </h4>
-                  <div className="flex flex-col items-center justify-center gap-3 rounded-xl border border-rose-100 bg-rose-50/70 px-4 py-4">
+                  <div className="flex flex-col items-center justify-center gap-3 rounded-xl border border-rose-100 bg-rose-50/70 dark:border-neutral-800 dark:bg-neutral-900 px-4 py-4">
                     {tx.keyCode && (
-                      <div className="inline-flex items-center justify-center rounded-xl border border-slate-200 bg-white p-2.5 shadow-xs">
+                      <div className="dmdas-qr-box inline-flex items-center justify-center rounded-xl border border-slate-200 bg-white dark:bg-white p-3 shadow-xs">
                         <QRCodeSVG
                           value={tx.keyCode}
                           size={160}

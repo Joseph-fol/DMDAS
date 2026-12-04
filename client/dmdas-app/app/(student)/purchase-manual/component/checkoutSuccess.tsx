@@ -312,14 +312,14 @@ function VerifyCheckoutContent() {
             </div>
           </div>
 
-          <div className="mt-5 rounded-[12px] border border-[#dfe6ee] bg-white px-5 py-6 text-center shadow-[0_1px_2px_rgba(15,23,42,0.05)]">
-            <div className="flex items-center justify-center gap-2 text-[11px] font-bold uppercase tracking-[0.12em] text-[#596f89]">
+          <div className="mt-5 rounded-[12px] border border-[#dfe6ee] dark:border-neutral-800 bg-white dark:bg-neutral-950 px-5 py-6 text-center shadow-[0_1px_2px_rgba(15,23,42,0.05)]">
+            <div className="flex items-center justify-center gap-2 text-[11px] font-bold uppercase tracking-[0.12em] text-[#596f89] dark:text-zinc-400">
               <KeyRound className="h-3.5 w-3.5" />
               <span>Your Pickup QR &amp; Keycode</span>
             </div>
 
             {details.keycode && (
-              <div className="mt-4 inline-flex items-center justify-center rounded-2xl border border-slate-200 bg-white p-3 shadow-xs">
+              <div className="dmdas-qr-box mt-4 inline-flex items-center justify-center rounded-xl border border-slate-200 bg-white dark:bg-white p-3 shadow-xs">
                 <QRCodeSVG
                   value={details.keycode}
                   size={160}

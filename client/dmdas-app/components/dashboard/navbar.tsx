@@ -8,6 +8,7 @@ import {
   StudentNotification,
 } from "../../app/lib/notifications";
 import axios from "axios";
+import ThemeToggle from "../portal/ThemeToggle";
 
 type StudentProfile = {
   firstName: string;
@@ -79,29 +80,31 @@ export default function DashboardNavbar({ isSidebarOpen, setIsSidebarOpen }: Das
   const unreadCount = notifications.filter((notification) => !notification.read).length;
 
   return (
-    <header className="sticky top-0 z-20 border-b border-slate-200/80 bg-white/95 px-4 py-3 backdrop-blur sm:px-6 lg:px-8">
+    <header className="sticky top-0 z-20 border-b border-slate-200/80 bg-white/95 px-4 py-3 backdrop-blur dark:border-neutral-800 dark:bg-neutral-950/95 sm:px-6 lg:px-8">
       <div className="flex w-full items-center justify-between gap-3">
         <div className="flex items-center gap-3">
           <button
             type="button"
             aria-label="Open navigation menu"
-            className="inline-flex h-8 w-8 items-center justify-center rounded-md border border-transparent bg-white text-slate-600 transition hover:border-slate-200 hover:bg-slate-50 lg:hidden"
+            className="inline-flex h-8 w-8 items-center justify-center rounded-md border border-transparent bg-white text-slate-600 transition hover:border-slate-200 hover:bg-slate-50 dark:bg-neutral-900 dark:text-zinc-300 dark:hover:border-neutral-700 dark:hover:bg-neutral-800 lg:hidden"
             onClick={() => setIsSidebarOpen(!isSidebarOpen)}
           >
             <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" className="h-4 w-4" aria-hidden="true"><path d="M4 7h16" /><path d="M4 12h16" /><path d="M4 17h10" /></svg>
           </button>
 
-          <h2 className="text-sm font-semibold text-slate-800 sm:text-base">{title}</h2>
+          <h2 className="text-sm font-semibold text-slate-800 dark:text-white sm:text-base">{title}</h2>
         </div>
 
-        <div className="flex min-w-0 items-center gap-2 sm:gap-4">
+        <div className="flex min-w-0 items-center gap-2 sm:gap-3">
+          <ThemeToggle compact />
+
           <div className="relative">
             <button
               type="button"
               aria-label="Notifications"
               aria-expanded={isNotificationsOpen}
               onClick={() => setIsNotificationsOpen((open) => !open)}
-              className="relative inline-flex h-8 w-8 items-center justify-center rounded-full border border-slate-200 bg-white text-slate-600 transition hover:border-slate-300 hover:bg-slate-50"
+              className="relative inline-flex h-8 w-8 items-center justify-center rounded-full border border-slate-200 bg-white text-slate-600 transition hover:border-slate-300 hover:bg-slate-50 dark:border-neutral-800 dark:bg-neutral-900 dark:text-zinc-300 dark:hover:bg-neutral-800"
             >
             <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" className="h-4 w-4" aria-hidden="true">
               <path d="M15 17h5l-1.4-1.4a2 2 0 0 1-.6-1.4V11a6 6 0 0 0-12 0v3.2a2 2 0 0 1-.6 1.4L4 17h5" />
@@ -115,7 +118,7 @@ export default function DashboardNavbar({ isSidebarOpen, setIsSidebarOpen }: Das
             </button>
 
             {isNotificationsOpen && (
-              <div className="fixed inset-x-2 top-[4.5rem] z-30 overflow-hidden rounded-xl border border-slate-200 bg-white shadow-xl sm:absolute sm:inset-x-auto sm:right-0 sm:top-11 sm:w-96 sm:max-w-[calc(100vw-2rem)]">
+              <div className="fixed inset-x-2 top-[4.5rem] z-30 overflow-hidden rounded-xl border border-slate-200 bg-white shadow-xl dark:border-neutral-800 dark:bg-neutral-950 sm:absolute sm:inset-x-auto sm:right-0 sm:top-11 sm:w-96 sm:max-w-[calc(100vw-2rem)]">
                 <div className="flex items-center justify-between border-b border-slate-100 px-4 py-3">
                   <h3 className="text-sm font-semibold text-slate-900">Notifications</h3>
                   <span className="text-xs text-slate-400">{unreadCount} unread</span>
@@ -150,7 +153,7 @@ export default function DashboardNavbar({ isSidebarOpen, setIsSidebarOpen }: Das
             <button
               type="button"
               onClick={() => setIsProfileOpen((open) => !open)}
-              className="flex items-center gap-2 rounded-xl p-1 transition hover:bg-slate-50"
+              className="flex items-center gap-2 rounded-xl p-1 transition hover:bg-slate-50 dark:hover:bg-neutral-900"
               aria-haspopup="menu"
               aria-expanded={isProfileOpen}
             >
@@ -158,8 +161,8 @@ export default function DashboardNavbar({ isSidebarOpen, setIsSidebarOpen }: Das
                 {initials}
               </div>
               <div className="min-w-0 hidden flex-col leading-tight sm:flex">
-                <span suppressHydrationWarning className="text-sm font-semibold">{profile.firstName}</span>
-                <span suppressHydrationWarning className="text-xs text-slate-500">{profile.role}</span>
+                <span suppressHydrationWarning className="text-sm font-semibold dark:text-white">{profile.firstName}</span>
+                <span suppressHydrationWarning className="text-xs text-slate-500 dark:text-zinc-400">{profile.role}</span>
               </div>
               <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" className="hidden h-3.5 w-3.5 text-slate-400 sm:block" aria-hidden="true">
                 <path d="m7 10 5 5 5-5" />
@@ -167,12 +170,12 @@ export default function DashboardNavbar({ isSidebarOpen, setIsSidebarOpen }: Das
             </button>
 
             {isProfileOpen && (
-              <div role="menu" className="absolute right-0 top-full mt-2 w-48 overflow-hidden rounded-xl border border-slate-200 bg-white py-1.5 shadow-xl">
+              <div role="menu" className="absolute right-0 top-full mt-2 w-48 overflow-hidden rounded-xl border border-slate-200 bg-white py-1.5 shadow-xl dark:border-neutral-800 dark:bg-neutral-950">
                 <Link
                   role="menuitem"
                   href="/my-profile-settings"
                   onClick={() => setIsProfileOpen(false)}
-                  className="flex items-center gap-2.5 px-4 py-2.5 text-sm font-semibold text-slate-700 transition hover:bg-slate-50"
+                  className="flex items-center gap-2.5 px-4 py-2.5 text-sm font-semibold text-slate-700 transition hover:bg-slate-50 dark:text-zinc-200 dark:hover:bg-neutral-900"
                 >
                   <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" className="h-4 w-4" aria-hidden="true">
                     <circle cx="12" cy="8" r="3" />

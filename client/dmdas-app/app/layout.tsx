@@ -6,6 +6,7 @@ import InstallPrompt from "./components/portal/InstallPrompt";
 import ServiceWorkerRegistration from "./components/portal/ServiceWorkerRegistration";
 import CookieConsentBanner from "@/components/portal/CookieConsentBanner";
 import DmdasAiAssistant from "@/components/DmdasAiAssistant";
+import { ThemeProvider } from "@/components/providers/ThemeProvider";
 import { AuthProvider } from "./context/AuthContext";
 
 export const viewport: Viewport = {
@@ -62,22 +63,24 @@ export default function RootLayout({
   children: React.ReactNode;
 }>) {
   return (
-    <html lang="en" className={satoshi.className}>
+    <html lang="en" className={satoshi.className} suppressHydrationWarning>
       <head>
         <meta name="apple-mobile-web-app-capable" content="yes" />
         <script
           dangerouslySetInnerHTML={{ __html: BEFORE_INSTALL_PROMPT_CAPTURE_SCRIPT }}
         />
       </head>
-      <body>
-        <AuthProvider>
-          {children}
-          <ServiceWorkerRegistration />
-          <InstallPrompt />
-          <CookieConsentBanner />
-          <DmdasAiAssistant />
-          <NextTopLoader color="#EC003F" showSpinner={false} height={3} />
-        </AuthProvider>
+      <body className="bg-white text-slate-900 dark:bg-black dark:text-white antialiased transition-colors duration-200">
+        <ThemeProvider>
+          <AuthProvider>
+            {children}
+            <ServiceWorkerRegistration />
+            <InstallPrompt />
+            <CookieConsentBanner />
+            <DmdasAiAssistant />
+            <NextTopLoader color="#EC003F" showSpinner={false} height={3} />
+          </AuthProvider>
+        </ThemeProvider>
       </body>
     </html>
   );

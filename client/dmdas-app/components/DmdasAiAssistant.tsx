@@ -292,7 +292,7 @@ export default function DmdasAiAssistant() {
           role="dialog"
           aria-modal="false"
           aria-labelledby={titleId}
-          className="fixed bottom-44 right-4 sm:bottom-40 sm:right-6 z-40 flex h-[min(30rem,calc(100dvh-13rem))] w-[calc(100vw-2rem)] max-w-sm flex-col overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-2xl"
+          className="fixed bottom-44 right-4 sm:bottom-40 sm:right-6 z-40 flex h-[min(30rem,calc(100dvh-13rem))] w-[calc(100vw-2rem)] max-w-sm flex-col overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-2xl dark:border-neutral-800 dark:bg-neutral-950"
         >
           <header className="flex items-center justify-between border-b border-slate-100 bg-gradient-to-r from-[#E1193E] to-[#B81131] px-4 py-3 text-white">
             <div className="flex items-center gap-2.5">

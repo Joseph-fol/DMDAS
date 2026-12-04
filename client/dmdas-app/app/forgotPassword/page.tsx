@@ -7,6 +7,7 @@ import * as Yup from "yup";
 import { useRouter } from "next/navigation";
 import Link from "next/link";
 import { apiUrl } from "../lib/apiUrl";
+import ThemeToggle from "@/components/portal/ThemeToggle";
 
 type ForgotPinValues = {
   email: string;
@@ -179,15 +180,18 @@ export default function ForgotPassword() {
   };
 
   return (
-    <main className="min-h-screen bg-[#fdf8f9] text-[#081124]">
+    <main className="min-h-screen bg-[#fdf8f9] text-[#081124] dark:bg-black dark:text-white">
       <div className="grid min-h-screen lg:grid-cols-[1.05fr_0.95fr]">
         <section className="flex items-center justify-center px-5 py-10 sm:px-8 lg:px-12">
-          <div className="w-full max-w-140 rounded-xl bg-white/90 p-7 ring-1 ring-slate-200/70">
+          <div className="w-full max-w-140 rounded-xl bg-white/90 p-7 ring-1 ring-slate-200/70 dark:bg-neutral-950 dark:ring-neutral-800">
             <div className="mb-8">
-              <h2 className="text-3xl font-extrabold tracking-tight text-[#0b1324]">
-                Forgot Pin
-              </h2>
-              <p className="mt-2 text-sm text-[#5d7597]">
+              <div className="flex items-start justify-between gap-3">
+                <h2 className="text-3xl font-extrabold tracking-tight text-[#0b1324] dark:text-white">
+                  Forgot Pin
+                </h2>
+                <ThemeToggle compact />
+              </div>
+              <p className="mt-2 text-sm text-[#5d7597] dark:text-zinc-400">
                 Enter your credentials here to continue.
               </p>
             </div>

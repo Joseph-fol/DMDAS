@@ -9,6 +9,7 @@ import { useRouter } from "next/navigation";
 import { apiUrl } from "../lib/apiUrl";
 import { resolvePostAuthRedirect, useAuth } from "../context/AuthContext";
 import type { AuthUser, UserRole } from "../(rep)/types/portal";
+import ThemeToggle from "@/components/portal/ThemeToggle";
 
 type SigninValues = {
   matricNumber: string;
@@ -162,9 +163,9 @@ export default function Signin() {
   };
 
   return (
-    <main className="min-h-[100dvh] w-full overflow-x-hidden bg-[#fdf8f9] text-[#081124]">
+    <main className="min-h-[100dvh] w-full overflow-x-hidden bg-[#fdf8f9] text-[#081124] dark:bg-black dark:text-white">
       <div className="grid min-h-[100dvh] w-full lg:grid-cols-[1.05fr_0.95fr]">
-        <section className="relative isolate hidden overflow-hidden border-r border-slate-200/70 bg-[#fde7ed] px-10 py-12 lg:flex lg:flex-col lg:justify-center">
+        <section className="relative isolate hidden overflow-hidden border-r border-slate-200/70 bg-[#fde7ed] px-10 py-12 dark:border-neutral-800 dark:bg-neutral-950 lg:flex lg:flex-col lg:justify-center">
           <div className="absolute inset-0">
             <div className="absolute left-[-10%] top-[8%] h-288 w-6xl rounded-full border border-[#381E25]" />
             <div className="absolute left-[6%] top-[18%] h-216 w-216 rounded-full border border-[#c5a7af]" />
@@ -191,22 +192,25 @@ export default function Signin() {
               </div>
             </Link>
 
-            <h1 className="text-4xl font-black tracking-tight text-[#381E25] lg:text-5xl">
+            <h1 className="text-4xl font-black tracking-tight text-[#381E25] dark:text-white lg:text-5xl">
               Signin to DMDAS
             </h1>
-            <p className="mx-auto mt-6 max-w-md text-lg leading-8 text-slate-900">
+            <p className="mx-auto mt-6 max-w-md text-lg leading-8 text-slate-900 dark:text-zinc-400">
               Secure campus gateway for academic resources.
             </p>
           </div>
         </section>
 
         <section className="flex min-w-0 items-center justify-center px-3 py-6 sm:px-8 sm:py-10 lg:px-12">
-          <div className="w-full max-w-140 rounded-xl bg-white/90 p-4 ring-1 ring-slate-200/70 sm:p-7">
+          <div className="w-full max-w-140 rounded-xl bg-white/90 p-4 ring-1 ring-slate-200/70 dark:bg-neutral-950 dark:ring-neutral-800 sm:p-7">
             <div className="mb-8">
-              <h2 className="text-2xl font-extrabold tracking-tight text-[#0b1324] sm:text-3xl">
-                Access Portal
-              </h2>
-              <p className="mt-2 text-sm text-[#5d7597]">
+              <div className="flex items-start justify-between gap-3">
+                <h2 className="text-2xl font-extrabold tracking-tight text-[#0b1324] dark:text-white sm:text-3xl">
+                  Access Portal
+                </h2>
+                <ThemeToggle compact />
+              </div>
+              <p className="mt-2 text-sm text-[#5d7597] dark:text-zinc-400">
                 Enter your credentials to continue.
               </p>
 

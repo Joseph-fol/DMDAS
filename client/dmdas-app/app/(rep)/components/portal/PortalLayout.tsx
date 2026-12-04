@@ -36,7 +36,7 @@ export default function PortalLayout({ children }: { children: React.ReactNode }
 
   return (
     <ToastProvider>
-      <div className="min-h-screen bg-[#F8FAFC] flex text-slate-800 font-sans antialiased selection:bg-red-100 selection:text-[#E1193E]">
+      <div className="min-h-screen bg-[#F8FAFC] dark:bg-black flex text-slate-800 dark:text-white font-sans antialiased selection:bg-red-100 selection:text-[#E1193E]">
         {/* Desktop Sidebar */}
         <div className="hidden md:block shrink-0">
           <PortalSidebar />
@@ -47,11 +47,11 @@ export default function PortalLayout({ children }: { children: React.ReactNode }
           <div className="fixed inset-0 z-50 md:hidden flex">
             {/* Backdrop */}
             <div
-              className="fixed inset-0 bg-slate-900/50 backdrop-blur-xs transition-opacity"
+              className="fixed inset-0 bg-slate-900/50 dark:bg-black/75 backdrop-blur-xs transition-opacity"
               onClick={() => setMobileMenuOpen(false)}
             />
             {/* Sidebar content */}
-            <div className="relative z-10 w-72 max-w-xs h-full bg-white shadow-2xl flex flex-col">
+            <div className="relative z-10 w-72 max-w-xs h-full bg-white dark:bg-neutral-950 shadow-2xl flex flex-col">
               <PortalSidebar onCloseMobile={() => setMobileMenuOpen(false)} />
             </div>
           </div>

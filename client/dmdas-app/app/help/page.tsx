@@ -17,6 +17,7 @@ import {
 } from "lucide-react";
 import { apiUrl } from "@/app/lib/apiUrl";
 import { resolvePostAuthRedirect, useAuth } from "@/app/context/AuthContext";
+import ThemeToggle from "@/components/portal/ThemeToggle";
 
 interface FaqItem {
   id: string;
@@ -31,7 +32,7 @@ const FAQ_ITEMS: FaqItem[] = [
     audience: "Student",
     question: "How do I purchase a course manual and retrieve my collection keycode?",
     answer:
-      "Sign in to your Student Dashboard, open Purchase Manual, select your active course manual, and complete payment cleanly via Interswitch Web Checkout. Once your payment succeeds, DMDAS immediately generates a unique keycode (in DM-XXXX format) inside My Manuals, Payments, and your receipt confirmation. Present this keycode to your Course Rep during manual distribution.",
+      "Sign in to your Student Dashboard, open Purchase Manual, select your active course manual, and complete payment cleanly via Squad Web Checkout. Once your payment succeeds, DMDAS immediately generates a unique keycode (in DM-XXXX format) inside My Manuals, Payments, and your receipt confirmation. Present this keycode to your Course Rep during manual distribution.",
   },
   {
     id: "identity-verification",
@@ -52,9 +53,9 @@ const FAQ_ITEMS: FaqItem[] = [
   {
     id: "payments-settlement",
     audience: "All Users",
-    question: "How do Interswitch payments and Course Rep settlements work?",
+    question: "How do Squad payments and Course Rep settlements work?",
     answer:
-      "Students pay the displayed course manual fee plus gateway charges directly through Interswitch Web Checkout. Course Reps configure their bank account under Settlement & Payout, track verified sales per manual, and receive payouts according to their institutional settlement schedule.",
+      "Students pay the displayed course manual fee plus gateway charges directly through Squad Web Checkout. Course Reps configure their bank account under Settlement & Payout, track verified sales per manual, and receive payouts according to their institutional settlement schedule.",
   },
   {
     id: "pwa-install",
@@ -128,7 +129,7 @@ export default function HelpAndFeedbackPage() {
 
       setSuccessMsg(
         res.data?.message ||
-          "Thank you! Your feedback has been received and forwarded to our support team."
+        "Thank you! Your feedback has been received and forwarded to our support team."
       );
       setMessage("");
     } catch (err) {
@@ -163,13 +164,16 @@ export default function HelpAndFeedbackPage() {
             </div>
           </Link>
 
-          <Link
-            href={backHref}
-            className="inline-flex items-center gap-1.5 rounded-xl border border-slate-200 bg-white px-3.5 py-2 text-xs font-semibold text-slate-700 shadow-2xs transition hover:bg-slate-50"
-          >
-            <ArrowLeft className="h-3.5 w-3.5" aria-hidden="true" />
-            {backLabel}
-          </Link>
+          <div className="flex items-center gap-2.5">
+            <ThemeToggle compact />
+            <Link
+              href={backHref}
+              className="inline-flex items-center gap-1.5 rounded-xl border border-slate-200 bg-white px-3.5 py-2 text-xs font-semibold text-slate-700 shadow-2xs transition hover:bg-slate-50 dark:border-neutral-800 dark:bg-neutral-950 dark:text-zinc-200 dark:hover:bg-neutral-900"
+            >
+              <ArrowLeft className="h-3.5 w-3.5" aria-hidden="true" />
+              {backLabel}
+            </Link>
+          </div>
         </header>
 
         <section className="mb-8 rounded-3xl border border-[#E1193E]/15 bg-gradient-to-br from-[#381E25] via-[#4B232D] to-[#261217] p-6 text-white shadow-lg sm:p-8">
@@ -182,7 +186,7 @@ export default function HelpAndFeedbackPage() {
           </h1>
           <p className="mt-2 max-w-2xl text-sm leading-relaxed text-rose-100/90">
             Find quick answers on manual orders, keycode collection, account
-            verification, Interswitch payouts, and mobile installation—or send
+            verification, Squad payouts, and mobile installation—or send
             feedback straight to the DMDAS team.
           </p>
         </section>
@@ -229,9 +233,8 @@ export default function HelpAndFeedbackPage() {
                       </p>
                     </div>
                     <ChevronDown
-                      className={`mt-1 h-4 w-4 shrink-0 text-slate-500 transition-transform duration-200 ${
-                        isOpen ? "rotate-180 text-[#E1193E]" : ""
-                      }`}
+                      className={`mt-1 h-4 w-4 shrink-0 text-slate-500 transition-transform duration-200 ${isOpen ? "rotate-180 text-[#E1193E]" : ""
+                        }`}
                       aria-hidden="true"
                     />
                   </button>
