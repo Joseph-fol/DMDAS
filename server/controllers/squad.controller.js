@@ -237,12 +237,18 @@ const initializeTransaction = async (req, res) => {
       return res.status(400).json({ message: "Invalid manualId." });
     }
     if (!email || !normalizedMatricNumber) {
-      return res.status(400).json({ message: "Student payment details are incomplete." });
+      return res.status(400).json({ message: "Buyer payment details are incomplete." });
     }
 
     const manual = await Manual.findById(manualId);
     if (!manual) {
       throw createHttpError("Manual not found.", 404);
+    }
+    if (String(manual.addedBy?._id || manual.addedBy) === String(req.user._id)) {
+      throw createHttpError(
+        "You cannot purchase a manual that you listed yourself.",
+        400,
+      );
     }
     if (manual.isAvailable === false) {
       throw createHttpError("This manual is currently unavailable for purchase.", 400);

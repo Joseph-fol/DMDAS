@@ -242,13 +242,20 @@ All routes are mounted under `/api` in `server/index.js`.
 
 | Method | Route | Purpose |
 | --- | --- | --- |
-| POST | `/api/transaction/initiate` | Initialize a Squad checkout |
-| GET | `/api/transaction/verify/:transactionRef` | Verify and fulfill a Squad transaction |
-| GET | `/api/student/transactionHistory` | Get transaction history |
-| GET | `/api/student/purchasedManuals` | Get manuals already paid for |
+| POST | `/api/payments/squad/initiate` | Initialize verified student or representative Squad checkout |
+| GET | `/api/payments/squad/verify/:transactionRef` | Verify the authenticated buyer's Squad transaction |
+| POST | `/api/transaction/initiate` | Initialize a verified buyer's Interswitch checkout |
+| GET | `/api/transaction/verify/:transactionRef` | Verify and fulfill the authenticated buyer's transaction |
+| GET | `/api/student/transactionHistory` | Get the authenticated user's transaction history |
+| GET | `/api/student/purchasedManuals` | Get the authenticated user's purchased manuals and receipts |
 | POST | `/api/student/searchManuals` | Search manuals in the student’s context |
-| GET | `/api/student/availableManuals` | Get department-level manuals available for purchase |
+| GET | `/api/student/availableManuals` | Get student-scoped manuals or the representative purchase catalog |
 | POST | `/api/webhooks/squad` | Process signed Squad webhook events |
+
+Manual purchase endpoints require identity verification and reject attempts to
+purchase a manual listed by the authenticated buyer. Representatives see
+available listings from other reps and can retrieve only their own purchase
+history and receipts.
 
 ### 6.3 Representative routes (`server/routes/rep.route.js`)
 
@@ -418,6 +425,13 @@ Signed-in users are identified from their bearer token. Feedback is saved in
 MongoDB and, when Resend is configured, an email notification is sent to the
 configured feedback receiver.
 
+### 8.8 Representative purchases
+
+The rep portal includes separate **Buy Manuals** and **My Receipts** pages.
+Representatives can search and filter other reps' available listings, complete
+verified Squad checkout, and view their own payment status, collection status,
+QR codes, and keycodes without mixing purchases with manuals they sell.
+
 ---
 
 ## 9. Payment Integration
@@ -562,6 +576,12 @@ This site is used to market DMDAS publicly and may be deployed independently for
 - how it works
 - FAQ
 - contact
+
+### Representative portal (`client/dmdas-app/app/(rep)`)
+
+The Course Rep dashboard includes manual management, **Buy Manuals**, and
+**My Receipts** sections alongside student, settlement, history, and reporting
+tools.
 
 ---
 

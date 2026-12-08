@@ -99,11 +99,45 @@ const isStudent = (req, res, next) => {
     }
 }
 
+const isManualBuyer = (req, res, next) => {
+    if (
+        req.user &&
+        ["student", "rep", "super_rep", "superRep"].includes(req.user.role)
+    ) {
+        return next();
+    }
+
+    return res.status(403).json({
+        status: false,
+        message: "Only students and course representatives can purchase manuals.",
+    });
+};
+
+const requireIdentityVerification = (req, res, next) => {
+    const isVerified =
+        req.user?.isVerified === true ||
+        (req.user?.verificationStatus === "verified" &&
+            Boolean(req.user?.faceCaptureUrl));
+
+    if (!isVerified) {
+        return res.status(403).json({
+            success: false,
+            code: "IDENTITY_VERIFICATION_REQUIRED",
+            message:
+                "Complete identity verification before purchasing manuals.",
+        });
+    }
+
+    return next();
+};
+
 module.exports = {
     verifyToken,
     authMiddleware: verifyToken,
     isRep,
     isStudent,
+    isManualBuyer,
+    requireIdentityVerification,
     isSuperRepOrAdmin,
     isAdmin,
 };

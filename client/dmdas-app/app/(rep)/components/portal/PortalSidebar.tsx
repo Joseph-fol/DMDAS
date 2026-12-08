@@ -12,6 +12,8 @@ import {
   CreditCard,
   Clock,
   BarChart2,
+  ShoppingCart,
+  Receipt,
   ChevronLeft,
   ChevronRight,
   Settings,
@@ -26,6 +28,8 @@ interface PortalSidebarProps {
 const navItems = [
   { name: 'Dashboard', href: '/dashboard-rep', icon: Home },
   { name: 'Manuals', href: '/manuals', icon: BookOpen },
+  { name: 'Buy Manuals', href: '/buy-manuals', icon: ShoppingCart },
+  { name: 'My Receipts', href: '/my-receipts', icon: Receipt },
   { name: 'Students', href: '/students', icon: Users },
   { name: 'Keycode Verification', href: '/keycode-verification', icon: Package },
   { name: 'Messages', href: '/messages', icon: MessageSquare, badge: 2 },

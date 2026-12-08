@@ -283,6 +283,36 @@ const searchManual = async (req, res) => {
 
 const getDepartmentLevelManuals = async (req, res) => {
   try {
+    if (["rep", "super_rep", "superRep"].includes(req.user.role)) {
+      const purchasedTransactions = await Transaction.find({
+        student: req.user._id,
+        status: { $in: ["SUCCESS", "PAID"] },
+      })
+        .select("manual")
+        .lean();
+      const purchasedManualIds = purchasedTransactions.map(
+        (transaction) => transaction.manual,
+      );
+
+      const manuals = await AddManual.find({
+        addedBy: { $ne: req.user._id },
+        isAvailable: true,
+        _id: { $nin: purchasedManualIds },
+      })
+        .select(
+          "courseCode courseTitle semester price isAvailable printedStock claimedCount availableStock stockStatus addedBy",
+        )
+        .populate("addedBy", "fullName phoneNumber level department")
+        .sort({ courseCode: 1 })
+        .lean();
+
+      return res.status(200).json({
+        success: true,
+        count: manuals.length,
+        data: manuals,
+      });
+    }
+
     const { department, level } = req.user;
     if (!department || !level) {
       return res.status(400).json({

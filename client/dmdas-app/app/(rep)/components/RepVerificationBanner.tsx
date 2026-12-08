@@ -532,7 +532,9 @@ export default function RepVerificationBanner() {
     }
   };
 
-  const isRep = activeUser?.role === "rep";
+  const isRep = ["rep", "super_rep", "superRep"].includes(
+    activeUser?.role || "",
+  );
   const isVerified = Boolean(
     activeUser?.isVerified ||
       (activeUser?.verificationStatus === "verified" &&

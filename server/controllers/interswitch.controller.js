@@ -280,13 +280,19 @@ const initializeTransaction = (req, res) => {
   }
 
   if (!email || !normalizedMatricNumber) {
-    return res.status(400).json({ message: "Student payment details are incomplete." });
+    return res.status(400).json({ message: "Buyer payment details are incomplete." });
   }
 
   return Manual.findById(manualId)
     .then((manual) => {
       if (!manual) {
         throw createHttpError("Manual not found.", 404);
+      }
+      if (String(manual.addedBy?._id || manual.addedBy) === String(req.user._id)) {
+        throw createHttpError(
+          "You cannot purchase a manual that you listed yourself.",
+          400,
+        );
       }
 
       const priceInNaira = Number(manual.price);
@@ -649,7 +655,14 @@ const getPurchasedManuals = (req, res) => {
         status: { $in: successfulStatuses },
       })
         .sort({ paymentDate: -1, createdAt: -1 })
-        .populate("manual", "courseCode courseTitle price")
+        .populate({
+          path: "manual",
+          select: "courseCode courseTitle price addedBy",
+          populate: {
+            path: "addedBy",
+            select: "department level",
+          },
+        })
         .lean()
         .then((transactions) => {
           const responsePayload = {
@@ -659,16 +672,20 @@ const getPurchasedManuals = (req, res) => {
                 id: transaction._id.toString(),
                 courseCode: transaction.manual.courseCode,
                 courseTitle: transaction.manual.courseTitle,
-                department: req.user.department,
-                level: `${req.user.level}L`,
-                price: `₦${Number(transaction.manual.price).toLocaleString("en-NG")}`,
+                department:
+                  transaction.manual.addedBy?.department || req.user.department,
+                level:
+                  transaction.manual.addedBy?.level || req.user.level,
+                price: `₦${Number(transaction.amount).toLocaleString("en-NG")}`,
                 paymentStatus: "Paid",
                 pickupStatus:
                   transaction.dispatchStatus === "CLAIMED"
                     ? "Collected"
-                    : "Ready for pickup",
+                    : "Pending Collection",
                 keycode: transaction.keycode,
-                createdAt: formatPurchaseDate(transaction.createdAt),
+                createdAt: formatPurchaseDate(
+                  transaction.paymentDate || transaction.createdAt,
+                ),
                 collectedAt: formatPurchaseDate(transaction.collectedAt),
                 studentName: transaction.studentName || req.user.fullName,
                 matricNumber: transaction.matricNumber || req.user.matricNumber,

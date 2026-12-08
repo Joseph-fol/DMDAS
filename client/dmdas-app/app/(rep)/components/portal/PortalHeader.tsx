@@ -15,6 +15,8 @@ interface PortalHeaderProps {
 const pageTitles: Record<string, string> = {
   '/dashboard-rep': 'Dashboard',
   '/manuals': 'My Manuals',
+  '/buy-manuals': 'Buy Manuals',
+  '/my-receipts': 'My Receipts',
   '/students': 'Students',
   '/keycode-verification': 'Keycode Verification',
   '/settlement': 'Settlement & Payout',
