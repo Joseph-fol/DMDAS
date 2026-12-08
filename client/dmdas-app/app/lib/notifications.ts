@@ -2,7 +2,7 @@ import axios from "axios";
 import { apiUrl } from "./apiUrl";
 import { studentRequestConfig } from "./studentApi";
 
-export type StudentNotification = {
+export type NotificationItem = {
   id: string;
   title: string;
   message: string;
@@ -11,17 +11,32 @@ export type StudentNotification = {
   read: boolean;
 };
 
-export async function getStudentNotifications(
+export type NotificationList = {
+  notifications: NotificationItem[];
+  unreadCount: number;
+};
+
+export async function getNotifications(
   token: string | null,
-): Promise<StudentNotification[]> {
-  const response = await axios.get<{ notifications?: StudentNotification[] }>(
+): Promise<NotificationList> {
+  const response = await axios.get<{
+    notifications?: NotificationItem[];
+    unreadCount?: number;
+  }>(
     apiUrl("/api/notifications"),
     studentRequestConfig(token),
   );
-  return response.data.notifications ?? [];
+  const notifications = response.data.notifications ?? [];
+  return {
+    notifications,
+    unreadCount:
+      typeof response.data.unreadCount === "number"
+        ? response.data.unreadCount
+        : notifications.filter((notification) => !notification.read).length,
+  };
 }
 
-export async function markStudentNotificationsRead(
+export async function markNotificationsRead(
   token: string | null,
 ): Promise<void> {
   await axios.patch(

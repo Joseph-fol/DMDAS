@@ -4,8 +4,8 @@ import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
 import {
-  getStudentNotifications,
-  StudentNotification,
+  getNotifications,
+  NotificationItem,
 } from "../../app/lib/notifications";
 import axios from "axios";
 import ThemeToggle from "../portal/ThemeToggle";
@@ -50,16 +50,17 @@ export default function DashboardNavbar({ isSidebarOpen, setIsSidebarOpen }: Das
   else title = "Dashboard";
 
   const [profile] = useState<StudentProfile>(() => getStoredProfile());
-  const [notifications, setNotifications] = useState<StudentNotification[]>([]);
+  const [notifications, setNotifications] = useState<NotificationItem[]>([]);
+  const [unreadCount, setUnreadCount] = useState(0);
   const [isNotificationsOpen, setIsNotificationsOpen] = useState(false);
   const [isProfileOpen, setIsProfileOpen] = useState(false);
 
   useEffect(() => {
     const loadNotifications = async () => {
       try {
-        setNotifications(
-          await getStudentNotifications(sessionStorage.getItem("token")),
-        );
+        const result = await getNotifications(sessionStorage.getItem("token"));
+        setNotifications(result.notifications);
+        setUnreadCount(result.unreadCount);
       } catch (error) {
         if (axios.isAxiosError(error)) {
           console.error("Unable to load notifications:", error.message);
@@ -77,8 +78,6 @@ export default function DashboardNavbar({ isSidebarOpen, setIsSidebarOpen }: Das
 
   // Derive initials for avatar
   const initials = (profile.firstName || "").split(" ").map((s) => s[0]).slice(0, 2).join("").toUpperCase() || "ST";
-  const unreadCount = notifications.filter((notification) => !notification.read).length;
-
   return (
     <header className="sticky top-0 z-20 border-b border-slate-200/80 bg-white/95 px-4 py-3 backdrop-blur dark:border-neutral-800 dark:bg-neutral-950/95 sm:px-6 lg:px-8">
       <div className="flex w-full items-center justify-between gap-3">

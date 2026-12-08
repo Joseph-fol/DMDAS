@@ -104,10 +104,13 @@ const userSignup = async (req, res) => {
     });
 
     await newUserInformation.save();
+    const isRep = newUserInformation.role === "rep";
     await Notification.create({
       user: newUserInformation._id,
-      title: "Welcome to DMDAS",
-      message: "Your student account is ready for manual purchases and pickup.",
+      title: isRep ? "Welcome to the DMDAS Rep Portal" : "Welcome to DMDAS",
+      message: isRep
+        ? "Your representative account is ready to manage manuals and track student purchases."
+        : "Your student account is ready for manual purchases and pickup.",
       type: "welcome",
     });
     console.log("User details successfully saved");

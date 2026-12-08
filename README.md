@@ -398,9 +398,11 @@ PATCH /api/notifications/read
 ```
 
 The student dashboard displays notifications in the navbar bell menu and in the
-Profile settings Notifications tab. The navbar shows the unread count, refreshes
-notifications periodically, supports a “View all” link to the profile settings
-page, and displays `No notifications` when the user has none.
+Profile settings Notifications tab. The rep portal displays persisted payment
+and manual-collection activity in its notification menu, with a numeric unread
+count and a mark-all-as-read action. Both portals refresh the unread count
+periodically, and the student navbar links to the Profile settings Notifications
+tab.
 
 The notification popup is responsive across device sizes:
 

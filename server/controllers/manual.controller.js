@@ -2,6 +2,7 @@ const User = require("../models/user.model");
 const Transaction = require("../models/transaction.model");
 const AddManual = require("../models/manual.model");
 const Notification = require("../models/notification.model");
+const { notifyRepOfCollection } = require("../services/notification.service");
 const {
   getJson,
   setJson,
@@ -568,6 +569,12 @@ const confirmPickup = async (req, res) => {
         data: updatedTransaction ? pickupResponse(updatedTransaction) : null,
       });
     }
+
+    const manualOwner = transaction.manual?.addedBy;
+    await notifyRepOfCollection(
+      claimedTransaction,
+      transaction.repId || manualOwner?._id || manualOwner || req.user._id,
+    );
 
     if (transaction.manual?._id) {
       await AddManual.updateOne(

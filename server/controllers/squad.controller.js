@@ -13,6 +13,7 @@ const {
 } = require("../util/redis");
 const { sendManualPurchaseConsentEmail } = require("../services/consentEmail.service");
 const { sendPaymentConfirmationEmail } = require("../services/paymentConfirmationEmail.service");
+const { notifyRepOfPayment } = require("../services/notification.service");
 const { squadRequest } = require("../services/squadApi.service");
 const { generateKeycode } = require("../utils/keycode");
 
@@ -154,6 +155,7 @@ const completeSuccessfulPayment = async ({
           { _id: updatedTransaction.manual },
           { $inc: { salesCount: qty } }
         );
+        await notifyRepOfPayment(updatedTransaction);
         return { transaction: updatedTransaction, fulfilledNow: true };
       }
       break;

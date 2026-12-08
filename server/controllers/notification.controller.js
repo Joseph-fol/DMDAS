@@ -8,16 +8,27 @@ const getNotifications = async (req, res) => {
       .lean();
 
     if (notifications.length === 0) {
+      const isRep = ["rep", "super_rep", "superRep", "admin"].includes(
+        req.user.role,
+      );
       const welcomeNotification = await Notification.create({
         user: req.user._id,
-        title: "Welcome to DMDAS",
-        message: "Your student account is ready for manual purchases and pickup.",
+        title: isRep ? "Welcome to the DMDAS Rep Portal" : "Welcome to DMDAS",
+        message: isRep
+          ? "Your representative account is ready to manage manuals and track student purchases."
+          : "Your student account is ready for manual purchases and pickup.",
         type: "welcome",
       });
       notifications = [welcomeNotification.toObject()];
     }
 
+    const unreadCount = await Notification.countDocuments({
+      user: req.user._id,
+      read: false,
+    });
+
     return res.json({
+      unreadCount,
       notifications: notifications.map((notification) => ({
         id: String(notification._id),
         title: notification.title,

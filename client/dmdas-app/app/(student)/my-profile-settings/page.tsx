@@ -10,9 +10,9 @@ import {
 } from "../../lib/phone";
 import { studentRequestConfig } from "../../lib/studentApi";
 import {
-  getStudentNotifications,
-  markStudentNotificationsRead,
-  StudentNotification,
+  getNotifications,
+  markNotificationsRead,
+  NotificationItem,
 } from "../../lib/notifications";
 
 type StudentProfile = {
@@ -153,7 +153,7 @@ export default function Page() {
       ? "notifications"
       : "personal",
   );
-  const [notifications, setNotifications] = useState<StudentNotification[]>(() =>
+  const [notifications, setNotifications] = useState<NotificationItem[]>(() =>
     [],
   );
 
@@ -173,9 +173,8 @@ export default function Page() {
   useEffect(() => {
     const loadNotifications = async () => {
       try {
-        setNotifications(
-          await getStudentNotifications(sessionStorage.getItem("token")),
-        );
+        const result = await getNotifications(sessionStorage.getItem("token"));
+        setNotifications(result.notifications);
       } catch (error) {
         if (axios.isAxiosError(error)) {
           console.error("Unable to load notifications:", error.message);
@@ -914,7 +913,7 @@ export default function Page() {
                       read: true,
                     }));
                     setNotifications(updated);
-                    void markStudentNotificationsRead(
+                    void markNotificationsRead(
                       sessionStorage.getItem("token"),
                     );
                   }}

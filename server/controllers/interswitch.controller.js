@@ -13,6 +13,7 @@ const {
 } = require("../util/redis");
 const { sendManualPurchaseConsentEmail } = require("../services/consentEmail.service");
 const { sendPaymentConfirmationEmail } = require("../services/paymentConfirmationEmail.service");
+const { notifyRepOfPayment } = require("../services/notification.service");
 const { verifyWebCheckoutTransaction } = require("../services/interswitchApi.service");
 const { generateKeycode } = require("../utils/keycode");
 
@@ -146,7 +147,10 @@ const completeSuccessfulPayment = ({
       { new: true, runValidators: true },
     ).then((updatedTransaction) => {
       if (updatedTransaction) {
-        return { transaction: updatedTransaction, fulfilledNow: true };
+        return notifyRepOfPayment(updatedTransaction).then(() => ({
+          transaction: updatedTransaction,
+          fulfilledNow: true,
+        }));
       }
 
       return Transaction.findOne({ transactionRef }).then((existingTransaction) => {

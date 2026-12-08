@@ -1,10 +1,11 @@
 "use client";
 
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import { usePathname, useRouter } from 'next/navigation';
 import { Bell, Menu, Check, ChevronDown, Settings, LogOut } from 'lucide-react';
 import Link from 'next/link';
 import { useRepProfile } from '@/app/lib/repProfile';
+import { getNotifications, markNotificationsRead, NotificationItem } from '@/app/lib/notifications';
 import ThemeToggle from '@/components/portal/ThemeToggle';
 
 interface PortalHeaderProps {
@@ -29,36 +30,48 @@ export default function PortalHeader({ onOpenMobileMenu }: PortalHeaderProps) {
   const { firstName } = useRepProfile();
   const [showNotifications, setShowNotifications] = useState(false);
   const [showProfileMenu, setShowProfileMenu] = useState(false);
-  const [notifications, setNotifications] = useState([
-    {
-      id: '1',
-      title: 'Payment confirmed via Interswitch',
-      subtitle: 'Michael O. · CSC401',
-      time: '16:02 today',
-      unread: true,
-    },
-    {
-      id: '2',
-      title: 'Keycode generated',
-      subtitle: 'Sarah O. · MTH201',
-      time: '11:05 today',
-      unread: true,
-    },
-    {
-      id: '3',
-      title: 'Manual collected',
-      subtitle: 'David A. · CSC321',
-      time: 'Aug 5, 2026',
-      unread: false,
-    },
-  ]);
+  const [notifications, setNotifications] = useState<NotificationItem[]>([]);
+  const [unreadCount, setUnreadCount] = useState(0);
 
   const pageTitle = pageTitles[pathname] || 'Dashboard';
-  const unreadCount = notifications.filter((n) => n.unread).length;
   const initials = firstName.charAt(0).toUpperCase();
 
-  const markAllRead = () => {
-    setNotifications((prev) => prev.map((n) => ({ ...n, unread: false })));
+  useEffect(() => {
+    let active = true;
+
+    const loadNotifications = async () => {
+      try {
+        const result = await getNotifications(sessionStorage.getItem('token'));
+        if (active) {
+          setNotifications(result.notifications);
+          setUnreadCount(result.unreadCount);
+        }
+      } catch (error) {
+        console.error('Unable to load rep notifications:', error);
+      }
+    };
+
+    void loadNotifications();
+    const intervalId = window.setInterval(() => {
+      void loadNotifications();
+    }, 30000);
+
+    return () => {
+      active = false;
+      window.clearInterval(intervalId);
+    };
+  }, []);
+
+  const markAllRead = async () => {
+    try {
+      await markNotificationsRead(sessionStorage.getItem('token'));
+      setNotifications((previous) =>
+        previous.map((notification) => ({ ...notification, read: true })),
+      );
+      setUnreadCount(0);
+    } catch (error) {
+      console.error('Unable to mark rep notifications as read:', error);
+    }
   };
 
   const logout = () => {
@@ -94,11 +107,13 @@ export default function PortalHeader({ onOpenMobileMenu }: PortalHeaderProps) {
           <button
             onClick={() => setShowNotifications(!showNotifications)}
             className="relative p-2 rounded-xl text-slate-500 hover:text-slate-800 hover:bg-slate-50 dark:text-zinc-300 dark:hover:text-white dark:hover:bg-neutral-900 transition-colors"
-            aria-label="View notifications"
+            aria-label={`View notifications${unreadCount ? `, ${unreadCount} unread` : ''}`}
           >
             <Bell className="w-5 h-5" />
             {unreadCount > 0 && (
-              <span className="absolute top-1.5 right-1.5 w-2 h-2 rounded-full bg-[#E1193E] ring-2 ring-white dark:ring-neutral-950" />
+              <span className="absolute -right-1 -top-1 flex h-4 min-w-4 items-center justify-center rounded-full border-2 border-white bg-[#E1193E] px-0.5 text-[9px] font-bold text-white dark:border-neutral-950">
+                {unreadCount > 99 ? '99+' : unreadCount}
+              </span>
             )}
           </button>
 
@@ -109,7 +124,7 @@ export default function PortalHeader({ onOpenMobileMenu }: PortalHeaderProps) {
                 <span className="text-xs font-bold text-slate-800">Notifications</span>
                 {unreadCount > 0 && (
                   <button
-                    onClick={markAllRead}
+                    onClick={() => void markAllRead()}
                     className="text-[11px] text-[#E1193E] hover:underline font-medium flex items-center gap-1"
                   >
                     <Check className="w-3 h-3" /> Mark all read
@@ -117,18 +132,24 @@ export default function PortalHeader({ onOpenMobileMenu }: PortalHeaderProps) {
                 )}
               </div>
               <div className="max-h-72 overflow-y-auto divide-y divide-slate-50">
-                {notifications.map((n) => (
+                {notifications.length === 0 ? (
+                  <p className="px-4 py-8 text-center text-xs text-slate-500">
+                    No notifications
+                  </p>
+                ) : notifications.map((n) => (
                   <div
                     key={n.id}
                     className={`p-3 text-xs hover:bg-slate-50 transition-colors ${
-                      n.unread ? 'bg-red-50/30' : ''
+                      !n.read ? 'bg-red-50/30' : ''
                     }`}
                   >
                     <div className="flex items-center justify-between">
                       <span className="font-semibold text-slate-800">{n.title}</span>
-                      <span className="text-[10px] text-slate-400">{n.time}</span>
+                      <span className="text-[10px] text-slate-400">
+                        {new Date(n.createdAt).toLocaleString()}
+                      </span>
                     </div>
-                    <p className="text-slate-500 mt-0.5">{n.subtitle}</p>
+                    <p className="text-slate-500 mt-0.5">{n.message}</p>
                   </div>
                 ))}
               </div>
