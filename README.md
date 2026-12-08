@@ -210,6 +210,15 @@ Notifications are created by backend workflows, including welcome messages and
 new manual announcements targeted to students whose department and level match
 the representative who added the manual.
 
+#### Feedback model (`server/models/feedback.model.js`)
+
+Stores feedback submitted from the help page, including:
+
+- optional user reference, name, email, and role
+- category (`suggestion`, `bug_report`, `payment_issue`, `verification_help`, or `other`)
+- message (up to 2,000 characters)
+- page URL and status (`new`, `reviewed`, or `resolved`)
+
 ---
 
 ## 6. Backend Routes
@@ -260,6 +269,20 @@ All routes are mounted under `/api` in `server/index.js`.
 | --- | --- | --- |
 | GET | `/api/banks` | Fetch supported Nigerian banks for Squad transfers |
 | POST | `/api/avatar/upload` | Upload profile avatar (protected) |
+
+### 6.5 Feedback routes (`server/routes/feedback.routes.js`)
+
+| Method | Route | Purpose |
+| --- | --- | --- |
+| POST | `/api/feedback` | Save feedback; authentication is optional |
+| GET | `/api/feedback` | List feedback for authenticated admins and Super Reps |
+
+Feedback submissions require a message between 5 and 2,000 characters. If a
+valid bearer token is supplied, the submission is associated with that user;
+otherwise it is stored as visitor feedback. The backend saves submissions to
+MongoDB and sends an email notification through Resend when `RESEND_API_KEY` is
+configured. A temporary email delivery failure does not discard the saved
+feedback.
 
 ---
 
@@ -384,6 +407,14 @@ The notification popup is responsive across device sizes:
 - on mobile, it uses viewport-safe horizontal margins and full available width
 - on larger screens, it remains a right-aligned dropdown below the notification bell
 - notification content wraps long titles and messages without causing horizontal overflow
+
+### 8.7 Feedback
+
+The help page lets visitors and signed-in users submit feedback. Submitters can
+choose a category, add a message, and optionally include their name and email.
+Signed-in users are identified from their bearer token. Feedback is saved in
+MongoDB and, when Resend is configured, an email notification is sent to the
+configured feedback receiver.
 
 ---
 
@@ -546,6 +577,8 @@ SQUAD_BASE_URL=https://sandbox-api-d.squadco.com
 SQUAD_WEBHOOK_URL=https://your-api-domain/api/webhooks/squad
 SQUAD_CALLBACK_URL=https://your-frontend-domain/purchase-manual/checkout-success
 RESEND_API_KEY=your_resend_key
+RESEND_FROM_EMAIL=your_verified_resend_sender
+FEEDBACK_RECEIVER_EMAIL=your_support_inbox
 TWILIO_ACCOUNT_SID=your_twilio_account_sid
 TWILIO_AUTH_TOKEN=your_twilio_auth_token
 ```
@@ -554,7 +587,9 @@ Note:
 
 - `jwtSecretKey` is required for token issuance and validation
 - `SQUAD_SECRET_KEY` is required for Squad API calls and webhook verification
-- `RESEND_API_KEY` is required for email notifications
+- `RESEND_API_KEY` enables email notifications, including feedback forwarding
+- `RESEND_FROM_EMAIL` and `FEEDBACK_RECEIVER_EMAIL` optionally configure the
+  sender and recipient for feedback notification emails
 
 The frontend may also rely on environment variables for API base URL configuration, especially if deployed in different environments.
 

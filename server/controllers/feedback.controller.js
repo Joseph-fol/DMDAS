@@ -78,9 +78,11 @@ const submitFeedback = async (req, res) => {
     const receiverEmail =
       String(process.env.FEEDBACK_RECEIVER_EMAIL || "").trim() ||
       "olawoyinjoseph05@gmail.com";
+
     const fromAddress =
       String(process.env.RESEND_FROM_EMAIL || "").trim() ||
       "DMDAS <support@dmdas.com.ng>";
+      
     const timestampWat = `${new Date(feedback.createdAt).toLocaleString("en-NG", {
       timeZone: "Africa/Lagos",
       dateStyle: "medium",
