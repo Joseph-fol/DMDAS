@@ -1,0 +1,57 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1280" height="720" viewBox="0 0 1280 720" role="img" aria-labelledby="title description">
+  <title id="title">DMDAS dashboard</title>
+  <desc id="description">A preview of the DMDAS course manual dashboard.</desc>
+  <rect width="1280" height="720" fill="#f8fafc"/>
+  <rect width="1280" height="72" fill="#ffffff"/>
+  <path d="M0 71.5h1280" stroke="#e2e8f0"/>
+  <rect width="238" height="648" y="72" fill="#ffffff"/>
+  <path d="M237.5 72v648" stroke="#e2e8f0"/>
+  <rect x="28" y="91" width="40" height="40" rx="12" fill="#e1193e"/>
+  <text x="48" y="117" fill="#ffffff" font-family="Arial,sans-serif" font-size="16" font-weight="700" text-anchor="middle">D</text>
+  <text x="82" y="108" fill="#0f172a" font-family="Arial,sans-serif" font-size="18" font-weight="700">DMDAS</text>
+  <text x="82" y="126" fill="#64748b" font-family="Arial,sans-serif" font-size="9" font-weight="700" letter-spacing="1">STUDENT PORTAL</text>
+  <g fill="#64748b" font-family="Arial,sans-serif" font-size="14">
+    <text x="68" y="187">Dashboard</text>
+    <text x="68" y="232">My Manuals</text>
+    <text x="68" y="277">Purchase Manual</text>
+    <text x="68" y="322">Payments</text>
+    <text x="68" y="367">FAQ &amp; Feedback</text>
+    <text x="68" y="412">Settings</text>
+  </g>
+  <rect x="17" y="158" width="204" height="42" rx="12" fill="#fff0f3"/>
+  <rect x="34" y="173" width="13" height="13" rx="3" fill="#e1193e"/>
+  <text x="272" y="117" fill="#0f172a" font-family="Arial,sans-serif" font-size="22" font-weight="700">Dashboard</text>
+  <text x="272" y="145" fill="#64748b" font-family="Arial,sans-serif" font-size="13">Your course manuals and recent activity</text>
+  <g font-family="Arial,sans-serif">
+    <rect x="272" y="177" width="292" height="120" rx="16" fill="#ffffff" stroke="#e2e8f0"/>
+    <rect x="584" y="177" width="292" height="120" rx="16" fill="#ffffff" stroke="#e2e8f0"/>
+    <rect x="896" y="177" width="340" height="120" rx="16" fill="#ffffff" stroke="#e2e8f0"/>
+    <text x="296" y="211" fill="#64748b" font-size="12">Available Manuals</text>
+    <text x="296" y="260" fill="#0f172a" font-size="34" font-weight="700">12</text>
+    <text x="608" y="211" fill="#64748b" font-size="12">Purchased Manuals</text>
+    <text x="608" y="260" fill="#0f172a" font-size="34" font-weight="700">8</text>
+    <text x="920" y="211" fill="#64748b" font-size="12">Recent Transactions</text>
+    <text x="920" y="260" fill="#0f172a" font-size="34" font-weight="700">5</text>
+    <rect x="272" y="319" width="620" height="350" rx="16" fill="#ffffff" stroke="#e2e8f0"/>
+    <text x="296" y="357" fill="#0f172a" font-size="16" font-weight="700">Recent activity</text>
+    <path d="M296 382h572M296 448h572M296 514h572M296 580h572" stroke="#e2e8f0"/>
+    <g fill="#334155" font-size="12">
+      <text x="296" y="420">CSC 101 — Introduction to Computing</text>
+      <text x="296" y="486">MTH 101 — Elementary Mathematics</text>
+      <text x="296" y="552">PHY 101 — General Physics</text>
+      <text x="296" y="618">GST 101 — Communication in English</text>
+    </g>
+    <g fill="#e1193e">
+      <circle cx="850" cy="416" r="5"/>
+      <circle cx="850" cy="482" r="5"/>
+      <circle cx="850" cy="548" r="5"/>
+      <circle cx="850" cy="614" r="5"/>
+    </g>
+    <rect x="912" y="319" width="324" height="350" rx="16" fill="#ffffff" stroke="#e2e8f0"/>
+    <text x="936" y="357" fill="#0f172a" font-size="16" font-weight="700">Quick actions</text>
+    <rect x="936" y="382" width="276" height="52" rx="12" fill="#e1193e"/>
+    <text x="1074" y="414" fill="#ffffff" font-size="13" font-weight="700" text-anchor="middle">Browse manuals</text>
+    <rect x="936" y="448" width="276" height="52" rx="12" fill="#fff0f3"/>
+    <text x="1074" y="480" fill="#c20e30" font-size="13" font-weight="700" text-anchor="middle">View transactions</text>
+  </g>
+</svg>

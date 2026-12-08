@@ -1,4 +1,5 @@
 import type { Metadata, Viewport } from "next";
+import Script from "next/script";
 import "./globals.css";
 import { satoshi } from "./fonts";
 import NextTopLoader from 'nextjs-toploader';
@@ -47,12 +48,10 @@ export const metadata: Metadata = {
 
 const BEFORE_INSTALL_PROMPT_CAPTURE_SCRIPT = `
 (function () {
-  if (typeof window === 'undefined') return;
-  window.__deferredInstallPrompt = null;
   window.addEventListener('beforeinstallprompt', function (event) {
     event.preventDefault();
     window.__deferredInstallPrompt = event;
-    window.dispatchEvent(new CustomEvent('dmdas:beforeinstallprompt'));
+    window.dispatchEvent(new Event('dmdas:pwa-prompt-ready'));
   });
 })();
 `;
@@ -66,9 +65,12 @@ export default function RootLayout({
     <html lang="en" className={satoshi.className} suppressHydrationWarning>
       <head>
         <meta name="apple-mobile-web-app-capable" content="yes" />
-        <script
-          dangerouslySetInnerHTML={{ __html: BEFORE_INSTALL_PROMPT_CAPTURE_SCRIPT }}
-        />
+        <Script
+          id="pwa-install-capture"
+          strategy="beforeInteractive"
+        >
+          {BEFORE_INSTALL_PROMPT_CAPTURE_SCRIPT}
+        </Script>
       </head>
       <body className="bg-white text-slate-900 dark:bg-black dark:text-white antialiased transition-colors duration-200">
         <ThemeProvider>

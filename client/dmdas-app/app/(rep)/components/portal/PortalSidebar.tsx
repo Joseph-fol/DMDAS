@@ -20,6 +20,7 @@ import {
   HelpCircle,
 } from 'lucide-react';
 import Image from 'next/image';
+import PwaInstallAction from '@/app/components/portal/PwaInstallAction';
 
 interface PortalSidebarProps {
   onCloseMobile?: () => void;
@@ -138,6 +139,8 @@ export default function PortalSidebar({ onCloseMobile }: PortalSidebarProps) {
 
       {/* Bottom Section */}
       <div className="p-4 space-y-4">
+        <PwaInstallAction collapsed={collapsed} />
+
         {/* Need Help Card */}
         {!collapsed && (
           <div className="bg-[#F8FAFC] border border-slate-100 dark:bg-neutral-900 dark:border-neutral-800 rounded-2xl p-3.5">

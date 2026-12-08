@@ -401,21 +401,30 @@ user through:
 
 ```http
 GET /api/notifications
+GET /api/notifications/unread-count
 PATCH /api/notifications/read
 ```
 
 The student dashboard displays notifications in the navbar bell menu and in the
 Profile settings Notifications tab. The rep portal displays persisted payment
 and manual-collection activity in its notification menu, with a numeric unread
-count and a mark-all-as-read action. Both portals refresh the unread count
-periodically, and the student navbar links to the Profile settings Notifications
-tab.
+count and a mark-all-as-read action. Both portals check only the unread count
+every 60 seconds while visible, pause polling in hidden tabs, and refresh
+immediately when the page becomes visible or focused. The full notification list
+is loaded when the unread count increases or the user opens the notification
+menu. The student navbar links to
+the Profile settings Notifications tab.
 
 The notification popup is responsive across device sizes:
 
 - on mobile, it uses viewport-safe horizontal margins and full available width
 - on larger screens, it remains a right-aligned dropdown below the notification bell
 - notification content wraps long titles and messages without causing horizontal overflow
+
+The install experience captures Chrome's install prompt before React hydrates,
+offers device-specific installation instructions when a native prompt is
+unavailable, and is available from both student and course-rep dashboard
+sidebars.
 
 ### 8.7 Feedback
 

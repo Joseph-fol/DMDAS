@@ -36,6 +36,29 @@ export async function getNotifications(
   };
 }
 
+export async function getUnreadNotificationCount(
+  token: string | null,
+): Promise<number> {
+  const response = await axios.get<{
+    success: boolean;
+    unreadCount: number;
+  }>(
+    apiUrl("/api/notifications/unread-count"),
+    studentRequestConfig(token),
+  );
+
+  if (
+    response.data.success !== true ||
+    typeof response.data.unreadCount !== "number" ||
+    !Number.isInteger(response.data.unreadCount) ||
+    response.data.unreadCount < 0
+  ) {
+    throw new Error("The unread notification count response was invalid.");
+  }
+
+  return response.data.unreadCount;
+}
+
 export async function markNotificationsRead(
   token: string | null,
 ): Promise<void> {

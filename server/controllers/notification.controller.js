@@ -44,6 +44,23 @@ const getNotifications = async (req, res) => {
   }
 };
 
+const getUnreadNotificationCount = async (req, res) => {
+  try {
+    const unreadCount = await Notification.countDocuments({
+      user: req.user._id,
+      read: false,
+    });
+
+    return res.json({ success: true, unreadCount });
+  } catch (error) {
+    console.error("Error fetching unread notification count:", error);
+    return res.status(500).json({
+      success: false,
+      message: "Unable to load unread notification count.",
+    });
+  }
+};
+
 const markNotificationsRead = async (req, res) => {
   try {
     await Notification.updateMany(
@@ -59,4 +76,8 @@ const markNotificationsRead = async (req, res) => {
   }
 };
 
-module.exports = { getNotifications, markNotificationsRead };
+module.exports = {
+  getNotifications,
+  getUnreadNotificationCount,
+  markNotificationsRead,
+};

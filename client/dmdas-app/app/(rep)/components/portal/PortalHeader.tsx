@@ -1,11 +1,11 @@
 "use client";
 
-import React, { useEffect, useState } from 'react';
+import { useState } from 'react';
 import { usePathname, useRouter } from 'next/navigation';
 import { Bell, Menu, Check, ChevronDown, Settings, LogOut } from 'lucide-react';
 import Link from 'next/link';
 import { useRepProfile } from '@/app/lib/repProfile';
-import { getNotifications, markNotificationsRead, NotificationItem } from '@/app/lib/notifications';
+import { useNotificationFeed } from '@/app/hooks/useNotificationFeed';
 import ThemeToggle from '@/components/portal/ThemeToggle';
 
 interface PortalHeaderProps {
@@ -32,49 +32,15 @@ export default function PortalHeader({ onOpenMobileMenu }: PortalHeaderProps) {
   const { firstName } = useRepProfile();
   const [showNotifications, setShowNotifications] = useState(false);
   const [showProfileMenu, setShowProfileMenu] = useState(false);
-  const [notifications, setNotifications] = useState<NotificationItem[]>([]);
-  const [unreadCount, setUnreadCount] = useState(0);
+  const {
+    notifications,
+    unreadCount,
+    refreshNotifications,
+    markAllRead,
+  } = useNotificationFeed();
 
   const pageTitle = pageTitles[pathname] || 'Dashboard';
   const initials = firstName.charAt(0).toUpperCase();
-
-  useEffect(() => {
-    let active = true;
-
-    const loadNotifications = async () => {
-      try {
-        const result = await getNotifications(sessionStorage.getItem('token'));
-        if (active) {
-          setNotifications(result.notifications);
-          setUnreadCount(result.unreadCount);
-        }
-      } catch (error) {
-        console.error('Unable to load rep notifications:', error);
-      }
-    };
-
-    void loadNotifications();
-    const intervalId = window.setInterval(() => {
-      void loadNotifications();
-    }, 30000);
-
-    return () => {
-      active = false;
-      window.clearInterval(intervalId);
-    };
-  }, []);
-
-  const markAllRead = async () => {
-    try {
-      await markNotificationsRead(sessionStorage.getItem('token'));
-      setNotifications((previous) =>
-        previous.map((notification) => ({ ...notification, read: true })),
-      );
-      setUnreadCount(0);
-    } catch (error) {
-      console.error('Unable to mark rep notifications as read:', error);
-    }
-  };
 
   const logout = () => {
     sessionStorage.removeItem('token');
@@ -107,7 +73,11 @@ export default function PortalHeader({ onOpenMobileMenu }: PortalHeaderProps) {
         {/* Notification Bell */}
         <div className="relative">
           <button
-            onClick={() => setShowNotifications(!showNotifications)}
+            onClick={() => {
+              const nextIsOpen = !showNotifications;
+              setShowNotifications(nextIsOpen);
+              if (nextIsOpen) void refreshNotifications();
+            }}
             className="relative p-2 rounded-xl text-slate-500 hover:text-slate-800 hover:bg-slate-50 dark:text-zinc-300 dark:hover:text-white dark:hover:bg-neutral-900 transition-colors"
             aria-label={`View notifications${unreadCount ? `, ${unreadCount} unread` : ''}`}
           >

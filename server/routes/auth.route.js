@@ -24,6 +24,7 @@ const {
 } = require("../validators/validateMiddleware");
 const {
   getNotifications,
+  getUnreadNotificationCount,
   markNotificationsRead,
 } = require("../controllers/notification.controller");
 
@@ -35,6 +36,7 @@ router.post("/resetPin", pinResetLimiter, resetPinValidation, checkErrors, reset
 router.get("/profile", verifyToken, getUserProfile);
 router.get("/student/profile", verifyToken, getUserProfile);
 router.get("/notifications", verifyToken, getNotifications);
+router.get("/notifications/unread-count", verifyToken, getUnreadNotificationCount);
 router.patch("/notifications/read", verifyToken, markNotificationsRead);
 router.put("/updatePinSetting", verifyToken, updatePinValidation, checkErrors, resetPasswordSetting);
 router.put("/updateProfileSetting", verifyToken, updateProfileValidation, checkErrors, updateProfileSettings);

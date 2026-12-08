@@ -4,6 +4,7 @@ import Link from "next/link";
 import { usePathname } from "next/navigation";
 import Image from "next/image";
 import { ChevronLeft, ChevronRight } from "lucide-react";
+import PwaInstallAction from "@/app/components/portal/PwaInstallAction";
 
 const navigationItems = [
   {
@@ -225,6 +226,8 @@ export default function DashboardSidebar({
       </div>
 
       <div className="space-y-3 p-4">
+        <PwaInstallAction collapsed={collapsed} />
+
         {!collapsed && (
           <div className="rounded-2xl border border-slate-100 bg-[#F8FAFC] p-3.5 dark:border-neutral-800 dark:bg-neutral-900">
             <h4 className="text-xs font-semibold text-slate-800 dark:text-white">Need Help?</h4>

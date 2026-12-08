@@ -2,13 +2,9 @@
 
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
-import { useEffect, useState } from "react";
-import {
-  getNotifications,
-  NotificationItem,
-} from "../../app/lib/notifications";
-import axios from "axios";
+import { useState } from "react";
 import ThemeToggle from "../portal/ThemeToggle";
+import { useNotificationFeed } from "@/app/hooks/useNotificationFeed";
 
 type StudentProfile = {
   firstName: string;
@@ -50,31 +46,10 @@ export default function DashboardNavbar({ isSidebarOpen, setIsSidebarOpen }: Das
   else title = "Dashboard";
 
   const [profile] = useState<StudentProfile>(() => getStoredProfile());
-  const [notifications, setNotifications] = useState<NotificationItem[]>([]);
-  const [unreadCount, setUnreadCount] = useState(0);
+  const { notifications, unreadCount, refreshNotifications } =
+    useNotificationFeed();
   const [isNotificationsOpen, setIsNotificationsOpen] = useState(false);
   const [isProfileOpen, setIsProfileOpen] = useState(false);
-
-  useEffect(() => {
-    const loadNotifications = async () => {
-      try {
-        const result = await getNotifications(sessionStorage.getItem("token"));
-        setNotifications(result.notifications);
-        setUnreadCount(result.unreadCount);
-      } catch (error) {
-        if (axios.isAxiosError(error)) {
-          console.error("Unable to load notifications:", error.message);
-        }
-      }
-    };
-
-    void loadNotifications();
-    const intervalId = window.setInterval(() => {
-      void loadNotifications();
-    }, 30000);
-
-    return () => window.clearInterval(intervalId);
-  }, []);
 
   // Derive initials for avatar
   const initials = (profile.firstName || "").split(" ").map((s) => s[0]).slice(0, 2).join("").toUpperCase() || "ST";
@@ -102,7 +77,11 @@ export default function DashboardNavbar({ isSidebarOpen, setIsSidebarOpen }: Das
               type="button"
               aria-label="Notifications"
               aria-expanded={isNotificationsOpen}
-              onClick={() => setIsNotificationsOpen((open) => !open)}
+              onClick={() => {
+                const nextIsOpen = !isNotificationsOpen;
+                setIsNotificationsOpen(nextIsOpen);
+                if (nextIsOpen) void refreshNotifications();
+              }}
               className="relative inline-flex h-8 w-8 items-center justify-center rounded-full border border-slate-200 bg-white text-slate-600 transition hover:border-slate-300 hover:bg-slate-50 dark:border-neutral-800 dark:bg-neutral-900 dark:text-zinc-300 dark:hover:bg-neutral-800"
             >
             <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" className="h-4 w-4" aria-hidden="true">
