@@ -37,6 +37,7 @@ const serwist = new Serwist({
         request.mode === "navigate" || request.destination === "document",
       handler: new NetworkFirst({
         cacheName: "dmdas-pages-cache",
+        networkTimeoutSeconds: 5,
         plugins: [
           new ExpirationPlugin({
             maxAgeSeconds: 60 * 60 * 24 * 7,
@@ -48,6 +49,16 @@ const serwist = new Serwist({
 
     ...defaultCache,
   ],
+  fallbacks: {
+    entries: [
+      {
+        url: '/~offline',
+        matcher({request}){
+          return request.destination === 'document'
+        }
+      }
+    ]
+  }
 });
 
 serwist.addEventListeners();
