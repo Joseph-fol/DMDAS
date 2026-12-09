@@ -44,6 +44,7 @@ export default function InstallPrompt() {
     triggerInstall,
     showInstructionsModal,
     setShowInstructionsModal,
+    installError,
   } = usePwaInstall();
   const [delayElapsed, setDelayElapsed] = useState(false);
   const [isDismissed, setIsDismissed] = useState(false);
@@ -122,12 +123,20 @@ export default function InstallPrompt() {
               <div className="flex items-start justify-between gap-2">
                 <div>
                   <h2 className="text-sm font-bold text-slate-900 dark:text-white">
-                    Download DMDAS App
+                    Install DMDAS App
                   </h2>
                   <p className="mt-1 text-xs leading-relaxed text-slate-600 dark:text-zinc-400">
                     Install DMDAS for quick access to manuals, receipts, and
                     keycodes.
                   </p>
+                  {installError && (
+                    <p
+                      role="status"
+                      className="mt-2 text-xs leading-relaxed text-rose-700 dark:text-rose-300"
+                    >
+                      {installError}
+                    </p>
+                  )}
                 </div>
                 <button
                   type="button"
@@ -162,7 +171,7 @@ export default function InstallPrompt() {
       )}
       <PwaInstallInstructionsModal
         isOpen={showInstructionsModal}
-        isAndroid={isAndroid}
+        isAndroid={false}
         isIos={isIos}
         onClose={() => setShowInstructionsModal(false)}
       />

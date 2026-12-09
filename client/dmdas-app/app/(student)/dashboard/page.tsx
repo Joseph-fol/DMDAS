@@ -458,7 +458,7 @@ export default function Dashboard() {
         </div>
       </div>
 
-      <div className="rounded-2xl border border-rose-100 bg-rose-50 p-4">
+      <div className="rounded-2xl border border-rose-100 bg-slate-50 p-4">
         <div className="flex items-center justify-between">
           <div className="flex items-start gap-4">
             <div className="h-10 w-10 rounded-lg bg-rose-100 text-rose-700 flex items-center justify-center">

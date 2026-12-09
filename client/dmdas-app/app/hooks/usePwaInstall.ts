@@ -29,6 +29,7 @@ export function usePwaInstall() {
   const [isAndroid, setIsAndroid] = useState(false);
   const [canNativePrompt, setCanNativePrompt] = useState(false);
   const [showInstructionsModal, setShowInstructionsModal] = useState(false);
+  const [installError, setInstallError] = useState<string | null>(null);
   const deferredPromptRef = useRef<DeferredInstallPrompt | null>(null);
 
   useEffect(() => {
@@ -50,6 +51,7 @@ export function usePwaInstall() {
         deferredPromptRef.current = null;
         win.__deferredInstallPrompt = null;
         setCanNativePrompt(false);
+        setInstallError(null);
         setShowInstructionsModal(false);
       }
     };
@@ -57,6 +59,7 @@ export function usePwaInstall() {
     const syncDeferredPrompt = () => {
       deferredPromptRef.current = win.__deferredInstallPrompt ?? null;
       setCanNativePrompt(Boolean(deferredPromptRef.current));
+      if (deferredPromptRef.current) setInstallError(null);
     };
 
     const handleBeforeInstallPrompt = (event: Event) => {
@@ -65,12 +68,14 @@ export function usePwaInstall() {
       win.__deferredInstallPrompt = promptEvent;
       deferredPromptRef.current = promptEvent;
       setCanNativePrompt(true);
+      setInstallError(null);
     };
 
     const handleAppInstalled = () => {
       win.__deferredInstallPrompt = null;
       deferredPromptRef.current = null;
       setCanNativePrompt(false);
+      setInstallError(null);
       setIsInstalled(true);
       setShowInstructionsModal(false);
     };
@@ -109,13 +114,20 @@ export function usePwaInstall() {
       deferredPromptRef.current ?? win.__deferredInstallPrompt ?? null;
 
     if (!deferredPrompt) {
-      setShowInstructionsModal(true);
+      if (isAndroid) {
+        setInstallError(
+          "Your browser has not made the native install prompt available yet. Try again in Android Chrome after this page finishes loading.",
+        );
+      } else {
+        setShowInstructionsModal(true);
+      }
       return;
     }
 
     win.__deferredInstallPrompt = null;
     deferredPromptRef.current = null;
     setCanNativePrompt(false);
+    setInstallError(null);
 
     try {
       await deferredPrompt.prompt();
@@ -125,9 +137,11 @@ export function usePwaInstall() {
       }
     } catch (error) {
       console.error("Unable to start the DMDAS install prompt:", error);
-      setShowInstructionsModal(true);
+      setInstallError(
+        "The browser could not open its install prompt. Please try again.",
+      );
     }
-  }, []);
+  }, [isAndroid]);
 
   return {
     isInstalled,
@@ -137,5 +151,6 @@ export function usePwaInstall() {
     triggerInstall,
     showInstructionsModal,
     setShowInstructionsModal,
+    installError,
   };
 }

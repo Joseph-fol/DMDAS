@@ -436,7 +436,7 @@ export default function Signup() {
                     <InputError name="pin" />
                   </div>
 
-                  <div className="rounded-xl border border-slate-200 bg-slate-50/70 p-3.5">
+                  <div className="rounded-xl border border-slate-200 bg-slate-50 p-3.5">
                     <label className="flex cursor-pointer items-start gap-2.5 text-xs leading-relaxed text-slate-600">
                       <input
                         id="acceptedTerms"
