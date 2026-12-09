@@ -37,10 +37,17 @@
   ],
   "screenshots": [
     {
-      "src": "/screenshots/dmdas-dashboard.svg",
+      "src": "/screenshots/dmdas-web.png",
       "sizes": "1280x720",
-      "type": "image/svg+xml",
+      "type": "image/png",
       "form_factor": "wide",
+      "label": "DMDAS dashboard"
+    },
+    {
+      "src": "/screenshots/dmdas-mobile.jpg",
+      "sizes": "540x720",
+      "type": "image/jpeg",
+      "form_factor": "narrow",
       "label": "DMDAS dashboard"
     }
   ]
