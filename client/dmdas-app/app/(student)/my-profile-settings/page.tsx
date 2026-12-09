@@ -141,9 +141,9 @@ export default function Page() {
       .join("")
       .toUpperCase() || "ST";
 
-  const manualsPurchased = profile.purchasedManuals ?? 0;
+  {/* const manualsPurchased = profile.purchasedManuals ?? 0;
   const totalSpent = profile.totalSpent ?? "₦0";
-  const keycodesIssued = profile.keycodesIssued ?? 0;
+  const keycodesIssued = profile.keycodesIssued ?? 0; */}
 
   const [activeTab, setActiveTab] = useState<
     "personal" | "security" | "notifications" | "activity"
@@ -461,7 +461,7 @@ export default function Page() {
                 </button>
               </div>
 
-              <div className="rounded-lg border border-slate-100 py-3 text-center text-black sm:py-4">
+              {/* <div className="rounded-lg border border-slate-100 py-3 text-center text-black sm:py-4">
                 <div className="text-2xl font-extrabold sm:text-3xl">
                   {manualsPurchased}
                 </div>
@@ -478,7 +478,7 @@ export default function Page() {
                   {keycodesIssued}
                 </div>
                 <div className="text-sm text-black">Keycodes Issued</div>
-              </div>
+              </div> */}
             </div>
           </div>
         </div>
