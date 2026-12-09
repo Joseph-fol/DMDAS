@@ -171,7 +171,7 @@ export default function InstallPrompt() {
       )}
       <PwaInstallInstructionsModal
         isOpen={showInstructionsModal}
-        isAndroid={false}
+        isAndroid={isAndroid}
         isIos={isIos}
         onClose={() => setShowInstructionsModal(false)}
       />

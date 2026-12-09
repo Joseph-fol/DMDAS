@@ -114,13 +114,8 @@ export function usePwaInstall() {
       deferredPromptRef.current ?? win.__deferredInstallPrompt ?? null;
 
     if (!deferredPrompt) {
-      if (isAndroid) {
-        setInstallError(
-          "Your browser has not made the native install prompt available yet. Try again in Android Chrome after this page finishes loading.",
-        );
-      } else {
-        setShowInstructionsModal(true);
-      }
+      setInstallError(null);
+      setShowInstructionsModal(true);
       return;
     }
 
@@ -128,6 +123,7 @@ export function usePwaInstall() {
     deferredPromptRef.current = null;
     setCanNativePrompt(false);
     setInstallError(null);
+    window.dispatchEvent(new Event("dmdas:pwa-prompt-ready"));
 
     try {
       await deferredPrompt.prompt();
@@ -141,7 +137,7 @@ export function usePwaInstall() {
         "The browser could not open its install prompt. Please try again.",
       );
     }
-  }, [isAndroid]);
+  }, []);
 
   return {
     isInstalled,
