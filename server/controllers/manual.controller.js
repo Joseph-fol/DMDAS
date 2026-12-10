@@ -19,8 +19,15 @@ const addManual = async (req, res) => {
 
   try {
     const repUser = await User.findById(repId)
-      .select("role settlementAccount")
+      .select("role department level repApprovalStatus settlementAccount")
       .lean();
+
+    if (repUser?.role === "rep" && repUser?.repApprovalStatus === "suspended") {
+      return res.status(403).json({
+        success: false,
+        message: "Your Course Rep privileges are currently suspended by departmental oversight.",
+      });
+    }
 
     if (
       repUser?.role === "rep" &&
@@ -53,6 +60,10 @@ const addManual = async (req, res) => {
       price,
       printedStock,
       semester,
+      department: repUser?.department || req.user.department || "",
+      level: repUser?.level || req.user.level || "",
+      status: "active",
+      isPaused: false,
       addedBy: repId,
     });
 
@@ -235,10 +246,16 @@ const searchManual = async (req, res) => {
     const repIds = repsInDepartment.map((rep) => rep._id);
 
     const buildQuery = (restrictToDepartmentReps) => {
-      const query = { isAvailable: true, _id: { $nin: purchasedManualIds } };
+      const query = {
+        isAvailable: true,
+        isPaused: { $ne: true },
+        status: { $ne: "paused" },
+        addedBy: { $ne: req.user._id },
+        _id: { $nin: purchasedManualIds },
+      };
 
       if (restrictToDepartmentReps && repIds.length > 0) {
-        query.addedBy = { $in: repIds };
+        query.addedBy = { $in: repIds.filter((id) => String(id) !== String(req.user._id)) };
       }
 
       if (q && q.trim().length > 0) {
@@ -297,6 +314,8 @@ const getDepartmentLevelManuals = async (req, res) => {
       const manuals = await AddManual.find({
         addedBy: { $ne: req.user._id },
         isAvailable: true,
+        isPaused: { $ne: true },
+        status: { $ne: "paused" },
         _id: { $nin: purchasedManualIds },
       })
         .select(
@@ -362,6 +381,8 @@ const getDepartmentLevelManuals = async (req, res) => {
     const manuals = await AddManual.find({
       addedBy: { $in: repIds },
       isAvailable: true,
+      isPaused: { $ne: true },
+      status: { $ne: "paused" },
       _id: { $nin: purchasedManualIds },
     })
       .select("courseCode courseTitle semester price isAvailable printedStock claimedCount availableStock stockStatus addedBy")
@@ -515,6 +536,7 @@ const lookupPickup = async (req, res) => {
         message: "Access denied. This manual purchase belongs to another Course Representative.",
       });
     }
+
     if (!transaction) {
       return res.status(404).json({
         success: false,

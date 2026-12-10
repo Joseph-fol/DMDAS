@@ -250,6 +250,9 @@ const initializeTransaction = async (req, res) => {
         400,
       );
     }
+    if (manual.isPaused === true || manual.status === "paused") {
+      throw createHttpError("This manual has been paused by departmental oversight.", 400);
+    }
     if (manual.isAvailable === false) {
       throw createHttpError("This manual is currently unavailable for purchase.", 400);
     }

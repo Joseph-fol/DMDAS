@@ -27,9 +27,11 @@ export interface AuthUser {
   schoolEmail?: string | null;
   matricNumber?: string | null;
   department?: string;
+  faculty?: string;
   level?: string;
   phoneNumber?: string;
   role: UserRole;
+  repApprovalStatus?: "pending" | "approved" | "suspended";
   verificationMethod?: VerificationMethod;
   verificationStatus?: VerificationStatus;
   isVerified?: boolean;

@@ -21,10 +21,13 @@ export default function PortalLayout({ children }: { children: React.ReactNode }
     }
     try {
       const user = JSON.parse(storedUser || "{}") as { role?: string };
+      if (user.role === "super_rep") {
+        router.replace("/super-rep/dashboard");
+        return;
+      }
       if (
         user.role !== "rep" &&
         user.role !== "superRep" &&
-        user.role !== "super_rep" &&
         user.role !== "admin"
       ) {
         router.replace("/dashboard");

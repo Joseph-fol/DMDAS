@@ -53,6 +53,12 @@ let userSchema = mongoose.Schema({
         trim: true
     },
 
+    faculty: {
+        type: String,
+        trim: true,
+        default: ""
+    },
+
     phoneNumber: {
         type: String,
         required: function () {
@@ -120,6 +126,12 @@ let userSchema = mongoose.Schema({
         type: String,
         enum: ["none", "pending", "approved", "rejected"],
         default: "none",
+        index: true
+    },
+    repApprovalStatus: {
+        type: String,
+        enum: ["pending", "approved", "suspended"],
+        default: "approved",
         index: true
     },
     repRequestDetails: {

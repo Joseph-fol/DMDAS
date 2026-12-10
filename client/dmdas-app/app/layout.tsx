@@ -2,7 +2,7 @@ import type { Metadata, Viewport } from "next";
 import Script from "next/script";
 import "./globals.css";
 import { satoshi } from "./fonts";
-import NextTopLoader from 'nextjs-toploader';
+import NextTopLoader from "nextjs-toploader";
 import InstallPrompt from "./components/portal/InstallPrompt";
 import ServiceWorkerRegistration from "./components/portal/ServiceWorkerRegistration";
 import CookieConsentBanner from "@/components/portal/CookieConsentBanner";
@@ -48,9 +48,14 @@ export const metadata: Metadata = {
 
 const BEFORE_INSTALL_PROMPT_CAPTURE_SCRIPT = `
 (function () {
+  window.__deferredInstallPrompt = window.__deferredInstallPrompt || null;
   window.addEventListener('beforeinstallprompt', function (event) {
     event.preventDefault();
     window.__deferredInstallPrompt = event;
+    window.dispatchEvent(new Event('dmdas:pwa-prompt-ready'));
+  });
+  window.addEventListener('appinstalled', function () {
+    window.__deferredInstallPrompt = null;
     window.dispatchEvent(new Event('dmdas:pwa-prompt-ready'));
   });
 })();
@@ -63,16 +68,10 @@ export default function RootLayout({
 }>) {
   return (
     <html lang="en" className={satoshi.className} suppressHydrationWarning>
-      <head>
-        <meta name="apple-mobile-web-app-capable" content="yes" />
-        <Script
-          id="pwa-install-capture"
-          strategy="beforeInteractive"
-        >
+      <body className="bg-white text-slate-900 dark:bg-black dark:text-white antialiased transition-colors duration-200">
+        <Script id="pwa-install-capture" strategy="beforeInteractive">
           {BEFORE_INSTALL_PROMPT_CAPTURE_SCRIPT}
         </Script>
-      </head>
-      <body className="bg-white text-slate-900 dark:bg-black dark:text-white antialiased transition-colors duration-200">
         <ThemeProvider>
           <AuthProvider>
             {children}

@@ -26,6 +26,18 @@ const manualSchema = new mongoose.Schema({
         required: true
     },
 
+    department: {
+        type: String,
+        trim: true,
+        default: ""
+    },
+
+    level: {
+        type: String,
+        trim: true,
+        default: ""
+    },
+
     printedStock: {
         type: Number,
         default: 0,
@@ -46,6 +58,36 @@ const manualSchema = new mongoose.Schema({
         type: Boolean,
         default: true,
         index: true
+    },
+
+    status: {
+        type: String,
+        enum: ["active", "paused"],
+        default: "active",
+        index: true
+    },
+
+    isPaused: {
+        type: Boolean,
+        default: false,
+        index: true
+    },
+
+    moderationReason: {
+        type: String,
+        trim: true,
+        default: ""
+    },
+
+    moderatedAt: {
+        type: Date,
+        default: null
+    },
+
+    moderatedBy: {
+        type: mongoose.Schema.Types.ObjectId,
+        ref: "User",
+        default: null
     },
     
     addedBy: {

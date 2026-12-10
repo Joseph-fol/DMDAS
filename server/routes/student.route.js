@@ -37,7 +37,7 @@ router.post("/transaction/initiate", paymentLimiter, verifyToken, isManualBuyer,
 router.get("/transaction/verify/:transactionRef", verifyToken, verifyPayment);
 router.get("/student/transactionHistory", verifyToken, getTransactionHistory);
 router.get("/student/purchasedManuals", verifyToken, isManualBuyer, getPurchasedManuals);
-router.post("/searchManuals", verifyToken, isStudent, searchManual);
+router.post("/searchManuals", verifyToken, isManualBuyer, searchManual);
 router.get("/student/availableManuals", verifyToken, isManualBuyer, getDepartmentLevelManuals);
 router.post("/webhooks/interswitch", handleInterswitchWebhook);
 

@@ -136,7 +136,7 @@ export default function DmdasAiAssistant() {
     {
       id: "welcome",
       role: "assistant",
-      text: "Hi! I'm DMDAS Assistant. Ask me about Interswitch payments, Digital Keycodes, or course manual tracking.",
+      text: "Hi! I'm DMDAS Assistant. Ask me about Squad payments, Digital Keycodes, or course manual tracking.",
     },
   ]);
 
@@ -304,7 +304,7 @@ export default function DmdasAiAssistant() {
                   DMDAS AI Assistant
                 </h2>
                 <p className="text-[11px] text-white/85">
-                  Powered by Gemini • LAUTECH Support
+                  Powered by Gemini • DMDAS Support
                 </p>
               </div>
             </div>

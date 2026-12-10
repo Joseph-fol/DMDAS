@@ -256,7 +256,11 @@ export default function VerifyAccountPage() {
         };
         syncUserSession(freshUser);
 
-        if (freshUser.role !== "student" && freshUser.role !== "rep") {
+        if (
+          freshUser.role !== "student" &&
+          freshUser.role !== "rep" &&
+          freshUser.role !== "super_rep"
+        ) {
           router.replace(resolvePostAuthRedirect(freshUser));
           return;
         }

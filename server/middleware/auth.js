@@ -131,6 +131,25 @@ const requireIdentityVerification = (req, res, next) => {
     return next();
 };
 
+const requireSuperRep = async (req, res, next) => {
+    try {
+        if (req.user && (req.user.role === "super_rep" || req.user.role === "admin")) {
+            return next();
+        }
+        return res.status(403).json({
+            success: false,
+            status: false,
+            message: "Access denied. Super Rep or Admin access is required.",
+        });
+    } catch (error) {
+        return res.status(500).json({
+            success: false,
+            status: false,
+            message: "Unable to verify Super Rep authorization.",
+        });
+    }
+};
+
 module.exports = {
     verifyToken,
     authMiddleware: verifyToken,
@@ -138,6 +157,7 @@ module.exports = {
     isStudent,
     isManualBuyer,
     requireIdentityVerification,
+    requireSuperRep,
     isSuperRepOrAdmin,
     isAdmin,
 };

@@ -294,6 +294,12 @@ const initializeTransaction = (req, res) => {
           400,
         );
       }
+      if (manual.isPaused === true || manual.status === "paused" || manual.isAvailable === false) {
+        throw createHttpError(
+          "This manual is currently paused or unavailable for purchase.",
+          400,
+        );
+      }
 
       const priceInNaira = Number(manual.price);
       const amountInKobo = Math.round(priceInNaira * 100);
