@@ -25,7 +25,7 @@ The system is designed around academic roles:
 
 - Student: signs in, buys manuals, views paid manuals, tracks payment and keycode status
 - Rep (Course Representative): adds/edit/deletes manuals, manages settlement account info
-- SuperRep: represented in the data model for more advanced department-level management
+- Super Rep: oversees department reps, manuals, handovers, and disputes through a dedicated portal
 
 ---
 
@@ -97,6 +97,9 @@ DMDAS/
 ├── client/
 │   ├── dmdas-app/
 │   │   ├── app/
+│   │   │   ├── (student)/             # Student dashboard routes
+│   │   │   ├── (rep)/                 # Course Rep dashboard routes
+│   │   │   └── (super-rep)/           # Super Rep portal routes and components
 │   │   ├── components/
 │   │   ├── public/
 │   │   ├── package.json
@@ -111,7 +114,13 @@ DMDAS/
 │   ├── controllers/
 │   ├── middleware/
 │   ├── models/
+│   │   ├── SuperRepInvite.js
+│   │   └── user.model.js
 │   ├── routes/
+│   │   ├── adminRoutes.js
+│   │   ├── repRequestRoutes.js
+│   │   ├── superRep.routes.js
+│   │   └── superRepRoutes.js
 │   ├── util/
 │   ├── index.js
 │   ├── package.json
@@ -139,7 +148,7 @@ Primary fields:
 - `phoneNumber`
 - `level`
 - `pin`
-- `role` (`student`, `rep`, `superRep`)
+- `role` (`student`, `rep`, `super_rep`, legacy `superRep`, `admin`)
 - `settlementAccount`
 - `pinResetOTP`
 - `pinResetExpires`
@@ -150,6 +159,10 @@ Important notes:
 - `email` is unique
 - department + level + role have a unique index for `superRep` entries
 - PIN is hashed before storage
+
+Super Rep accounts are created through an admin-issued invitation. The
+invitation flow stores a time-limited token in `SuperRepInvite` and creates the
+account with the canonical `super_rep` role after onboarding is completed.
 
 #### Manual model (`server/models/manual.model.js`)
 
@@ -277,7 +290,39 @@ history and receipts.
 | GET | `/api/banks` | Fetch supported Nigerian banks for Squad transfers |
 | POST | `/api/avatar/upload` | Upload profile avatar (protected) |
 
-### 6.5 Feedback routes (`server/routes/feedback.routes.js`)
+### 6.5 Super Rep and administration routes
+
+The Super Rep portal API is mounted at `/api/super-rep` and requires an
+authenticated Super Rep or admin account. The separate configuration,
+rep-upgrade, and invitation routes are mounted under `/api`; feedback is
+mounted at `/api/feedback`.
+
+| Method | Route | Purpose |
+| --- | --- | --- |
+| GET | `/api/super-rep/overview` | Department oversight dashboard totals |
+| GET | `/api/super-rep/reps` | List reps within the Super Rep's department |
+| PATCH | `/api/super-rep/reps/:repId/status` | Update a rep's status |
+| GET | `/api/super-rep/manuals` | List department manuals for oversight |
+| PATCH | `/api/super-rep/manuals/:manualId/moderation` | Moderate a department manual |
+| GET | `/api/super-rep/audit` | Retrieve handover audit data |
+| GET | `/api/super-rep/disputes` | List department disputes |
+| PATCH | `/api/super-rep/disputes/:id` | Resolve a department dispute |
+| GET, PATCH | `/api/config/matric-years` | Read or update matric-year configuration |
+| GET | `/api/super-rep/rep-requests` | List course-rep upgrade requests |
+| PATCH | `/api/super-rep/rep-requests/:userId` | Review a course-rep upgrade request |
+| POST | `/api/admin/invite-super-rep` | Admin sends a Super Rep onboarding invitation |
+| GET | `/api/auth/super-rep-invite/:token` | Validate a Super Rep invitation |
+| POST | `/api/auth/super-rep-invite/complete` | Complete invited Super Rep account setup |
+
+Super Rep dashboard pages live under
+`client/dmdas-app/app/(super-rep)/super-rep/` and are served at
+`/super-rep/dashboard`, `/super-rep/reps`, `/super-rep/manuals`,
+`/super-rep/audit`, `/super-rep/disputes`, `/super-rep/buy-manuals`, and
+`/super-rep/my-receipts`. The invitation API generates a
+`/super-rep-invite?token=...` frontend link; an invitation page for that path is
+not currently present in `client/dmdas-app/app/`.
+
+### 6.6 Feedback routes (`server/routes/feedback.routes.js`)
 
 | Method | Route | Purpose |
 | --- | --- | --- |
@@ -421,12 +466,50 @@ The notification popup is responsive across device sizes:
 - on larger screens, it remains a right-aligned dropdown below the notification bell
 - notification content wraps long titles and messages without causing horizontal overflow
 
-The install experience captures Chrome's install prompt before React hydrates,
-offers device-specific installation instructions when a native prompt is
-unavailable, and is available from both student and course-rep dashboard
-sidebars.
+The PWA install action is available from both student and course-rep dashboard
+sidebars. It captures the browser's native `beforeinstallprompt` event and
+invokes it from the user's install-button click. The browser controls the final
+confirmation; the website cannot silently install the app or force a prompt to
+appear. On Android, the native prompt is available only after a supported
+browser determines that the deployed site is installable. If Chrome has not
+offered the prompt, the install action explains that it is not currently
+available instead of pretending to download an app. iOS does not expose this
+native prompt API, so users add the web app to their Home Screen from Safari.
 
-### 8.7 Feedback
+The installable app is the DMDAS website packaged by the browser as a
+standalone web app, not a native Android APK. Its manifest is
+`client/dmdas-app/public/manifest.json`; Serwist builds the root-scoped service
+worker from `client/dmdas-app/app/sw.ts` to `client/dmdas-app/public/sw.js`,
+which the app registers at `/`.
+
+### 8.7 PWA installation
+
+The student and Course Rep dashboards share the same PWA install action. For
+Android, use a current version of Chrome (or Samsung Internet on a Samsung
+device) and open the deployed site directly in the browser, not inside an
+in-app browser. PWA installation requires a secure HTTPS origin and a valid,
+same-origin web app manifest and service worker. The manifest declares a
+standalone display mode and 192x192 and 512x512 PNG icons.
+
+The browser decides when to provide the native install prompt. If it is not
+available on a device, check the deployed—not just local—assets:
+
+- `https://<frontend-host>/manifest.json` should return HTTP 200 with valid
+  manifest JSON.
+- `https://<frontend-host>/sw.js` should return HTTP 200 and JavaScript, and
+  the browser should show the root-scoped service worker as active.
+- The manifest's icon and screenshot URLs should return HTTP 200 with the
+  correct image content.
+- Open the HTTPS site directly in Android Chrome, allow the page to finish
+  loading, then retry the install button. A browser may withhold installation
+  if the app is already installed or its installability checks have not passed.
+
+The web install prompt requires a user gesture and explicit browser consent;
+it does not download an APK. Browsers that do not expose a native prompt cannot
+be forced to show one by application code. On iPhone and iPad, use Safari's
+Share menu and choose **Add to Home Screen**.
+
+### 8.8 Feedback
 
 The help page lets visitors and signed-in users submit feedback. Submitters can
 choose a category, add a message, and optionally include their name and email.
@@ -434,7 +517,7 @@ Signed-in users are identified from their bearer token. Feedback is saved in
 MongoDB and, when Resend is configured, an email notification is sent to the
 configured feedback receiver.
 
-### 8.8 Representative purchases
+### 8.9 Representative purchases
 
 The rep portal includes separate **Buy Manuals** and **My Receipts** pages.
 Representatives can search and filter other reps' available listings, complete
