@@ -24,9 +24,9 @@ function escapeCsvCell(value: unknown): string {
 }
 
 function formatDateTime(value: string | null): string {
-  if (!value) return "—";
+  if (!value) return "-";
   const d = new Date(value);
-  if (Number.isNaN(d.getTime())) return "—";
+  if (Number.isNaN(d.getTime())) return "-";
   return d.toLocaleString("en-NG", {
     year: "numeric",
     month: "short",
@@ -34,6 +34,16 @@ function formatDateTime(value: string | null): string {
     hour: "2-digit",
     minute: "2-digit",
   });
+}
+
+interface StudentAuditGroup {
+  key: string;
+  studentId: string;
+  fullName: string;
+  matricNumber: string;
+  isVerified: boolean;
+  totalPaid: number;
+  purchases: SuperRepAuditItem[];
 }
 
 export default function SuperRepAuditPage() {
@@ -80,8 +90,39 @@ export default function SuperRepAuditPage() {
     });
   }, [courseFilter, keycodeFilter, matricFilter, records]);
 
+  const groupedRecords = useMemo(() => {
+    const groups = new Map<string, StudentAuditGroup>();
+
+    for (const item of filteredRecords) {
+      const key = item.studentId
+        ? `student:${item.studentId}`
+        : item.matricNumber
+          ? `matric:${item.matricNumber.trim().toUpperCase()}`
+          : `transaction:${item.id}`;
+      const group = groups.get(key);
+      if (group) {
+        group.purchases.push(item);
+        group.totalPaid += item.amountPaid;
+        group.isVerified = group.isVerified || item.isVerified;
+        continue;
+      }
+
+      groups.set(key, {
+        key,
+        studentId: item.studentId,
+        fullName: item.fullName,
+        matricNumber: item.matricNumber,
+        isVerified: item.isVerified,
+        totalPaid: item.amountPaid,
+        purchases: [item],
+      });
+    }
+
+    return Array.from(groups.values());
+  }, [filteredRecords]);
+
   const handleExportCsv = () => {
-    if (filteredRecords.length === 0) {
+    if (groupedRecords.length === 0) {
       showToast("No records available to export.", "error");
       return;
     }
@@ -90,32 +131,50 @@ export default function SuperRepAuditPage() {
       "Student Name",
       "Matric Number",
       "Identity Verified",
-      "Course Code",
-      "Course Title",
-      "Level",
-      "Course Rep",
-      "Amount Paid (NGN)",
-      "Keycode",
+      "Courses",
+      "Course Reps",
+      "Total Paid (NGN)",
+      "Purchase Amounts (NGN)",
+      "Keycodes",
       "Paid At",
-      "Collection Status",
+      "Handover Status",
       "Collected At",
-      "Transaction Reference",
+      "Transaction References",
     ];
 
-    const rows = filteredRecords.map((r) => [
-      r.fullName,
-      r.matricNumber,
-      r.isVerified ? "Verified" : "Unverified",
-      r.courseCode,
-      r.courseTitle,
-      r.level ? `${r.level}L` : "",
-      r.repName,
-      r.amountPaid,
-      r.keycode,
-      formatDateTime(r.paidAt),
-      r.isCollected ? "Collected" : "Pending",
-      formatDateTime(r.collectedAt),
-      r.transactionRef,
+    const rows = groupedRecords.map((group) => [
+      group.fullName,
+      group.matricNumber || "-",
+      group.isVerified ? "Verified" : "Unverified",
+      group.purchases
+        .map((item) =>
+          [item.courseCode, item.courseTitle].filter(Boolean).join(" - ") || "-"
+        )
+        .join("; "),
+      group.purchases.map((item) => item.repName || "-").join("; "),
+      group.totalPaid,
+      group.purchases
+        .map((item) => `${item.courseCode || "-"}: ${item.amountPaid}`)
+        .join("; "),
+      group.purchases.map((item) => item.keycode || "-").join("; "),
+      group.purchases
+        .map((item) => `${item.courseCode || "-"}: ${formatDateTime(item.paidAt)}`)
+        .join("; "),
+      group.purchases
+        .map(
+          (item) =>
+            `${item.courseCode || "-"}: ${
+              item.isCollected ? "Collected" : "Pending Pickup"
+            }`
+        )
+        .join("; "),
+      group.purchases
+        .map(
+          (item) =>
+            `${item.courseCode || "-"}: ${formatDateTime(item.collectedAt)}`
+        )
+        .join("; "),
+      group.purchases.map((item) => item.transactionRef || "-").join("; "),
     ]);
 
     const csv = [
@@ -123,7 +182,7 @@ export default function SuperRepAuditPage() {
       ...rows.map((row) => row.map(escapeCsvCell).join(",")),
     ].join("\r\n");
 
-    const blob = new Blob([csv], { type: "text/csv;charset=utf-8;" });
+    const blob = new Blob(["\uFEFF", csv], { type: "text/csv;charset=utf-8;" });
     const url = URL.createObjectURL(blob);
     const link = document.createElement("a");
     const slug = (courseFilter.trim() || "department")
@@ -192,8 +251,8 @@ export default function SuperRepAuditPage() {
           DMDAS Departmental Class List &amp; Manual Handover Audit
         </h1>
         <p className="text-xs text-slate-700">
-          Generated {new Date().toLocaleString("en-NG")} • Total records:{" "}
-          {filteredRecords.length}
+          Generated {new Date().toLocaleString("en-NG")} • Students:{" "}
+          {groupedRecords.length} • Manual purchases: {filteredRecords.length}
         </p>
       </div>
 
@@ -257,7 +316,7 @@ export default function SuperRepAuditPage() {
             <Loader2 className="h-5 w-5 animate-spin text-[#E1193E]" />
             Loading departmental handover audit...
           </div>
-        ) : filteredRecords.length === 0 ? (
+        ) : groupedRecords.length === 0 ? (
           <div className="py-16 text-center text-sm text-slate-500 dark:text-zinc-400">
             No paid audit records match your filters.
           </div>
@@ -267,24 +326,25 @@ export default function SuperRepAuditPage() {
               <thead className="bg-slate-50/80 text-[11px] font-bold uppercase tracking-wider text-slate-500 dark:bg-neutral-900 dark:text-zinc-400">
                 <tr>
                   <th className="px-4 py-3.5">Student</th>
-                  <th className="px-4 py-3.5">Matric No</th>
-                  <th className="px-4 py-3.5">Course</th>
-                  <th className="px-4 py-3.5">Keycode</th>
-                  <th className="px-4 py-3.5">Amount</th>
-                  <th className="px-4 py-3.5">Paid At</th>
-                  <th className="px-4 py-3.5">Handover</th>
+                  <th className="px-4 py-3.5">Total Paid</th>
+                  <th className="px-4 py-3.5">Manual Purchases</th>
+                  <th className="px-4 py-3.5">Handover Summary</th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-slate-100 dark:divide-neutral-800">
-                {filteredRecords.map((item) => (
+                {groupedRecords.map((group) => {
+                  const collectedCount = group.purchases.filter(
+                    (item) => item.isCollected
+                  ).length;
+                  return (
                   <tr
-                    key={item.id}
+                    key={group.key}
                     className="transition-colors hover:bg-slate-50/70 dark:hover:bg-neutral-900/60"
                   >
                     <td className="px-4 py-3.5">
                       <div className="flex items-center gap-1.5 font-bold text-slate-900 dark:text-white print:text-black">
-                        <span>{item.fullName}</span>
-                        {item.isVerified && (
+                        <span>{group.fullName}</span>
+                        {group.isVerified && (
                           <ShieldCheck
                             className="h-3.5 w-3.5 text-emerald-500"
                             aria-label="Verified identity"
@@ -292,49 +352,80 @@ export default function SuperRepAuditPage() {
                         )}
                       </div>
                       <div className="text-[11px] text-slate-400 dark:text-zinc-400">
-                        Rep: {item.repName}
+                        Matric: {group.matricNumber || "-"}
                       </div>
-                    </td>
-                    <td className="px-4 py-3.5 font-mono font-semibold text-slate-700 dark:text-zinc-300 print:text-black">
-                      {item.matricNumber || "N/A"}
-                    </td>
-                    <td className="px-4 py-3.5">
-                      <span className="font-mono font-bold text-[#E1193E]">
-                        {item.courseCode}
-                      </span>
-                      <div className="max-w-44 truncate text-[11px] text-slate-500 dark:text-zinc-400">
-                        {item.courseTitle}
-                      </div>
-                    </td>
-                    <td className="px-4 py-3.5 font-mono font-bold text-slate-900 dark:text-white print:text-black">
-                      {item.keycode || "—"}
                     </td>
                     <td className="px-4 py-3.5 font-semibold text-slate-900 dark:text-white print:text-black">
-                      ₦{item.amountPaid.toLocaleString()}
+                      ₦{group.totalPaid.toLocaleString()}
                     </td>
-                    <td className="px-4 py-3.5 text-[11px] text-slate-500 dark:text-zinc-400">
-                      {formatDateTime(item.paidAt)}
+                    <td className="min-w-[34rem] px-4 py-3.5">
+                      <div className="space-y-2">
+                        {group.purchases.map((item) => (
+                          <div
+                            key={item.id}
+                            className="rounded-xl border border-slate-100 bg-slate-50/70 p-3 dark:border-neutral-800 dark:bg-neutral-900/60 print:break-inside-avoid print:border-slate-300 print:bg-white"
+                          >
+                            <div className="flex flex-wrap items-start justify-between gap-2">
+                              <div>
+                                <span className="font-mono font-bold text-[#E1193E] print:text-black">
+                                  {item.courseCode || "-"}
+                                </span>
+                                <div className="text-[11px] font-semibold text-slate-700 dark:text-zinc-300 print:text-black">
+                                  {item.courseTitle || "-"}
+                                </div>
+                              </div>
+                              <span className="font-bold text-slate-900 dark:text-white print:text-black">
+                                ₦{item.amountPaid.toLocaleString()}
+                              </span>
+                            </div>
+                            <div className="mt-2 grid gap-x-4 gap-y-1 text-[11px] text-slate-500 dark:text-zinc-400 sm:grid-cols-2 print:text-black">
+                              <span>Course Rep: {item.repName || "-"}</span>
+                              <span className="font-mono">
+                                Keycode: {item.keycode || "-"}
+                              </span>
+                              <span>Paid At: {formatDateTime(item.paidAt)}</span>
+                              <span className="inline-flex items-center gap-1">
+                                Handover:{" "}
+                                {item.isCollected ? (
+                                  <span className="inline-flex items-center gap-1 font-bold text-emerald-700 dark:text-emerald-400 print:text-black">
+                                    <CheckCircle2 className="h-3 w-3 print:hidden" />
+                                    Collected
+                                  </span>
+                                ) : (
+                                  <span className="inline-flex items-center gap-1 font-bold text-amber-700 dark:text-amber-300 print:text-black">
+                                    <Clock3 className="h-3 w-3 print:hidden" />
+                                    Pending Pickup
+                                  </span>
+                                )}
+                              </span>
+                            </div>
+                          </div>
+                        ))}
+                      </div>
                     </td>
                     <td className="px-4 py-3.5">
-                      {item.isCollected ? (
+                      {collectedCount === group.purchases.length ? (
                         <div>
                           <span className="inline-flex items-center gap-1 rounded-full bg-emerald-50 px-2.5 py-0.5 text-[11px] font-bold text-emerald-700 dark:bg-emerald-950/50 dark:text-emerald-400">
                             <CheckCircle2 className="h-3 w-3" />
                             Collected
                           </span>
                           <div className="mt-0.5 text-[10px] text-slate-400 dark:text-zinc-500">
-                            {formatDateTime(item.collectedAt)}
+                            {group.purchases
+                              .map((purchase) => formatDateTime(purchase.collectedAt))
+                              .join("; ")}
                           </div>
                         </div>
                       ) : (
                         <span className="inline-flex items-center gap-1 rounded-full bg-amber-50 px-2.5 py-0.5 text-[11px] font-bold text-amber-800 dark:bg-amber-950/50 dark:text-amber-300">
                           <Clock3 className="h-3 w-3" />
-                          Pending Pickup
+                          {collectedCount} of {group.purchases.length} collected
                         </span>
                       )}
                     </td>
                   </tr>
-                ))}
+                  );
+                })}
               </tbody>
             </table>
           </div>

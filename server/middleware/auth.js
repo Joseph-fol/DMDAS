@@ -133,7 +133,10 @@ const requireIdentityVerification = (req, res, next) => {
 
 const requireSuperRep = async (req, res, next) => {
     try {
-        if (req.user && (req.user.role === "super_rep" || req.user.role === "admin")) {
+        if (
+            req.user &&
+            ["super_rep", "superRep", "admin"].includes(req.user.role)
+        ) {
             return next();
         }
         return res.status(403).json({

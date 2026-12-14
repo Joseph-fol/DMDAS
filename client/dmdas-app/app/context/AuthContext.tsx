@@ -42,11 +42,11 @@ export function isStudentVerified(user?: Partial<AuthUser> | null): boolean {
 export function resolvePostAuthRedirect(user?: Partial<AuthUser> | null): string {
   switch (user?.role) {
     case "super_rep":
+    case "superRep":
       return "/super-rep/dashboard";
     case "admin":
       return "/admin";
     case "rep":
-    case "superRep":
       return "/dashboard-rep";
     case "student":
     default:

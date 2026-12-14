@@ -16,21 +16,25 @@ const {
 const addManual = async (req, res) => {
   const { courseCode, courseTitle, price, printedStock, semester } = req.body;
   const repId = req.user._id;
+  const repRoles = ["rep", "super_rep", "superRep"];
 
   try {
     const repUser = await User.findById(repId)
       .select("role department level repApprovalStatus settlementAccount")
       .lean();
 
-    if (repUser?.role === "rep" && repUser?.repApprovalStatus === "suspended") {
+    if (
+      repRoles.includes(repUser?.role) &&
+      repUser?.repApprovalStatus === "suspended"
+    ) {
       return res.status(403).json({
         success: false,
-        message: "Your Course Rep privileges are currently suspended by departmental oversight.",
+        message: "Your representative privileges are currently suspended by departmental oversight.",
       });
     }
 
     if (
-      repUser?.role === "rep" &&
+      repRoles.includes(repUser?.role) &&
       (!repUser?.settlementAccount?.isVerified ||
         !repUser?.settlementAccount?.accountNumber)
     ) {
@@ -427,7 +431,7 @@ const pickupResponse = (transaction) => ({
 const KEYCODE_FORMAT_REGEX = /^(DM|DMDAS)-[A-Z0-9]+$/i;
 
 const hasElevatedKeycodeAccess = (role) =>
-  role === "admin" || role === "super_rep" || role === "superRep";
+  role === "admin";
 
 const findPickupByKeycode = async (keycode, repUser) => {
   const normalized = String(keycode || "").trim().toUpperCase();
@@ -533,7 +537,7 @@ const lookupPickup = async (req, res) => {
     if (forbidden) {
       return res.status(403).json({
         success: false,
-        message: "Access denied. This manual purchase belongs to another Course Representative.",
+        message: "Access denied. This manual purchase belongs to another representative.",
       });
     }
 
@@ -569,7 +573,7 @@ const confirmPickup = async (req, res) => {
     if (forbidden) {
       return res.status(403).json({
         success: false,
-        message: "Access denied. This manual purchase belongs to another Course Representative.",
+        message: "Access denied. This manual purchase belongs to another representative.",
       });
     }
     if (!transaction) {

@@ -29,6 +29,9 @@ const pageTitles: Record<string, string> = {
   "/super-rep/disputes": "Disputes & Alerts",
   "/super-rep/buy-manuals": "Buy Course Manuals",
   "/super-rep/my-receipts": "My Receipts & Keycodes",
+  "/super-rep/my-manuals": "My Listed Manuals",
+  "/super-rep/handover-scanner": "Handover Scanner",
+  "/super-rep/settlement": "Settlement & Payout",
 };
 
 export default function SuperRepHeader({
@@ -45,7 +48,12 @@ export default function SuperRepHeader({
   const fullName = user?.fullName || user?.name || "Super Rep";
   const firstName = fullName.trim().split(/\s+/)[0] || "Super Rep";
   const initials = firstName.charAt(0).toUpperCase();
-  const department = user?.department || "Department";
+  const department = user?.department?.trim() || "Assigned department";
+  const rawLevel = user?.level?.trim() || "";
+  const levelNumber = rawLevel.match(/\d+/)?.[0] || "";
+  const scopeLabel = `${department} • ${
+    levelNumber ? `${levelNumber} Level` : "Assigned level"
+  } Oversight`;
   const totalAlerts = pendingRepsCount + openDisputesCount;
 
   const pageTitle = pageTitles[pathname] || "Super Rep Portal";
@@ -72,9 +80,12 @@ export default function SuperRepHeader({
           <h1 className="truncate text-base font-semibold tracking-tight text-slate-800 dark:text-white sm:text-lg">
             {pageTitle}
           </h1>
-          <p className="hidden text-[11px] font-medium text-slate-400 dark:text-zinc-400 sm:block">
-            {department} Oversight Console
-          </p>
+          <span
+            title={scopeLabel}
+            className="mt-1 inline-flex max-w-full items-center truncate rounded-full border border-[#E1193E]/15 bg-[#FFF0F3] px-2.5 py-0.5 text-[10px] font-semibold text-[#C20E30] dark:border-rose-900/50 dark:bg-rose-950/30 dark:text-rose-300"
+          >
+            {scopeLabel}
+          </span>
         </div>
       </div>
 

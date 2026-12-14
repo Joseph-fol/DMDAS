@@ -40,7 +40,14 @@ export default function ManualsPage() {
     semester: "",
   });
 
-  const isRepRole = user?.role === "rep";
+  const isRepRole =
+    user?.role === "rep" ||
+    user?.role === "super_rep" ||
+    user?.role === "superRep";
+  const settlementPath =
+    user?.role === "super_rep" || user?.role === "superRep"
+      ? "/super-rep/settlement"
+      : "/settlement";
   const isSettlementVerified = Boolean(
     user?.settlementAccount?.isVerified && user?.settlementAccount?.accountNumber
   );
@@ -271,7 +278,7 @@ export default function ManualsPage() {
           </div>
           <button
             type="button"
-            onClick={() => router.push("/settlement")}
+            onClick={() => router.push(settlementPath)}
             className="inline-flex items-center justify-center gap-1.5 px-3.5 py-2 rounded-xl bg-amber-900 hover:bg-amber-950 text-white text-xs font-semibold transition-colors shrink-0"
           >
             <span>Go to Settlement &amp; Payout</span>
@@ -432,7 +439,7 @@ export default function ManualsPage() {
                     type="button"
                     onClick={() => {
                       setModalOpen(false);
-                      router.push("/settlement");
+                      router.push(settlementPath);
                     }}
                     className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-amber-900 hover:bg-amber-950 text-white text-xs font-semibold transition-colors"
                   >

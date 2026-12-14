@@ -1,6 +1,7 @@
 "use client";
 
 import React, { useCallback, useEffect, useMemo, useState } from "react";
+import Image from "next/image";
 import {
   BadgeCheck,
   Building2,
@@ -11,6 +12,7 @@ import {
   ShieldCheck,
   UserCheck,
   UserX,
+  X,
 } from "lucide-react";
 import { useToast } from "@/context/ToastContext";
 import {
@@ -35,6 +37,9 @@ export default function SuperRepRepsPage() {
   const [activeTab, setActiveTab] = useState<RepFilterTab>("all");
   const [searchTerm, setSearchTerm] = useState("");
   const [updatingId, setUpdatingId] = useState<string | null>(null);
+  const [previewRep, setPreviewRep] = useState<SuperRepCourseRepItem | null>(
+    null
+  );
 
   const loadReps = useCallback(async () => {
     setLoading(true);
@@ -183,6 +188,7 @@ export default function SuperRepRepsPage() {
             <table className="min-w-full divide-y divide-slate-100 text-left text-xs dark:divide-neutral-800">
               <thead className="bg-slate-50/80 text-[11px] font-bold uppercase tracking-wider text-slate-500 dark:bg-neutral-900 dark:text-zinc-400">
                 <tr>
+                  <th className="px-5 py-3.5">Verification Photo</th>
                   <th className="px-5 py-3.5">Course Rep</th>
                   <th className="px-5 py-3.5">Matric No</th>
                   <th className="px-5 py-3.5">Level</th>
@@ -200,6 +206,29 @@ export default function SuperRepRepsPage() {
                       key={rep.id}
                       className="transition-colors hover:bg-slate-50/70 dark:hover:bg-neutral-900/60"
                     >
+                      <td className="px-5 py-4">
+                        {rep.faceCaptureUrl ? (
+                          <button
+                            type="button"
+                            onClick={() => setPreviewRep(rep)}
+                            aria-label={`Enlarge verification photo for ${rep.fullName}`}
+                            className="overflow-hidden rounded-xl border border-slate-200 shadow-xs transition hover:ring-2 hover:ring-[#E1193E]/40 dark:border-neutral-700"
+                          >
+                            <Image
+                              src={rep.faceCaptureUrl}
+                              alt={`${rep.fullName} identity verification photo`}
+                              width={64}
+                              height={64}
+                              unoptimized
+                              className="h-16 w-16 object-cover"
+                            />
+                          </button>
+                        ) : (
+                          <div className="flex h-16 w-16 items-center justify-center rounded-xl bg-slate-100 px-1 text-center text-[10px] font-medium text-slate-500 dark:bg-neutral-800 dark:text-zinc-400">
+                            No photo
+                          </div>
+                        )}
+                      </td>
                       <td className="px-5 py-4">
                         <div className="font-bold text-slate-900 dark:text-white">
                           {rep.fullName}
@@ -296,6 +325,41 @@ export default function SuperRepRepsPage() {
           </div>
         )}
       </div>
+
+      {previewRep?.faceCaptureUrl && (
+        <div
+          role="dialog"
+          aria-modal="true"
+          aria-label={`${previewRep.fullName} verification photo`}
+          onClick={() => setPreviewRep(null)}
+          className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/80 p-4 backdrop-blur-sm"
+        >
+          <div
+            className="relative w-full max-w-2xl rounded-2xl border border-white/10 bg-white p-3 shadow-2xl dark:bg-neutral-950"
+            onClick={(event) => event.stopPropagation()}
+          >
+            <button
+              type="button"
+              onClick={() => setPreviewRep(null)}
+              aria-label="Close verification photo preview"
+              className="absolute right-5 top-5 z-10 rounded-full bg-black/60 p-2 text-white transition hover:bg-black/80"
+            >
+              <X className="h-4 w-4" />
+            </button>
+            <Image
+              src={previewRep.faceCaptureUrl}
+              alt={`${previewRep.fullName} identity verification photo`}
+              width={1000}
+              height={1000}
+              unoptimized
+              className="max-h-[75vh] w-full rounded-xl object-contain"
+            />
+            <p className="px-2 pt-3 text-sm font-bold text-slate-900 dark:text-white">
+              {previewRep.fullName} - {previewRep.matricNumber || "No matric number"}
+            </p>
+          </div>
+        </div>
+      )}
     </div>
   );
 }

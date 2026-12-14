@@ -244,7 +244,10 @@ const initializeTransaction = async (req, res) => {
     if (!manual) {
       throw createHttpError("Manual not found.", 404);
     }
-    if (String(manual.addedBy?._id || manual.addedBy) === String(req.user._id)) {
+    const manualOwner = manual.rep || manual.addedBy;
+    if (
+      String(manualOwner?._id || manualOwner || "") === String(req.user._id)
+    ) {
       throw createHttpError(
         "You cannot purchase a manual that you listed yourself.",
         400,
@@ -253,6 +256,7 @@ const initializeTransaction = async (req, res) => {
     if (manual.isPaused === true || manual.status === "paused") {
       throw createHttpError("This manual has been paused by departmental oversight.", 400);
     }
+
     if (manual.isAvailable === false) {
       throw createHttpError("This manual is currently unavailable for purchase.", 400);
     }
@@ -334,7 +338,7 @@ const initializeTransaction = async (req, res) => {
       quantity,
       matricNumber: normalizedMatricNumber,
       courseId: courseCode,
-      repId: String(manual.addedBy),
+      repId: String(manualOwner),
     };
 
     const payload = {
@@ -367,7 +371,7 @@ const initializeTransaction = async (req, res) => {
       matricNumber: normalizedMatricNumber,
       manualId: manual._id,
       manual: manual._id,
-      repId: manual.addedBy || null,
+      repId: manualOwner || null,
       courseCode,
       amount: totalAmount,
       quantity,

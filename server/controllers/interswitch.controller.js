@@ -266,7 +266,7 @@ const verifyWithGatewayAndFulfill = (transaction) => {
     });
 };
 
-const initializeTransaction = (req, res) => {
+const initializeTransaction = async (req, res) => {
   const { email, fullName, matricNumber } = req.user;
   const { manualId } = req.body;
   const normalizedMatricNumber = String(matricNumber || "").trim().toUpperCase();
@@ -283,145 +283,139 @@ const initializeTransaction = (req, res) => {
     return res.status(400).json({ message: "Buyer payment details are incomplete." });
   }
 
-  return Manual.findById(manualId)
-    .then((manual) => {
-      if (!manual) {
-        throw createHttpError("Manual not found.", 404);
-      }
-      if (String(manual.addedBy?._id || manual.addedBy) === String(req.user._id)) {
-        throw createHttpError(
-          "You cannot purchase a manual that you listed yourself.",
-          400,
-        );
-      }
-      if (manual.isPaused === true || manual.status === "paused" || manual.isAvailable === false) {
-        throw createHttpError(
-          "This manual is currently paused or unavailable for purchase.",
-          400,
-        );
-      }
+  try {
+    const manual = await Manual.findById(manualId);
+    if (!manual) {
+      throw createHttpError("Manual not found.", 404);
+    }
 
-      const priceInNaira = Number(manual.price);
-      const amountInKobo = Math.round(priceInNaira * 100);
-      const courseCode = String(manual.courseCode || "").trim().toUpperCase();
-      if (
-        !Number.isFinite(priceInNaira) ||
-        priceInNaira <= 0 ||
-        !Number.isSafeInteger(amountInKobo)
-      ) {
-        throw createHttpError("Manual has an invalid price.", 400);
-      }
-      if (!courseCode) {
-        throw createHttpError("Manual has no valid course code.", 400);
-      }
+    const manualOwner = manual.rep || manual.addedBy;
+    if (
+      String(manualOwner?._id || manualOwner || "") === String(req.user._id)
+    ) {
+      throw createHttpError(
+        "You cannot purchase a manual that you listed yourself.",
+        400,
+      );
+    }
+    if (manual.isPaused === true || manual.status === "paused" || manual.isAvailable === false) {
+      throw createHttpError(
+        "This manual is currently paused or unavailable for purchase.",
+        400,
+      );
+    }
 
-      const checkoutConfig = getCheckoutConfig();
+    const priceInNaira = Number(manual.price);
+    const amountInKobo = Math.round(priceInNaira * 100);
+    const courseCode = String(manual.courseCode || "").trim().toUpperCase();
+    if (
+      !Number.isFinite(priceInNaira) ||
+      priceInNaira <= 0 ||
+      !Number.isSafeInteger(amountInKobo)
+    ) {
+      throw createHttpError("Manual has an invalid price.", 400);
+    }
+    if (!courseCode) {
+      throw createHttpError("Manual has no valid course code.", 400);
+    }
 
-      return Transaction.findOne({
+    const checkoutConfig = getCheckoutConfig();
+    const pendingTransaction = await Transaction.findOne({
+      student: req.user._id,
+      manual: manual._id,
+      status: "PENDING",
+    });
+    if (pendingTransaction) {
+      const pendingRef =
+        pendingTransaction.transactionRef || pendingTransaction.reference;
+      const pendingAmountKobo = Math.round(Number(pendingTransaction.amount) * 100);
+      const checkoutPayload = buildCheckoutPayload({
+        merchantCode: checkoutConfig.merchantCode,
+        payItemId: checkoutConfig.payItemId,
+        txnRef: pendingRef,
+        amountInKobo: pendingAmountKobo,
+        redirectUrl: checkoutConfig.redirectUrl,
+      });
+
+      return res.status(200).json({
+        success: true,
+        ...checkoutPayload,
+        data: checkoutPayload,
+      });
+    }
+
+    const existingPurchase = await Transaction.findOne({
+      student: req.user._id,
+      manual: manual._id,
+      status: { $in: successfulStatuses },
+    });
+    if (existingPurchase) {
+      throw createHttpError(
+        "You have already paid for this manual. Open your purchased manuals to view the pickup details.",
+        409,
+      );
+    }
+
+    const txnRef = generateTransactionRef();
+    const checkoutPayload = buildCheckoutPayload({
+      merchantCode: checkoutConfig.merchantCode,
+      payItemId: checkoutConfig.payItemId,
+      txnRef,
+      amountInKobo,
+      redirectUrl: checkoutConfig.redirectUrl,
+    });
+    const transactionFields = {
+      studentId: req.user._id,
+      student: req.user._id,
+      matricNumber: normalizedMatricNumber,
+      manualId: manual._id,
+      manual: manual._id,
+      repId: manualOwner || null,
+      courseCode,
+      amount: priceInNaira,
+      transactionRef: txnRef,
+      reference: txnRef,
+      status: "PENDING",
+      dispatchStatus: "UNCLAIMED",
+      gatewayResponse: { checkoutConfig: checkoutPayload },
+    };
+
+    await Transaction.findOneAndUpdate(
+      {
         student: req.user._id,
         manual: manual._id,
         status: "PENDING",
-      })
-        .then((pendingTransaction) => {
-          if (pendingTransaction) {
-            const pendingRef =
-              pendingTransaction.transactionRef || pendingTransaction.reference;
-            const pendingAmountKobo = Math.round(
-              Number(pendingTransaction.amount) * 100,
-            );
-            const checkoutPayload = buildCheckoutPayload({
-              merchantCode: checkoutConfig.merchantCode,
-              payItemId: checkoutConfig.payItemId,
-              txnRef: pendingRef,
-              amountInKobo: pendingAmountKobo,
-              redirectUrl: checkoutConfig.redirectUrl,
-            });
+      },
+      { $set: transactionFields },
+      { new: true, runValidators: true, upsert: true, setDefaultsOnInsert: true },
+    );
 
-            return res.status(200).json({
-              success: true,
-              ...checkoutPayload,
-              data: checkoutPayload,
-            });
-          }
+    void sendManualPurchaseConsentEmail(
+      email,
+      fullName,
+      courseCode,
+      manual.courseTitle,
+      priceInNaira,
+    )
+      .then(() => console.log(`Manual purchase consent email sent to ${email}`))
+      .catch((error) =>
+        console.error("Failed to send manual purchase consent email:", error.message),
+      );
 
-          return Transaction.findOne({
-            student: req.user._id,
-            manual: manual._id,
-            status: { $in: successfulStatuses },
-          });
-        })
-        .then((existingPurchase) => {
-          if (res.headersSent) return null;
-          if (existingPurchase) {
-            throw createHttpError(
-              "You have already paid for this manual. Open your purchased manuals to view the pickup details.",
-              409,
-            );
-          }
-
-          const txnRef = generateTransactionRef();
-          const checkoutPayload = buildCheckoutPayload({
-            merchantCode: checkoutConfig.merchantCode,
-            payItemId: checkoutConfig.payItemId,
-            txnRef,
-            amountInKobo,
-            redirectUrl: checkoutConfig.redirectUrl,
-          });
-
-          const transactionFields = {
-            studentId: req.user._id,
-            student: req.user._id,
-            matricNumber: normalizedMatricNumber,
-            manualId: manual._id,
-            manual: manual._id,
-            repId: manual.addedBy || null,
-            courseCode,
-            amount: priceInNaira,
-            transactionRef: txnRef,
-            reference: txnRef,
-            status: "PENDING",
-            dispatchStatus: "UNCLAIMED",
-            gatewayResponse: { checkoutConfig: checkoutPayload },
-          };
-
-          return Transaction.findOneAndUpdate(
-            {
-              student: req.user._id,
-              manual: manual._id,
-              status: "PENDING",
-            },
-            { $set: transactionFields },
-            { new: true, runValidators: true, upsert: true, setDefaultsOnInsert: true },
-          ).then(() => {
-            sendManualPurchaseConsentEmail(
-              email,
-              fullName,
-              courseCode,
-              manual.courseTitle,
-              priceInNaira,
-            )
-              .then(() => console.log(`Manual purchase consent email sent to ${email}`))
-              .catch((error) =>
-                console.error("Failed to send manual purchase consent email:", error.message),
-              );
-
-            return res.status(200).json({
-              success: true,
-              ...checkoutPayload,
-              data: checkoutPayload,
-            });
-          });
-        });
-    })
-    .catch((error) => {
-      console.error("Interswitch transaction initialization failed:", error);
-      return res.status(error.statusCode || (error.code === 11000 ? 409 : 502)).json({
-        message:
-          error.code === 11000
-            ? "A payment is already pending for this manual. Complete it or contact support."
-            : error.message || "Payment initialization failed.",
-      });
+    return res.status(200).json({
+      success: true,
+      ...checkoutPayload,
+      data: checkoutPayload,
     });
+  } catch (error) {
+    console.error("Interswitch transaction initialization failed:", error);
+    return res.status(error.statusCode || (error.code === 11000 ? 409 : 502)).json({
+      message:
+        error.code === 11000
+          ? "A payment is already pending for this manual. Complete it or contact support."
+          : error.message || "Payment initialization failed.",
+    });
+  }
 };
 
 const verifyPayment = (req, res) => {

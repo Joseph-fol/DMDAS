@@ -11,6 +11,7 @@ import {
   X,
 } from "lucide-react";
 import { useToast } from "@/context/ToastContext";
+import { useAuth } from "@/app/context/AuthContext";
 import {
   fetchSuperRepManuals,
   moderateSuperRepManual,
@@ -19,10 +20,10 @@ import type { SuperRepManualItem } from "../../types";
 
 export default function SuperRepManualsPage() {
   const { showToast } = useToast();
+  const { user } = useAuth();
   const [manuals, setManuals] = useState<SuperRepManualItem[]>([]);
   const [loading, setLoading] = useState(true);
   const [searchTerm, setSearchTerm] = useState("");
-  const [levelFilter, setLevelFilter] = useState("all");
   const [statusFilter, setStatusFilter] = useState("all");
 
   // Pause modal state
@@ -35,10 +36,7 @@ export default function SuperRepManualsPage() {
   const loadManuals = useCallback(async () => {
     setLoading(true);
     try {
-      const items = await fetchSuperRepManuals({
-        level: levelFilter,
-        status: statusFilter,
-      });
+      const items = await fetchSuperRepManuals({ status: statusFilter });
       setManuals(items);
     } catch (err) {
       showToast(
@@ -48,7 +46,7 @@ export default function SuperRepManualsPage() {
     } finally {
       setLoading(false);
     }
-  }, [levelFilter, showToast, statusFilter]);
+  }, [showToast, statusFilter]);
 
   useEffect(() => {
     void loadManuals();
@@ -64,6 +62,13 @@ export default function SuperRepManualsPage() {
         m.repName.toLowerCase().includes(q)
     );
   }, [manuals, searchTerm]);
+
+  const department = user?.department?.trim() || "Assigned department";
+  const rawLevel = user?.level?.trim() || "";
+  const levelNumber = rawLevel.match(/\d+/)?.[0] || "";
+  const scopeLabel = `${department} • ${
+    levelNumber ? `${levelNumber} Level` : "Assigned level"
+  } Oversight`;
 
   const handleConfirmPause = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -120,8 +125,11 @@ export default function SuperRepManualsPage() {
             Departmental Manuals Oversight
           </h2>
           <p className="mt-1 text-sm text-slate-500 dark:text-zinc-400">
-            Monitor pricing and availability across departmental levels and pause non-compliant listings.
+            Monitor pricing and availability within your assigned jurisdiction and pause non-compliant listings.
           </p>
+          <span className="mt-2 inline-flex max-w-full items-center rounded-full border border-[#E1193E]/15 bg-[#FFF0F3] px-3 py-1 text-[11px] font-semibold text-[#C20E30] dark:border-rose-900/50 dark:bg-rose-950/30 dark:text-rose-300">
+            {scopeLabel}
+          </span>
         </div>
 
         <button
@@ -137,7 +145,7 @@ export default function SuperRepManualsPage() {
 
       {/* Filters */}
       <div className="grid grid-cols-1 gap-3 rounded-2xl border border-slate-200/80 bg-white p-4 shadow-xs dark:border-neutral-800 dark:bg-neutral-950 md:grid-cols-12">
-        <div className="relative md:col-span-6">
+        <div className="relative md:col-span-9">
           <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" />
           <input
             type="text"
@@ -146,22 +154,6 @@ export default function SuperRepManualsPage() {
             placeholder="Search course code, title, or Course Rep..."
             className="w-full rounded-xl border border-slate-200 bg-slate-50 py-2 pl-9 pr-3 text-xs outline-none focus:border-[#E1193E] dark:border-neutral-800 dark:bg-neutral-900 dark:text-white"
           />
-        </div>
-
-        <div className="md:col-span-3">
-          <select
-            aria-label="Filter by level"
-            value={levelFilter}
-            onChange={(e) => setLevelFilter(e.target.value)}
-            className="w-full rounded-xl border border-slate-200 bg-slate-50 px-3 py-2 text-xs font-semibold outline-none focus:border-[#E1193E] dark:border-neutral-800 dark:bg-neutral-900 dark:text-white"
-          >
-            <option value="all">All Levels</option>
-            <option value="100">100 Level</option>
-            <option value="200">200 Level</option>
-            <option value="300">300 Level</option>
-            <option value="400">400 Level</option>
-            <option value="500">500 Level</option>
-          </select>
         </div>
 
         <div className="md:col-span-3">

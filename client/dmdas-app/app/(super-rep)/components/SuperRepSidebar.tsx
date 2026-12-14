@@ -10,10 +10,12 @@ import {
   ChevronLeft,
   ChevronRight,
   ClipboardCheck,
+  CreditCard,
   Download,
   HelpCircle,
   LayoutDashboard,
   PlusSquare,
+  QrCode,
   ReceiptText,
   Share,
   ShoppingBag,
@@ -80,6 +82,21 @@ export default function SuperRepSidebar({
   ];
 
   const personalItems = [
+    {
+      name: "My Listed Manuals",
+      href: "/super-rep/my-manuals",
+      icon: BookOpen,
+    },
+    {
+      name: "Handover Scanner",
+      href: "/super-rep/handover-scanner",
+      icon: QrCode,
+    },
+    {
+      name: "Settlement & Payout",
+      href: "/super-rep/settlement",
+      icon: CreditCard,
+    },
     {
       name: "Buy Manuals",
       href: "/super-rep/buy-manuals",

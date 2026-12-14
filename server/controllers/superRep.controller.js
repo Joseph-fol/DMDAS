@@ -15,7 +15,24 @@ function escapeRegex(value) {
 function buildDepartmentRegex(department) {
   const trimmed = String(department || "").trim();
   if (!trimmed) return null;
-  return new RegExp(`^${escapeRegex(trimmed)}$`, "i");
+  return new RegExp(`^\\s*${escapeRegex(trimmed)}\\s*$`, "i");
+}
+
+function normalizeLevel(level) {
+  const match = String(level || "").trim().match(/\d+/);
+  return match ? match[0] : "";
+}
+
+function buildLevelRegex(level) {
+  const normalized = normalizeLevel(level);
+  if (!normalized) return null;
+  return new RegExp(`^\\s*${normalized}\\s*(?:L(?:evel)?)?\\s*$`, "i");
+}
+
+function isSameLevel(levelA, levelB) {
+  const normalizedA = normalizeLevel(levelA);
+  const normalizedB = normalizeLevel(levelB);
+  return Boolean(normalizedA && normalizedB && normalizedA === normalizedB);
 }
 
 function resolveScopedDepartment(req) {
@@ -24,6 +41,14 @@ function resolveScopedDepartment(req) {
     return req.query.department.trim();
   }
   return String(req.user?.department || "").trim();
+}
+
+function resolveScopedLevel(req) {
+  const isAdmin = req.user?.role === "admin";
+  if (isAdmin && typeof req.query?.level === "string" && req.query.level.trim()) {
+    return req.query.level.trim();
+  }
+  return String(req.user?.level || "").trim();
 }
 
 function isSameDepartment(deptA, deptB) {
@@ -41,33 +66,57 @@ function isTxCollected(tx) {
   );
 }
 
-async function getDepartmentRepIds(department) {
+async function getDepartmentRepIds(department, level) {
   const deptRegex = buildDepartmentRegex(department);
-  const query = deptRegex
-    ? { department: deptRegex, role: { $in: ["rep", "superRep", "super_rep"] } }
-    : { role: { $in: ["rep", "superRep", "super_rep"] } };
+  const levelRegex = buildLevelRegex(level);
+  const query = {
+    ...(deptRegex ? { department: deptRegex } : {}),
+    ...(levelRegex ? { level: levelRegex } : {}),
+    role: { $in: ["rep", "superRep", "super_rep"] },
+  };
 
   const reps = await User.find(query).select("_id fullName level department").lean();
   return reps;
 }
 
-async function getDepartmentManualDocs(department, repIds) {
+async function getDepartmentManualDocs(department, level, repIds) {
   const deptRegex = buildDepartmentRegex(department);
+  const levelRegex = buildLevelRegex(level);
   const conditions = [];
   if (repIds.length > 0) {
     conditions.push({ addedBy: { $in: repIds } });
   }
-  if (deptRegex) {
-    conditions.push({ department: deptRegex });
+  if (deptRegex || levelRegex) {
+    conditions.push({
+      ...(deptRegex ? { department: deptRegex } : {}),
+      ...(levelRegex ? { level: levelRegex } : {}),
+    });
   }
   if (conditions.length === 0) {
     return [];
   }
 
-  return Manual.find({ $or: conditions })
-    .populate("addedBy", "fullName level department matricNumber email repApprovalStatus")
+  const manuals = await Manual.find({ $or: conditions })
+    .populate(
+      "addedBy",
+      "fullName level department matricNumber email repApprovalStatus"
+    )
     .sort({ createdAt: -1 })
     .lean();
+
+  return manuals.filter((manual) => {
+    const ownerDepartment = manual.addedBy?.department;
+    const ownerLevel = manual.addedBy?.level;
+    const manualDepartment = manual.department || ownerDepartment;
+    const manualLevel = manual.level || ownerLevel;
+    return (
+      (!department ||
+        (isSameDepartment(ownerDepartment, department) &&
+          isSameDepartment(manualDepartment, department))) &&
+      (!level ||
+        (isSameLevel(ownerLevel, level) && isSameLevel(manualLevel, level)))
+    );
+  });
 }
 
 /**
@@ -76,19 +125,24 @@ async function getDepartmentManualDocs(department, repIds) {
 const getDepartmentOverview = async (req, res) => {
   try {
     const department = resolveScopedDepartment(req);
+    const level = resolveScopedLevel(req);
     const isAdmin = req.user?.role === "admin";
 
-    if (!isAdmin && !department) {
+    if (!isAdmin && (!department || !level)) {
       return res.status(400).json({
         success: false,
-        message: "Your Super Rep profile must specify a department.",
+        message: "Your Super Rep profile must specify a department and level.",
       });
     }
 
     const deptRegex = buildDepartmentRegex(department);
-    const deptUserFilter = deptRegex ? { department: deptRegex } : {};
+    const levelRegex = buildLevelRegex(level);
+    const deptUserFilter = {
+      ...(deptRegex ? { department: deptRegex } : {}),
+      ...(levelRegex ? { level: levelRegex } : {}),
+    };
 
-    const [deptReps, upgradeRequestsCount, openDisputes] = await Promise.all([
+    const [deptReps, upgradeRequestsCount, deptRepActors] = await Promise.all([
       User.find({ ...deptUserFilter, role: "rep" })
         .select(
           "fullName matricNumber level department verificationStatus faceCaptureUrl repApprovalStatus createdAt"
@@ -96,15 +150,22 @@ const getDepartmentOverview = async (req, res) => {
         .sort({ createdAt: -1 })
         .lean(),
       User.countDocuments({ ...deptUserFilter, repUpgradeStatus: "pending" }),
-      Dispute.find({
-        ...(deptRegex ? { department: deptRegex } : {}),
-        status: "open",
-      })
+      getDepartmentRepIds(department, level),
+    ]);
+    const repIds = deptRepActors.map((rep) => rep._id);
+    const disputeScope = {
+      ...(deptRegex ? { department: deptRegex } : {}),
+      rep: { $in: repIds },
+      status: "open",
+    };
+    const [openDisputes, openDisputesCount] = await Promise.all([
+      Dispute.find(disputeScope)
         .populate("student", "fullName matricNumber")
         .populate("manual", "courseCode courseTitle")
         .sort({ createdAt: -1 })
         .limit(10)
         .lean(),
+      Dispute.countDocuments(disputeScope),
     ]);
 
     const verifiedRepsCount = deptReps.filter(
@@ -116,9 +177,7 @@ const getDepartmentOverview = async (req, res) => {
     );
     const pendingRepsCount = pendingRepsList.length + upgradeRequestsCount;
 
-    const allDeptRepActors = await getDepartmentRepIds(department);
-    const repIds = allDeptRepActors.map((rep) => rep._id);
-    const deptManuals = await getDepartmentManualDocs(department, repIds);
+    const deptManuals = await getDepartmentManualDocs(department, level, repIds);
 
     const activeManualsCount = deptManuals.filter(
       (manual) =>
@@ -181,16 +240,12 @@ const getDepartmentOverview = async (req, res) => {
       };
     });
 
-    const openDisputesCount = await Dispute.countDocuments({
-      ...(deptRegex ? { department: deptRegex } : {}),
-      status: "open",
-    });
-
     return res.status(200).json({
       success: true,
       message: "Department overview fetched successfully.",
       data: {
         department: department || "ALL",
+        level: level || "",
         verifiedRepsCount,
         pendingRepsCount,
         activeManualsCount,
@@ -235,18 +290,21 @@ const getDepartmentOverview = async (req, res) => {
 const getDepartmentReps = async (req, res) => {
   try {
     const department = resolveScopedDepartment(req);
+    const level = resolveScopedLevel(req);
     const isAdmin = req.user?.role === "admin";
 
-    if (!isAdmin && !department) {
+    if (!isAdmin && (!department || !level)) {
       return res.status(400).json({
         success: false,
-        message: "Your Super Rep profile must specify a department.",
+        message: "Your Super Rep profile must specify a department and level.",
       });
     }
 
     const deptRegex = buildDepartmentRegex(department);
+    const levelRegex = buildLevelRegex(level);
     const reps = await User.find({
       ...(deptRegex ? { department: deptRegex } : {}),
+      ...(levelRegex ? { level: levelRegex } : {}),
       role: "rep",
     })
       .select(
@@ -276,6 +334,7 @@ const getDepartmentReps = async (req, res) => {
       department: rep.department,
       level: rep.level || "",
       phoneNumber: rep.phoneNumber || "",
+      faceCaptureUrl: rep.faceCaptureUrl || null,
       isVerified:
         rep.verificationStatus === "verified" && Boolean(rep.faceCaptureUrl),
       verificationStatus: rep.verificationStatus || "unverified",
@@ -337,11 +396,12 @@ const updateRepStatus = async (req, res) => {
 
     if (
       req.user.role !== "admin" &&
-      !isSameDepartment(req.user.department, repUser.department)
+      (!isSameDepartment(req.user.department, repUser.department) ||
+        !isSameLevel(req.user.level, repUser.level))
     ) {
       return res.status(403).json({
         success: false,
-        message: "Access denied. You can only manage Course Reps within your department.",
+        message: "Access denied. You can only manage Course Reps within your department and level.",
       });
     }
 
@@ -376,25 +436,24 @@ const updateRepStatus = async (req, res) => {
 const getDepartmentManuals = async (req, res) => {
   try {
     const department = resolveScopedDepartment(req);
+    const level = resolveScopedLevel(req);
     const isAdmin = req.user?.role === "admin";
 
-    if (!isAdmin && !department) {
+    if (!isAdmin && (!department || !level)) {
       return res.status(400).json({
         success: false,
-        message: "Your Super Rep profile must specify a department.",
+        message: "Your Super Rep profile must specify a department and level.",
       });
     }
 
-    const levelFilter =
-      typeof req.query?.level === "string" ? req.query.level.trim() : "";
     const statusFilter =
       typeof req.query?.status === "string"
         ? req.query.status.trim().toLowerCase()
         : "";
 
-    const repActors = await getDepartmentRepIds(department);
+    const repActors = await getDepartmentRepIds(department, level);
     const repIds = repActors.map((rep) => rep._id);
-    const deptManuals = await getDepartmentManualDocs(department, repIds);
+    const deptManuals = await getDepartmentManualDocs(department, level, repIds);
 
     const manualIds = deptManuals.map((m) => m._id);
     const paidTxs =
@@ -446,12 +505,6 @@ const getDepartmentManuals = async (req, res) => {
       };
     });
 
-    if (levelFilter && levelFilter.toLowerCase() !== "all") {
-      formatted = formatted.filter(
-        (m) => String(m.level) === String(levelFilter)
-      );
-    }
-
     if (statusFilter === "paused") {
       formatted = formatted.filter((m) => m.isPaused);
     } else if (statusFilter === "active") {
@@ -487,7 +540,7 @@ const moderateManual = async (req, res) => {
 
     const manual = await Manual.findById(manualId).populate(
       "addedBy",
-      "department fullName"
+      "department level fullName"
     );
 
     if (!manual) {
@@ -499,14 +552,18 @@ const moderateManual = async (req, res) => {
 
     const manualDepartment =
       manual.department || manual.addedBy?.department || "";
+    const manualLevel = manual.level || manual.addedBy?.level || "";
 
     if (
       req.user.role !== "admin" &&
-      !isSameDepartment(req.user.department, manualDepartment)
+      (!isSameDepartment(req.user.department, manualDepartment) ||
+        !isSameDepartment(req.user.department, manual.addedBy?.department) ||
+        !isSameLevel(req.user.level, manual.addedBy?.level) ||
+        !isSameLevel(req.user.level, manualLevel))
     ) {
       return res.status(403).json({
         success: false,
-        message: "Access denied. You can only moderate manuals in your department.",
+        message: "Access denied. You can only moderate manuals in your department and level.",
       });
     }
 
@@ -594,12 +651,13 @@ const moderateManual = async (req, res) => {
 const getHandoverAudit = async (req, res) => {
   try {
     const department = resolveScopedDepartment(req);
+    const level = resolveScopedLevel(req);
     const isAdmin = req.user?.role === "admin";
 
-    if (!isAdmin && !department) {
+    if (!isAdmin && (!department || !level)) {
       return res.status(400).json({
         success: false,
-        message: "Your Super Rep profile must specify a department.",
+        message: "Your Super Rep profile must specify a department and level.",
       });
     }
 
@@ -616,9 +674,9 @@ const getHandoverAudit = async (req, res) => {
       .trim()
       .toLowerCase();
 
-    const repActors = await getDepartmentRepIds(department);
+    const repActors = await getDepartmentRepIds(department, level);
     const repIds = repActors.map((rep) => rep._id);
-    const deptManuals = await getDepartmentManualDocs(department, repIds);
+    const deptManuals = await getDepartmentManualDocs(department, level, repIds);
     const manualIds = deptManuals.map((m) => m._id);
 
     if (manualIds.length === 0) {
@@ -661,6 +719,9 @@ const getHandoverAudit = async (req, res) => {
       const collected = isTxCollected(tx);
       return {
         id: String(tx._id),
+        studentId: tx.student?._id
+          ? String(tx.student._id)
+          : String(tx.studentId || tx.student || ""),
         transactionRef: tx.transactionRef || tx.reference,
         fullName: tx.student?.fullName || "Unknown Student",
         matricNumber: tx.student?.matricNumber || tx.matricNumber || "",
@@ -706,12 +767,13 @@ const getHandoverAudit = async (req, res) => {
 const getDepartmentDisputes = async (req, res) => {
   try {
     const department = resolveScopedDepartment(req);
+    const level = resolveScopedLevel(req);
     const isAdmin = req.user?.role === "admin";
 
-    if (!isAdmin && !department) {
+    if (!isAdmin && (!department || !level)) {
       return res.status(400).json({
         success: false,
-        message: "Your Super Rep profile must specify a department.",
+        message: "Your Super Rep profile must specify a department and level.",
       });
     }
 
@@ -720,9 +782,11 @@ const getDepartmentDisputes = async (req, res) => {
         ? req.query.status.trim().toLowerCase()
         : "";
     const deptRegex = buildDepartmentRegex(department);
+    const repActors = await getDepartmentRepIds(department, level);
 
     const query = {
       ...(deptRegex ? { department: deptRegex } : {}),
+      rep: { $in: repActors.map((rep) => rep._id) },
     };
     if (["open", "resolved", "escalated"].includes(statusFilter)) {
       query.status = statusFilter;
@@ -835,7 +899,7 @@ const resolveDepartmentDispute = async (req, res) => {
       });
     }
 
-    const dispute = await Dispute.findById(id);
+    const dispute = await Dispute.findById(id).populate("rep", "department level");
     if (!dispute) {
       return res.status(404).json({
         success: false,
@@ -845,11 +909,13 @@ const resolveDepartmentDispute = async (req, res) => {
 
     if (
       req.user.role !== "admin" &&
-      !isSameDepartment(req.user.department, dispute.department)
+      (!isSameDepartment(req.user.department, dispute.department) ||
+        !isSameDepartment(req.user.department, dispute.rep?.department) ||
+        !isSameLevel(req.user.level, dispute.rep?.level))
     ) {
       return res.status(403).json({
         success: false,
-        message: "Access denied. You can only manage disputes within your department.",
+        message: "Access denied. You can only manage disputes within your department and level.",
       });
     }
 

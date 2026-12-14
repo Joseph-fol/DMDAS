@@ -83,14 +83,10 @@ export async function updateSuperRepApprovalStatus(
 }
 
 export async function fetchSuperRepManuals(filters?: {
-  level?: string;
   status?: string;
 }): Promise<SuperRepManualItem[]> {
   try {
     const params = new URLSearchParams();
-    if (filters?.level && filters.level !== "all") {
-      params.set("level", filters.level);
-    }
     if (filters?.status && filters.status !== "all") {
       params.set("status", filters.status);
     }

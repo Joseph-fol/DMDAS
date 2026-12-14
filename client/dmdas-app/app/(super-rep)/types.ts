@@ -32,6 +32,7 @@ export interface SuperRepDisputeSummary {
 
 export interface SuperRepOverviewData {
   department: string;
+  level: string;
   verifiedRepsCount: number;
   pendingRepsCount: number;
   activeManualsCount: number;
@@ -52,6 +53,7 @@ export interface SuperRepCourseRepItem {
   department: string;
   level: string;
   phoneNumber: string;
+  faceCaptureUrl: string | null;
   isVerified: boolean;
   verificationStatus: "unverified" | "pending_review" | "verified" | "rejected";
   repApprovalStatus: "pending" | "approved" | "suspended";
@@ -85,6 +87,7 @@ export interface SuperRepManualItem {
 
 export interface SuperRepAuditItem {
   id: string;
+  studentId: string;
   transactionRef: string;
   fullName: string;
   matricNumber: string;

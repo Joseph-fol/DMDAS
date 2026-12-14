@@ -46,11 +46,15 @@ export default function SuperRepRootLayout({
 
       try {
         const parsed = JSON.parse(rawUser || "{}") as Partial<AuthUser>;
-        if (parsed.role === "rep" || parsed.role === "superRep") {
+        if (parsed.role === "rep") {
           router.replace("/dashboard-rep");
           return;
         }
-        if (parsed.role !== "super_rep" && parsed.role !== "admin") {
+        if (
+          parsed.role !== "super_rep" &&
+          parsed.role !== "superRep" &&
+          parsed.role !== "admin"
+        ) {
           router.replace("/dashboard");
           return;
         }
