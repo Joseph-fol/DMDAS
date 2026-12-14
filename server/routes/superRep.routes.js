@@ -4,7 +4,9 @@ const { verifyToken, requireSuperRep } = require("../middleware/auth");
 const {
   getDepartmentOverview,
   getDepartmentReps,
-  updateRepStatus,
+  inviteCourseRep,
+  getCourseRepInvites,
+  revokeCourseRepInvite,
   getDepartmentManuals,
   moderateManual,
   getHandoverAudit,
@@ -16,7 +18,9 @@ router.use(verifyToken, requireSuperRep);
 
 router.get("/overview", getDepartmentOverview);
 router.get("/reps", getDepartmentReps);
-router.patch("/reps/:repId/status", updateRepStatus);
+router.post("/invites", inviteCourseRep);
+router.get("/invites", getCourseRepInvites);
+router.delete("/invites/:inviteId", revokeCourseRepInvite);
 router.get("/manuals", getDepartmentManuals);
 router.patch("/manuals/:manualId/moderation", moderateManual);
 router.get("/audit", getHandoverAudit);

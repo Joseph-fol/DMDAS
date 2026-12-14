@@ -63,6 +63,19 @@ export interface SuperRepCourseRepItem {
   createdAt: string;
 }
 
+export interface SuperRepInviteItem {
+  id: string;
+  fullName: string;
+  matricNumber: string;
+  email: string;
+  department: string;
+  level: string;
+  status: "pending" | "accepted" | "expired" | "revoked";
+  expiresAt: string;
+  createdAt: string;
+  inviteLink: string | null;
+}
+
 export interface SuperRepManualItem {
   id: string;
   courseCode: string;

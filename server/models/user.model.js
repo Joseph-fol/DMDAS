@@ -134,6 +134,10 @@ let userSchema = mongoose.Schema({
         default: "approved",
         index: true
     },
+    isRepApproved: {
+        type: Boolean,
+        default: false
+    },
     repRequestDetails: {
         courseCodes: { type: [String], default: [] },
         level: { type: String, default: "" },

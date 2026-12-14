@@ -44,6 +44,15 @@ const verifyToken = async (req, res, next) => {
     }
 };
 
+const optionalVerifyToken = async (req, res, next) => {
+    if (!req.headers.authorization) {
+        req.user = null;
+        return next();
+    }
+
+    return verifyToken(req, res, next);
+};
+
 const isRep = (req, res, next) => {
     if (
         req.user &&
@@ -155,6 +164,7 @@ const requireSuperRep = async (req, res, next) => {
 
 module.exports = {
     verifyToken,
+    optionalVerifyToken,
     authMiddleware: verifyToken,
     isRep,
     isStudent,

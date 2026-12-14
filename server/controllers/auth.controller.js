@@ -1,8 +1,11 @@
 const User = require("../models/user.model");
+const RepInvite = require("../models/repInvite.model");
 const Transaction = require("../models/transaction.model");
 const Notification = require("../models/notification.model");
 const bcrypt = require("bcrypt");
+const crypto = require("crypto");
 const jwt = require("jsonwebtoken");
+const mongoose = require("mongoose");
 const { sendPinResetEmail } = require("../services/resetPin.service");
 const { sendWelcomeEmail } = require("../services/welcomeEmail.service");
 const { getJson, setJson } = require("../util/redis");
@@ -54,6 +57,11 @@ const buildAuthUserPayload = (user) => ({
 });
 
 const userSignup = async (req, res) => {
+  if (req.body?.repInviteToken) {
+    req.body.token = req.body.repInviteToken;
+    return acceptRepInvite(req, res);
+  }
+
   const {
     fullName,
     email,
@@ -62,11 +70,10 @@ const userSignup = async (req, res) => {
     phoneNumber,
     level,
     pin,
-    role,
     acceptedTerms,
   } = req.body;
 
-  if (!fullName || !email || !matricNumber || !department || !phoneNumber || !level || !pin || !role) {
+  if (!fullName || !email || !matricNumber || !department || !phoneNumber || !level || !pin) {
     return res.status(400).json({ message: "All input fields are required" });
   }
   if (!isSixDigitPin(pin)) {
@@ -98,7 +105,7 @@ const userSignup = async (req, res) => {
       phoneNumber,
       level: sanitizedLevel,
       pin: hashedPin,
-      role: role === "rep" ? "rep" : "student",
+      role: "student",
       subscriptionTier: getRepTier(),
       termsAccepted: true,
       termsAcceptedAt: new Date(),
@@ -106,13 +113,10 @@ const userSignup = async (req, res) => {
     });
 
     await newUserInformation.save();
-    const isRep = newUserInformation.role === "rep";
     await Notification.create({
       user: newUserInformation._id,
-      title: isRep ? "Welcome to the DMDAS Rep Portal" : "Welcome to DMDAS",
-      message: isRep
-        ? "Your representative account is ready to manage manuals and track student purchases."
-        : "Your student account is ready for manual purchases and pickup.",
+      title: "Welcome to DMDAS",
+      message: "Your student account is ready for manual purchases and pickup.",
       type: "welcome",
     });
     console.log("User details successfully saved");
@@ -422,6 +426,266 @@ const getUserProfile = async (req, res) => {
   }
 };
 
+const hashRepInviteToken = (token) =>
+  crypto.createHash("sha256").update(token).digest("hex");
+
+const createInviteError = (statusCode, message) => {
+  const error = new Error(message);
+  error.statusCode = statusCode;
+  return error;
+};
+
+const normalizeInvitePhone = (phoneNumber) => {
+  const digits = String(phoneNumber || "").replace(/\D/g, "");
+  if (digits.startsWith("234")) {
+    return `0${digits.slice(3).replace(/^0/, "")}`;
+  }
+  return digits;
+};
+
+const verifyRepInviteToken = async (req, res) => {
+  res.set("Cache-Control", "no-store");
+  try {
+    const rawToken = String(req.params.token || "");
+    if (!/^[a-f0-9]{64}$/i.test(rawToken)) {
+      return res.status(200).json({ valid: false });
+    }
+
+    const tokenHash = hashRepInviteToken(rawToken);
+    const now = new Date();
+    const invite = await RepInvite.findOne({
+      tokenHash,
+      status: "pending",
+      expiresAt: { $gt: now },
+    }).lean();
+
+    if (!invite) {
+      await RepInvite.updateOne(
+        { tokenHash, status: "pending", expiresAt: { $lte: now } },
+        { $set: { status: "expired", rawToken: null } },
+      );
+      return res.status(200).json({
+        valid: false,
+        message: "This invitation link has expired or has already been used.",
+      });
+    }
+
+    const [emailUser, matricUser] = await Promise.all([
+      User.findOne({ email: invite.email }).select("_id").lean(),
+      User.findOne({ matricNumber: invite.matricNumber }).select("_id").lean(),
+    ]);
+
+    return res.status(200).json({
+      valid: true,
+      fullName: invite.fullName,
+      matricNumber: invite.matricNumber,
+      email: invite.email,
+      department: invite.department,
+      level: invite.level,
+      accountExists: Boolean(emailUser || matricUser),
+    });
+  } catch (error) {
+    console.error("[Auth verifyRepInviteToken]", error);
+    return res.status(500).json({
+      valid: false,
+      message: "Unable to verify this invitation right now.",
+    });
+  }
+};
+
+const acceptRepInvite = async (req, res) => {
+  const rawToken = String(req.body?.token || "");
+  if (!/^[a-f0-9]{64}$/i.test(rawToken)) {
+    return res.status(400).json({ message: "A valid invitation token is required." });
+  }
+
+  const pin = String(req.body?.pin || "");
+  const phoneNumber = normalizeInvitePhone(req.body?.phoneNumber);
+  let session;
+  let acceptedUser;
+  let createdAccount = false;
+
+  try {
+    session = await mongoose.startSession();
+    await session.withTransaction(async () => {
+      acceptedUser = undefined;
+      createdAccount = false;
+      const now = new Date();
+      const invite = await RepInvite.findOneAndUpdate(
+        {
+          tokenHash: hashRepInviteToken(rawToken),
+          status: "pending",
+          expiresAt: { $gt: now },
+        },
+        {
+          $set: {
+            status: "accepted",
+            acceptedAt: now,
+            rawToken: null,
+          },
+        },
+        { new: true, session },
+      );
+
+      if (!invite) {
+        throw createInviteError(
+          410,
+          "This invitation link has expired or has already been used.",
+        );
+      }
+
+      const emailUser = await User.findOne({ email: invite.email }).session(
+        session,
+      );
+      const matricUser = await User.findOne({
+        matricNumber: invite.matricNumber,
+      }).session(session);
+
+      if (
+        emailUser &&
+        matricUser &&
+        String(emailUser._id) !== String(matricUser._id)
+      ) {
+        throw createInviteError(
+          409,
+          "The invited email and matric number belong to different accounts. Contact your Super Rep.",
+        );
+      }
+
+      const existingUser = emailUser || matricUser;
+      if (existingUser) {
+        if (!req.user) {
+          throw createInviteError(
+            401,
+            "Sign in to your existing DMDAS account before accepting this invitation.",
+          );
+        }
+        if (String(req.user._id) !== String(existingUser._id)) {
+          throw createInviteError(
+            403,
+            "Sign in with the account matching this invitation.",
+          );
+        }
+        if (["admin", "super_rep", "superRep"].includes(existingUser.role)) {
+          throw createInviteError(
+            409,
+            "This account cannot be changed to a Course Rep account.",
+          );
+        }
+        if (
+          existingUser.role === "rep" &&
+          existingUser.repApprovalStatus === "suspended"
+        ) {
+          throw createInviteError(
+            403,
+            "This Course Rep account is suspended by an Admin and cannot be reactivated with an invitation.",
+          );
+        }
+
+        existingUser.role = "rep";
+        existingUser.repApprovalStatus = "approved";
+        existingUser.isRepApproved = true;
+        existingUser.repUpgradeStatus = "approved";
+        existingUser.department = invite.department;
+        existingUser.level = invite.level;
+        existingUser.approvedBy = invite.invitedBy;
+        await existingUser.save({ session });
+        acceptedUser = existingUser;
+      } else {
+        if (req.user) {
+          throw createInviteError(
+            409,
+            "This invitation does not match the signed-in account.",
+          );
+        }
+        if (req.body?.acceptedTerms !== true) {
+          throw createInviteError(
+            400,
+            "You must accept the Terms & Conditions and Privacy Policy.",
+          );
+        }
+        if (!/^\d{6}$/.test(pin)) {
+          throw createInviteError(400, "PIN must be exactly 6 digits.");
+        }
+        if (!/^0\d{10}$/.test(phoneNumber)) {
+          throw createInviteError(
+            400,
+            "Enter a valid Nigerian phone number (e.g., 08123456789).",
+          );
+        }
+        const hashedPin = await bcrypt.hash(pin, await bcrypt.genSalt(10));
+        acceptedUser = new User({
+          fullName: invite.fullName,
+          email: invite.email,
+          matricNumber: invite.matricNumber,
+          department: invite.department,
+          level: invite.level,
+          phoneNumber,
+          pin: hashedPin,
+          role: "rep",
+          repApprovalStatus: "approved",
+          isRepApproved: true,
+          repUpgradeStatus: "approved",
+          approvedBy: invite.invitedBy,
+          termsAccepted: true,
+          termsAcceptedAt: now,
+          termsVersion: "2026-12-03",
+          subscriptionTier: getRepTier(),
+        });
+        await acceptedUser.save({ session });
+        createdAccount = true;
+      }
+
+      invite.acceptedBy = acceptedUser._id;
+      await invite.save({ session });
+      await Notification.create(
+        [
+          {
+            user: invite.invitedBy,
+            title: "Course Rep invitation accepted",
+            message: `${invite.fullName} (${invite.matricNumber}) accepted your Course Rep invitation.`,
+            type: "rep_invite_accepted",
+          },
+        ],
+        { session },
+      );
+    });
+
+    const token = jwt.sign(
+      {
+        id: acceptedUser._id,
+        matricNumber: acceptedUser.matricNumber,
+        role: acceptedUser.role,
+      },
+      jwtSecretKey,
+      { expiresIn: "30m" },
+    );
+    const safeUser = buildAuthUserPayload(acceptedUser);
+    return res.status(createdAccount ? 201 : 200).json({
+      success: true,
+      message: "Course Rep invitation accepted.",
+      ...safeUser,
+      user: safeUser,
+      token,
+    });
+  } catch (error) {
+    console.error("[Auth acceptRepInvite]", error);
+    const statusCode =
+      error.statusCode || (error.code === 11000 ? 409 : 500);
+    return res.status(statusCode).json({
+      success: false,
+      message:
+        error.statusCode || error.code === 11000
+          ? error.message
+          : "Unable to accept this invitation.",
+    });
+  } finally {
+    if (session) {
+      await session.endSession();
+    }
+  }
+};
+
 module.exports = {
   userSignup,
   userSignin,
@@ -431,4 +695,6 @@ module.exports = {
   resetPinWithOTP,
   resetPasswordSetting,
   getUserProfile,
+  verifyRepInviteToken,
+  acceptRepInvite,
 };

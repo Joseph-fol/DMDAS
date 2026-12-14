@@ -203,8 +203,11 @@ All routes are mounted under `/api` in `server/index.js`.
 
 | Method | Route | Purpose |
 | --- | --- | --- |
-| POST | `/api/signup` | Register a new user |
+| POST | `/api/signup` | Register a student account |
+| POST | `/api/auth/register` | Register a student or accept a valid `repInviteToken` |
 | POST | `/api/signin` | Log in a user and receive JWT |
+| GET | `/api/auth/rep-invite/:token` | Verify a pending, unexpired Course Rep invitation |
+| POST | `/api/auth/rep-invite/accept` | Accept a single-use Course Rep invitation |
 | POST | `/api/requestPin` | Request OTP-based PIN reset using matric number + email |
 | POST | `/api/requestPinByEmail` | Request PIN reset by email |
 | POST | `/api/resetPin` | Reset PIN with OTP |
@@ -240,7 +243,15 @@ All routes are mounted under `/api` in `server/index.js`.
 | POST | `/api/rep/saveAccount` | Save settlement details |
 | POST | `/api/rep/editBankDetails` | Update saved bank account details |
 
-### 6.4 General routes (`server/routes/general.route.js`)
+### 6.4 Super Rep invitation routes (`server/routes/superRep.routes.js`)
+
+| Method | Route | Purpose |
+| --- | --- | --- |
+| POST | `/api/super-rep/invites` | Create and email a department-and-level-scoped Course Rep invite |
+| GET | `/api/super-rep/invites` | List scoped invitations and copyable pending links |
+| DELETE | `/api/super-rep/invites/:inviteId` | Revoke an unused pending invitation |
+
+### 6.5 General routes (`server/routes/general.route.js`)
 
 | Method | Route | Purpose |
 | --- | --- | --- |
@@ -291,10 +302,11 @@ A student creates an account with:
 - phone number
 - level
 - pin
-- role
+- accepted terms
 
 The system:
 
+- always assigns the public signup role as `student`
 - validates required fields
 - hashes the PIN using bcrypt
 - creates a MongoDB user record

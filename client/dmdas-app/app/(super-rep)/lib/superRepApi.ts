@@ -6,6 +6,7 @@ import type {
   SuperRepDisputeItem,
   SuperRepManualItem,
   SuperRepOverviewData,
+  SuperRepInviteItem,
 } from "../types";
 
 interface ApiEnvelope<T> {
@@ -63,22 +64,53 @@ export async function fetchSuperRepReps(): Promise<SuperRepCourseRepItem[]> {
   }
 }
 
-export async function updateSuperRepApprovalStatus(
-  repId: string,
-  repApprovalStatus: "approved" | "suspended" | "pending"
-): Promise<{ id: string; repApprovalStatus: string }> {
+export async function fetchSuperRepInvites(): Promise<SuperRepInviteItem[]> {
   try {
-    const res = await axios.patch<
-      ApiEnvelope<{ id: string; repApprovalStatus: string }>
-    >(
-      apiUrl(`/api/super-rep/reps/${encodeURIComponent(repId)}/status`),
-      { repApprovalStatus },
+    const res = await axios.get<ApiEnvelope<SuperRepInviteItem[]>>(
+      apiUrl("/api/super-rep/invites"),
       { headers: authHeaders() }
     );
-    triggerSuperRepSidebarRefresh();
+    return res.data.data || [];
+  } catch (err) {
+    throw extractError(err, "Unable to load sent invitations.");
+  }
+}
+
+export async function createSuperRepInvite(payload: {
+  fullName: string;
+  matricNumber: string;
+  email: string;
+}): Promise<{
+  invite: Omit<SuperRepInviteItem, "inviteLink">;
+  inviteLink: string;
+  emailSent: boolean;
+}> {
+  try {
+    const res = await axios.post<
+      ApiEnvelope<{
+        invite: Omit<SuperRepInviteItem, "inviteLink">;
+        inviteLink: string;
+        emailSent: boolean;
+      }>
+    >(apiUrl("/api/super-rep/invites"), payload, {
+      headers: authHeaders(),
+    });
     return res.data.data;
   } catch (err) {
-    throw extractError(err, "Unable to update Course Rep status.");
+    throw extractError(err, "Unable to create Course Rep invitation.");
+  }
+}
+
+export async function revokeSuperRepInvite(
+  inviteId: string
+): Promise<void> {
+  try {
+    await axios.delete(
+      apiUrl(`/api/super-rep/invites/${encodeURIComponent(inviteId)}`),
+      { headers: authHeaders() }
+    );
+  } catch (err) {
+    throw extractError(err, "Unable to revoke invitation.");
   }
 }
 

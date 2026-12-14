@@ -89,12 +89,6 @@ const validateSignup = [
     .matches(/^(?:100|200|300|400|500)(?:\s*Level)?$/i)
     .withMessage("Academic level must be 100, 200, 300, 400, or 500"),
   pinValidation("pin", "PIN"),
-  body("role")
-    .trim()
-    .notEmpty()
-    .withMessage("Role is required")
-    .isIn(["student", "rep"])
-    .withMessage("Role must be either student or rep"),
 ];
 
 const signinValidation = [

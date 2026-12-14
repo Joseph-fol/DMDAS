@@ -92,7 +92,44 @@ async function sendSuperRepInviteEmail({
   });
 }
 
+async function sendCourseRepInviteEmail({
+  email,
+  fullName,
+  department,
+  level,
+  inviteUrl,
+}) {
+  const safeName = escapeHtml(fullName || "Representative");
+  const safeDepartment = escapeHtml(department);
+  const safeLevel = escapeHtml(level);
+  const safeUrl = escapeHtml(inviteUrl);
+  const fromAddress =
+    process.env.RESEND_FROM_EMAIL || "DMDAS Admin <support@dmdas.com.ng>";
+
+  return sendWithResend({
+    from: fromAddress,
+    replyTo: "support@dmdas.com.ng",
+    to: email,
+    subject: `Course Rep Invitation - ${department} (${level} Level)`,
+    html: `
+      <div style="font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Arial, sans-serif; max-width: 560px; margin: 0 auto; padding: 24px; border: 1px solid #e2e8f0; border-radius: 12px;">
+        <h2 style="color: #381E25; margin-top: 0;">Accept Course Rep Invitation</h2>
+        <p style="color: #334155;">Hello ${safeName},</p>
+        <p style="color: #334155;">You have been invited to serve as a Course Representative for <strong>${safeDepartment} - ${safeLevel} Level</strong>.</p>
+        <p style="margin: 24px 0;">
+          <a href="${safeUrl}" style="display: inline-block; background: #E1193E; color: #ffffff; text-decoration: none; font-weight: 700; padding: 12px 20px; border-radius: 10px;">
+            Accept Course Rep Invitation
+          </a>
+        </p>
+        <p style="color: #64748b; font-size: 13px;">Or copy this link into your browser:<br/>${safeUrl}</p>
+        <p style="color: #64748b; font-size: 13px;">This single-use invitation expires in 72 hours.</p>
+      </div>
+    `,
+  });
+}
+
 module.exports = {
   sendSchoolEmailOtpEmail,
   sendSuperRepInviteEmail,
+  sendCourseRepInviteEmail,
 };

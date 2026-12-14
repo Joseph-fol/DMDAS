@@ -5,105 +5,6 @@ function escapeRegex(value) {
   return String(value || "").replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
 }
 
-function normalizeCourseCodes(courseCodes) {
-  const list = Array.isArray(courseCodes)
-    ? courseCodes
-    : typeof courseCodes === "string"
-    ? courseCodes.split(",")
-    : [];
-
-  return Array.from(
-    new Set(
-      list
-        .map((code) => String(code || "").trim().toUpperCase())
-        .filter(Boolean)
-    )
-  );
-}
-
-/**
- * POST /api/student/request-rep-upgrade
- * Allows only verified students (with completed live face capture) to submit
- * a Course Representative upgrade application.
- */
-const requestRepUpgrade = async (req, res) => {
-  try {
-    const user = await User.findById(req.user._id);
-    if (!user) {
-      return res.status(404).json({
-        success: false,
-        message: "Student account not found.",
-      });
-    }
-
-    if (user.verificationStatus !== "verified" || !user.faceCaptureUrl) {
-      return res.status(403).json({
-        success: false,
-        message:
-          "Only verified students with a completed live face capture can apply to become a Course Rep.",
-      });
-    }
-
-    if (user.repUpgradeStatus === "pending") {
-      return res.status(409).json({
-        success: false,
-        message: "You already have a pending Course Rep upgrade request.",
-      });
-    }
-
-    const courseCodes = normalizeCourseCodes(req.body?.courseCodes);
-    const level =
-      typeof req.body?.level === "string" && req.body.level.trim()
-        ? req.body.level.trim()
-        : user.level || "";
-    const reason =
-      typeof req.body?.reason === "string" ? req.body.reason.trim() : "";
-
-    if (courseCodes.length === 0) {
-      return res.status(400).json({
-        success: false,
-        message: "Please specify at least one course code you represent.",
-      });
-    }
-
-    if (!level) {
-      return res.status(400).json({
-        success: false,
-        message: "Academic level is required.",
-      });
-    }
-
-    if (reason.length < 10) {
-      return res.status(400).json({
-        success: false,
-        message: "Please provide a brief reason (at least 10 characters).",
-      });
-    }
-
-    user.repRequestDetails = {
-      courseCodes,
-      level,
-      reason,
-    };
-    user.repUpgradeStatus = "pending";
-    user.approvedBy = null;
-    await user.save();
-
-    return res.status(200).json({
-      success: true,
-      message: "Course Rep upgrade request submitted for Super Rep approval.",
-      repUpgradeStatus: user.repUpgradeStatus,
-      user: formatSafeUser(user),
-    });
-  } catch (error) {
-    console.error("requestRepUpgrade error:", error);
-    return res.status(500).json({
-      success: false,
-      message: "Unable to submit Course Rep upgrade request.",
-    });
-  }
-};
-
 /**
  * GET /api/super-rep/rep-requests
  * Lists pending Course Rep upgrade requests and pending ID card verifications
@@ -268,7 +169,6 @@ const reviewRepRequest = async (req, res) => {
 };
 
 module.exports = {
-  requestRepUpgrade,
   getRepRequests,
   reviewRepRequest,
 };

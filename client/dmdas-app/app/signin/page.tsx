@@ -128,6 +128,17 @@ export default function Signin() {
       sessionStorage.setItem("Student", JSON.stringify(mergedUser));
       login(mergedUser, userData.token);
 
+      const returnTo = new URLSearchParams(window.location.search).get("returnTo");
+      if (returnTo) {
+        const redirectUrl = new URL(returnTo, window.location.origin);
+        if (redirectUrl.origin === window.location.origin) {
+          router.replace(
+            `${redirectUrl.pathname}${redirectUrl.search}${redirectUrl.hash}`,
+          );
+          return;
+        }
+      }
+
       if (
         mergedUser.role === "student" &&
         (mergedUser.verificationStatus === "unverified" ||

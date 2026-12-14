@@ -1,8 +1,11 @@
 const mongoose = require("mongoose");
+const crypto = require("crypto");
 const User = require("../models/user.model");
+const RepInvite = require("../models/repInvite.model");
 const Manual = require("../models/manual.model");
 const Transaction = require("../models/transaction.model");
 const Dispute = require("../models/dispute.model");
+const { sendCourseRepInviteEmail } = require("../utils/mailer");
 const {
   invalidateManualCatalog,
   invalidateRepPortal,
@@ -27,6 +30,18 @@ function buildLevelRegex(level) {
   const normalized = normalizeLevel(level);
   if (!normalized) return null;
   return new RegExp(`^\\s*${normalized}\\s*(?:L(?:evel)?)?\\s*$`, "i");
+}
+
+function buildLevelScopeQuery(level) {
+  const levelRegex = buildLevelRegex(level);
+  return levelRegex
+    ? {
+        $or: [
+          { level: levelRegex },
+          { academicLevel: levelRegex },
+        ],
+      }
+    : {};
 }
 
 function isSameLevel(levelA, levelB) {
@@ -68,14 +83,15 @@ function isTxCollected(tx) {
 
 async function getDepartmentRepIds(department, level) {
   const deptRegex = buildDepartmentRegex(department);
-  const levelRegex = buildLevelRegex(level);
   const query = {
     ...(deptRegex ? { department: deptRegex } : {}),
-    ...(levelRegex ? { level: levelRegex } : {}),
+    ...buildLevelScopeQuery(level),
     role: { $in: ["rep", "superRep", "super_rep"] },
   };
 
-  const reps = await User.find(query).select("_id fullName level department").lean();
+  const reps = await User.find(query)
+    .select("_id fullName level academicLevel department")
+    .lean();
   return reps;
 }
 
@@ -99,14 +115,15 @@ async function getDepartmentManualDocs(department, level, repIds) {
   const manuals = await Manual.find({ $or: conditions })
     .populate(
       "addedBy",
-      "fullName level department matricNumber email repApprovalStatus"
+      "fullName level academicLevel department matricNumber email repApprovalStatus"
     )
     .sort({ createdAt: -1 })
     .lean();
 
   return manuals.filter((manual) => {
     const ownerDepartment = manual.addedBy?.department;
-    const ownerLevel = manual.addedBy?.level;
+    const ownerLevel =
+      manual.addedBy?.level || manual.addedBy?.academicLevel;
     const manualDepartment = manual.department || ownerDepartment;
     const manualLevel = manual.level || ownerLevel;
     return (
@@ -136,16 +153,15 @@ const getDepartmentOverview = async (req, res) => {
     }
 
     const deptRegex = buildDepartmentRegex(department);
-    const levelRegex = buildLevelRegex(level);
     const deptUserFilter = {
       ...(deptRegex ? { department: deptRegex } : {}),
-      ...(levelRegex ? { level: levelRegex } : {}),
+      ...buildLevelScopeQuery(level),
     };
 
     const [deptReps, upgradeRequestsCount, deptRepActors] = await Promise.all([
       User.find({ ...deptUserFilter, role: "rep" })
         .select(
-          "fullName matricNumber level department verificationStatus faceCaptureUrl repApprovalStatus createdAt"
+          "fullName matricNumber level academicLevel department verificationStatus faceCaptureUrl repApprovalStatus createdAt"
         )
         .sort({ createdAt: -1 })
         .lean(),
@@ -258,7 +274,7 @@ const getDepartmentOverview = async (req, res) => {
           id: String(rep._id),
           fullName: rep.fullName,
           matricNumber: rep.matricNumber || "",
-          level: rep.level || "",
+          level: rep.level || rep.academicLevel || "",
           isVerified:
             rep.verificationStatus === "verified" && Boolean(rep.faceCaptureUrl),
           repApprovalStatus: rep.repApprovalStatus || "approved",
@@ -301,14 +317,13 @@ const getDepartmentReps = async (req, res) => {
     }
 
     const deptRegex = buildDepartmentRegex(department);
-    const levelRegex = buildLevelRegex(level);
     const reps = await User.find({
       ...(deptRegex ? { department: deptRegex } : {}),
-      ...(levelRegex ? { level: levelRegex } : {}),
+      ...buildLevelScopeQuery(level),
       role: "rep",
     })
       .select(
-        "fullName email matricNumber department level phoneNumber verificationStatus faceCaptureUrl repApprovalStatus settlementAccount.accountNumber settlementAccount.isVerified createdAt updatedAt"
+        "fullName email matricNumber department level academicLevel phoneNumber verificationStatus faceCaptureUrl selfieUrl verificationPhoto webcamImage avatar repApprovalStatus settlementAccount.accountNumber settlementAccount.isVerified createdAt updatedAt"
       )
       .sort({ createdAt: -1 })
       .lean();
@@ -332,11 +347,24 @@ const getDepartmentReps = async (req, res) => {
       email: rep.email,
       matricNumber: rep.matricNumber || "",
       department: rep.department,
-      level: rep.level || "",
+      level: rep.level || rep.academicLevel || "",
       phoneNumber: rep.phoneNumber || "",
-      faceCaptureUrl: rep.faceCaptureUrl || null,
+      faceCaptureUrl:
+        rep.faceCaptureUrl ||
+        rep.selfieUrl ||
+        rep.verificationPhoto ||
+        rep.webcamImage ||
+        rep.avatar ||
+        null,
       isVerified:
-        rep.verificationStatus === "verified" && Boolean(rep.faceCaptureUrl),
+        rep.verificationStatus === "verified" &&
+        Boolean(
+          rep.faceCaptureUrl ||
+            rep.selfieUrl ||
+            rep.verificationPhoto ||
+            rep.webcamImage ||
+            rep.avatar,
+        ),
       verificationStatus: rep.verificationStatus || "unverified",
       repApprovalStatus: rep.repApprovalStatus || "approved",
       bankLinked: Boolean(rep.settlementAccount?.accountNumber),
@@ -359,73 +387,264 @@ const getDepartmentReps = async (req, res) => {
   }
 };
 
-/**
- * PATCH /api/super-rep/reps/:repId/status
- */
-const updateRepStatus = async (req, res) => {
+const inviteCourseRep = async (req, res) => {
+  res.set("Cache-Control", "no-store");
   try {
-    const { repId } = req.params;
-    const nextStatus = String(req.body?.repApprovalStatus || "")
+    const fullName = String(req.body?.fullName || "").trim();
+    const matricNumber = String(req.body?.matricNumber || "")
       .trim()
-      .toLowerCase();
+      .toUpperCase();
+    const email = String(req.body?.email || "").trim().toLowerCase();
+    const department = String(req.user?.department || "").trim();
+    const level = normalizeLevel(req.user?.level);
+    const clientBase = String(
+      process.env.CLIENT_URL || process.env.FRONTEND_URL || "",
+    ).replace(/\/+$/, "");
 
-    if (!mongoose.isValidObjectId(repId)) {
+    if (!fullName || !matricNumber || !email) {
       return res.status(400).json({
         success: false,
-        message: "Invalid Course Rep identifier.",
+        message: "Full name, matric number, and email are required.",
       });
     }
-
-    if (!["approved", "suspended", "pending"].includes(nextStatus)) {
-      return res.status(400).json({
-        success: false,
-        message: 'repApprovalStatus must be "approved", "suspended", or "pending".',
-      });
-    }
-
-    const repUser = await User.findById(repId).select(
-      "-pin -withdrawalLockToken -withdrawalLockExpiresAt"
-    );
-
-    if (!repUser || repUser.role !== "rep") {
-      return res.status(404).json({
-        success: false,
-        message: "Course Representative account not found.",
-      });
-    }
-
     if (
-      req.user.role !== "admin" &&
-      (!isSameDepartment(req.user.department, repUser.department) ||
-        !isSameLevel(req.user.level, repUser.level))
+      fullName.length < 2 ||
+      fullName.length > 100 ||
+      !/^[\p{L}\d][\p{L}\d .,'&()/-]*$/u.test(fullName) ||
+      matricNumber.length < 2 ||
+      matricNumber.length > 30 ||
+      !/^[A-Z0-9][A-Z0-9/_-]*$/.test(matricNumber) ||
+      !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)
     ) {
-      return res.status(403).json({
+      return res.status(400).json({
         success: false,
-        message: "Access denied. You can only manage Course Reps within your department and level.",
+        message: "Enter a valid name, matric number, and email address.",
+      });
+    }
+    if (!department || !level) {
+      return res.status(400).json({
+        success: false,
+        message: "Your Super Rep profile must specify a department and level.",
+      });
+    }
+    if (!clientBase) {
+      return res.status(503).json({
+        success: false,
+        message: "The frontend URL is not configured for invitation links.",
       });
     }
 
-    repUser.repApprovalStatus = nextStatus;
-    repUser.approvedBy = req.user._id;
-    await repUser.save();
+    const departmentRegex = buildDepartmentRegex(department);
+    const levelScope = buildLevelScopeQuery(level);
+    const identityFilter = {
+      $or: [{ email }, { matricNumber }],
+    };
+    const [existingInvite, existingRep, suspendedRep] = await Promise.all([
+      RepInvite.findOne({
+        ...(departmentRegex ? { department: departmentRegex } : {}),
+        status: "pending",
+        expiresAt: { $gt: new Date() },
+        $and: [levelScope, identityFilter],
+      }).select("_id"),
+      User.findOne({
+        ...(departmentRegex ? { department: departmentRegex } : {}),
+        role: "rep",
+        repApprovalStatus: "approved",
+        $and: [levelScope, identityFilter],
+      }).select("_id"),
+      User.findOne({
+        role: "rep",
+        repApprovalStatus: "suspended",
+        ...identityFilter,
+      }).select("_id"),
+    ]);
 
-    return res.status(200).json({
+    if (existingInvite) {
+      return res.status(409).json({
+        success: false,
+        message: "A pending invitation already exists for this email or matric number.",
+      });
+    }
+    if (existingRep) {
+      return res.status(409).json({
+        success: false,
+        message: "This student is already an active Course Rep in your department and level.",
+      });
+    }
+    if (suspendedRep) {
+      return res.status(409).json({
+        success: false,
+        message: "This account is suspended by an Admin and cannot be invited.",
+      });
+    }
+
+    const rawToken = crypto.randomBytes(32).toString("hex");
+    const inviteHash = crypto.createHash("sha256").update(rawToken).digest("hex");
+    const inviteLink = `${clientBase}/accept-rep-invite/?token=${rawToken}`;
+    const invite = await RepInvite.create({
+      tokenHash: inviteHash,
+      rawToken,
+      fullName,
+      matricNumber,
+      email,
+      department,
+      level,
+      invitedBy: req.user._id,
+      expiresAt: new Date(Date.now() + 72 * 60 * 60 * 1000),
+    });
+
+    let emailSent = false;
+    try {
+      await sendCourseRepInviteEmail({
+        email,
+        fullName,
+        department,
+        level,
+        inviteUrl: inviteLink,
+      });
+      emailSent = true;
+    } catch (emailError) {
+      console.error("[SuperRep inviteCourseRep email]", emailError);
+    }
+
+    return res.status(201).json({
       success: true,
-      message: `Course Rep status updated to ${nextStatus}.`,
+      message: emailSent
+        ? "Invitation created and sent via email."
+        : "Invitation created, but the email could not be delivered. Copy and share the invitation link.",
       data: {
-        id: String(repUser._id),
-        fullName: repUser.fullName,
-        matricNumber: repUser.matricNumber || "",
-        department: repUser.department,
-        level: repUser.level || "",
-        repApprovalStatus: repUser.repApprovalStatus,
+        invite: {
+          id: String(invite._id),
+          fullName: invite.fullName,
+          matricNumber: invite.matricNumber,
+          email: invite.email,
+          department: invite.department,
+          level: invite.level,
+          status: invite.status,
+          expiresAt: invite.expiresAt,
+          createdAt: invite.createdAt,
+        },
+        inviteLink,
+        emailSent,
       },
     });
   } catch (error) {
-    console.error("[SuperRep updateRepStatus]", error);
+    console.error("[SuperRep inviteCourseRep]", error);
+    if (error.code === 11000) {
+      return res.status(409).json({
+        success: false,
+        message: "An invitation already exists for this token.",
+      });
+    }
     return res.status(500).json({
       success: false,
-      message: "Failed to update Course Rep status.",
+      message: "Failed to create Course Rep invitation.",
+    });
+  }
+};
+
+const getCourseRepInvites = async (req, res) => {
+  res.set("Cache-Control", "no-store");
+  try {
+    const department = resolveScopedDepartment(req);
+    const level = resolveScopedLevel(req);
+    const departmentRegex = buildDepartmentRegex(department);
+    const levelScope = buildLevelScopeQuery(level);
+    if (!department || !normalizeLevel(level)) {
+      return res.status(400).json({
+        success: false,
+        message: "Your Super Rep profile must specify a department and level.",
+      });
+    }
+
+    const scope = {
+      department: departmentRegex,
+      ...levelScope,
+    };
+    const now = new Date();
+    await RepInvite.updateMany(
+      { ...scope, status: "pending", expiresAt: { $lte: now } },
+      { $set: { status: "expired", rawToken: null } },
+    );
+
+    const invites = await RepInvite.find(scope)
+      .select("+rawToken")
+      .sort({ createdAt: -1 })
+      .lean();
+
+    return res.status(200).json({
+      success: true,
+      message: "Course Rep invitations loaded successfully.",
+      data: invites.map((invite) => ({
+        id: String(invite._id),
+        fullName: invite.fullName,
+        matricNumber: invite.matricNumber,
+        email: invite.email,
+        department: invite.department,
+        level: invite.level,
+        status: invite.status,
+        expiresAt: invite.expiresAt,
+        createdAt: invite.createdAt,
+        inviteLink:
+          invite.status === "pending" &&
+          invite.expiresAt > now &&
+          invite.rawToken
+            ? `${String(
+                process.env.CLIENT_URL || process.env.FRONTEND_URL || "",
+              ).replace(/\/+$/, "")}/accept-rep-invite/?token=${invite.rawToken}`
+            : null,
+      })),
+    });
+  } catch (error) {
+    console.error("[SuperRep getCourseRepInvites]", error);
+    return res.status(500).json({
+      success: false,
+      message: "Failed to load Course Rep invitations.",
+    });
+  }
+};
+
+const revokeCourseRepInvite = async (req, res) => {
+  try {
+    const { inviteId } = req.params;
+    if (!mongoose.isValidObjectId(inviteId)) {
+      return res.status(400).json({
+        success: false,
+        message: "Invalid invitation identifier.",
+      });
+    }
+
+    const department = resolveScopedDepartment(req);
+    const level = resolveScopedLevel(req);
+    const invite = await RepInvite.findOneAndUpdate(
+      {
+        _id: inviteId,
+        department: buildDepartmentRegex(department),
+        ...buildLevelScopeQuery(level),
+        status: "pending",
+        expiresAt: { $gt: new Date() },
+      },
+      { $set: { status: "revoked", rawToken: null } },
+      { new: true },
+    );
+
+    if (!invite) {
+      return res.status(404).json({
+        success: false,
+        message: "Pending invitation not found or it can no longer be revoked.",
+      });
+    }
+
+    return res.status(200).json({
+      success: true,
+      message: "Invitation revoked successfully.",
+      data: { id: String(invite._id), status: invite.status },
+    });
+  } catch (error) {
+    console.error("[SuperRep revokeCourseRepInvite]", error);
+    return res.status(500).json({
+      success: false,
+      message: "Failed to revoke invitation.",
     });
   }
 };
@@ -950,7 +1169,9 @@ const resolveDepartmentDispute = async (req, res) => {
 module.exports = {
   getDepartmentOverview,
   getDepartmentReps,
-  updateRepStatus,
+  inviteCourseRep,
+  getCourseRepInvites,
+  revokeCourseRepInvite,
   getDepartmentManuals,
   moderateManual,
   getHandoverAudit,

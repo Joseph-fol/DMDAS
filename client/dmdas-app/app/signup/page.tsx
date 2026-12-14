@@ -23,7 +23,6 @@ type RegistrationValues = {
   department: string;
   phoneNumber: string;
   level: string;
-  role: "student" | "rep";
   pin: string;
   acceptedTerms: boolean;
 };
@@ -46,7 +45,6 @@ const initialValues: RegistrationValues = {
   department: "",
   phoneNumber: "",
   level: "",
-  role: "student",
   pin: "",
   acceptedTerms: false,
 };
@@ -70,7 +68,6 @@ const validationSchema = Yup.object({
       isValidNigerianPhone(value),
     ),
   level: Yup.string().required("Level is required"),
-  role: Yup.mixed<RegistrationValues["role"]>().oneOf(["student", "rep"]).required(),
   pin: Yup.string().matches(/^\d{6}$/, "PIN must be exactly 6 digits").required("PIN is required"),
   acceptedTerms: Yup.boolean()
     .oneOf([true], "You must agree to the Terms & Conditions and Privacy Policy to continue.")
@@ -108,7 +105,7 @@ export default function Signup() {
           token?: string;
           user?: Partial<AuthUser>;
         }
-      >(apiUrl("/api/signup"), payload);
+      >(apiUrl("/api/auth/register"), payload);
       const data = response.data;
 
       setRemainingAttempts(
@@ -122,7 +119,7 @@ export default function Signup() {
         department: values.department,
         phoneNumber: normalizedPhone,
         level: values.level,
-        role: values.role,
+        role: "student",
         verificationMethod: null,
         verificationStatus: "unverified",
         faceCaptureUrl: null,
@@ -374,30 +371,12 @@ export default function Signup() {
                   </div>
 
                   <div>
-                    <p className="mb-3 text-sm font-semibold text-slate-900">Register Account As:</p>
-                    <div className="grid grid-cols-2 rounded-2xl border border-slate-200 bg-slate-50 p-1">
-                      {[
-                        { label: "Student", value: "student" as const },
-                        { label: "Course Representative", value: "rep" as const },
-                      ].map((option) => {
-                        const active = values.role === option.value;
-
-                        return (
-                          <button
-                            key={option.value}
-                            type="button"
-                            onClick={() => setFieldValue("role", option.value)}
-                            className={`rounded-xl px-2 py-2 text-xs font-semibold transition sm:px-3 sm:text-sm ${active
-                              ? "bg-white text-slate-950 ring-1 ring-slate-200"
-                              : "text-slate-500 hover:text-slate-800"
-                              }`}
-                          >
-                            {option.label}
-                          </button>
-                        );
-                      })}
-                    </div>
-                    <InputError name="role" />
+                    <p className="mb-3 text-sm font-semibold text-slate-900">
+                      Student Account
+                    </p>
+                    <p className="rounded-xl border border-slate-200 bg-slate-50 px-4 py-3 text-sm text-slate-600">
+                      Public registration is for students. Course Reps join through a single-use invitation from their Super Rep.
+                    </p>
                   </div>
 
                   <div>

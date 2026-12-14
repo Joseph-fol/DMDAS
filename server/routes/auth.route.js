@@ -1,6 +1,6 @@
 const express = require("express");
 const router = express.Router();
-const { verifyToken } = require("../middleware/auth");
+const { verifyToken, optionalVerifyToken } = require("../middleware/auth");
 const {
   userSignup,
   userSignin,
@@ -10,6 +10,8 @@ const {
   resetPasswordSetting,
   updateProfileSettings,
   getUserProfile,
+  verifyRepInviteToken,
+  acceptRepInvite,
 } = require("../controllers/user.controller");
 
 const { authLimiter, emailLimiter, pinResetLimiter } = require("../middleware/ratelimiter")
@@ -28,6 +30,14 @@ const {
   markNotificationsRead,
 } = require("../controllers/notification.controller");
 
+router.get("/auth/rep-invite/:token", authLimiter, verifyRepInviteToken);
+router.post(
+  "/auth/rep-invite/accept",
+  authLimiter,
+  optionalVerifyToken,
+  acceptRepInvite,
+);
+router.post("/auth/register", authLimiter, validateSignup, checkErrors, userSignup);
 router.post("/signup", authLimiter, validateSignup, checkErrors, userSignup);
 router.post("/signin", authLimiter, signinValidation, checkErrors, userSignin);
 router.post("/requestPin", emailLimiter, requestPinValidation, checkErrors, requestPinReset);
