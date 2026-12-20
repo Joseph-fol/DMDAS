@@ -57,6 +57,24 @@ const buildAuthUserPayload = (user) => ({
 });
 
 const userSignup = async (req, res) => {
+  const COMMON_WEAK_PASSWORDS = new Set([
+  "123456",
+  "1234567",
+  "12345678",
+  "123456789",
+  "1234567890",
+  "password",
+  "password123",
+  "qwerty",
+  "qwerty123",
+  "111111",
+  "000000",
+  "abc123",
+  "letmein",
+  "welcome",
+  "admin123",
+]);
+
   if (req.body?.repInviteToken) {
     req.body.token = req.body.repInviteToken;
     return acceptRepInvite(req, res);
@@ -84,6 +102,20 @@ const userSignup = async (req, res) => {
       message:
         "You must read and agree to the DMDAS Terms & Conditions and Privacy Policy to create an account.",
     });
+  }
+
+  if(COMMON_WEAK_PASSWORDS.has(pin)){
+    return res.status(403).json({
+      status: false,
+      message: "This password is too common and cannot be used. Please choose a stronger password.",
+    })
+  }
+
+  if(matricNumber && pin.includes(matricNumber)){
+    return res.status(403).json({
+      status: false,
+      message: "Password cannot contain your matric number",
+    })
   }
 
   try {
@@ -116,7 +148,7 @@ const userSignup = async (req, res) => {
     await Notification.create({
       user: newUserInformation._id,
       title: "Welcome to DMDAS",
-      message: "Your student account is ready for manual purchases and pickup.",
+      message: "Your account is ready for use.",
       type: "welcome",
     });
     console.log("User details successfully saved");

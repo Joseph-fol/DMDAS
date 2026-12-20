@@ -33,6 +33,7 @@ const fetchAllBanks = () => {
       }
       return response.json();
     })
+    
     .then((data) => {
       const list = Array.isArray(data) ? data : data.data || [];
 
