@@ -8,6 +8,8 @@ import SuperRepSidebar from "./components/SuperRepSidebar";
 import SuperRepHeader from "./components/SuperRepHeader";
 import { fetchSuperRepOverview } from "./lib/superRepApi";
 import type { AuthUser } from "@/app/(rep)/types/portal";
+import { useAuth } from "@/app/context/AuthContext";
+import DashboardTour from "@/components/DashboardTour";
 
 export default function SuperRepRootLayout({
   children,
@@ -15,6 +17,7 @@ export default function SuperRepRootLayout({
   children: React.ReactNode;
 }) {
   const router = useRouter();
+  const { user } = useAuth();
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
   const [authorized, setAuthorized] = useState(false);
   const [pendingRepsCount, setPendingRepsCount] = useState(0);
@@ -96,6 +99,13 @@ export default function SuperRepRootLayout({
   return (
     <ToastProvider>
       <div className="flex min-h-screen bg-[#F8FAFC] font-sans text-slate-900 antialiased selection:bg-red-100 selection:text-[#E1193E] dark:bg-black dark:text-white">
+        {user?._id && (
+          <DashboardTour
+            role="super_rep"
+            userId={user._id}
+            hasCompletedInDb={Boolean(user.completedTours?.super_rep)}
+          />
+        )}
         <div className="hidden shrink-0 md:block">
           <SuperRepSidebar
             pendingRepsCount={pendingRepsCount}

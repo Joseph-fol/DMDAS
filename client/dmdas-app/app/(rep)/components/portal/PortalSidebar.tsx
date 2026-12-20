@@ -27,14 +27,14 @@ interface PortalSidebarProps {
 }
 
 const navItems = [
-  { name: 'Dashboard', href: '/dashboard-rep', icon: Home },
-  { name: 'Manuals', href: '/manuals', icon: BookOpen },
+  { name: 'Dashboard', href: '/dashboard-rep', icon: Home, tourId: 'nav-overview' },
+  { name: 'Manuals', href: '/manuals', icon: BookOpen, tourId: 'nav-manuals' },
   { name: 'Buy Manuals', href: '/buy-manuals', icon: ShoppingCart },
   { name: 'My Receipts', href: '/my-receipts', icon: Receipt },
   { name: 'Students', href: '/students', icon: Users },
-  { name: 'Keycode Verification', href: '/keycode-verification', icon: Package },
+  { name: 'Keycode Verification', href: '/keycode-verification', icon: Package, tourId: 'nav-scan' },
   { name: 'Messages', href: '/messages', icon: MessageSquare, badge: 2 },
-  { name: 'Settlement & Payout', href: '/settlement', icon: CreditCard },
+  { name: 'Settlement & Payout', href: '/settlement', icon: CreditCard, tourId: 'nav-payouts' },
   { name: 'History', href: '/history', icon: Clock },
   { name: 'Reports', href: '/reports', icon: BarChart2 },
   { name: 'FAQ & Feedback', href: '/help', icon: HelpCircle },
@@ -109,6 +109,7 @@ export default function PortalSidebar({ onCloseMobile }: PortalSidebarProps) {
               <Link
                 key={item.name}
                 href={item.href}
+                data-tour={item.tourId}
                 onClick={onCloseMobile}
                 title={collapsed ? item.name : undefined}
                 className={`group flex items-center justify-between px-3.5 py-2.5 rounded-xl text-sm font-medium transition-all ${

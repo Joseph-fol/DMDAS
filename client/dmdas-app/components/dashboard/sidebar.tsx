@@ -10,6 +10,7 @@ const navigationItems = [
   {
     label: "Dashboard",
     href: "/dashboard",
+    tourId: "nav-overview",
     icon: (
       <svg
         viewBox="0 0 24 24"
@@ -31,6 +32,7 @@ const navigationItems = [
   {
     label: "My Manuals",
     href: "/available-manuals",
+    tourId: "nav-manuals",
     icon: (
       <svg
         viewBox="0 0 24 24"
@@ -79,6 +81,7 @@ const navigationItems = [
   {
     label: "Payments",
     href: "/transaction-history",
+    tourId: "nav-receipts",
     icon: (
       <svg
         viewBox="0 0 24 24"
@@ -207,6 +210,7 @@ export default function DashboardSidebar({
               <Link
                 key={item.href}
                 href={item.href}
+                data-tour={item.tourId}
                 title={collapsed ? item.label : undefined}
                 onClick={() => setIsSidebarOpen(false)}
                 aria-current={isActive ? "page" : undefined}

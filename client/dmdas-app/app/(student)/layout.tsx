@@ -6,6 +6,7 @@ import axios from "axios";
 import { useRouter } from "next/navigation";
 import DashboardNavbar from "@/components/dashboard/navbar";
 import DashboardSidebar from "@/components/dashboard/sidebar";
+import DashboardTour from "@/components/DashboardTour";
 import type { AuthUser } from "@/app/(rep)/types/portal";
 import { resolvePostAuthRedirect, useAuth } from "@/app/context/AuthContext";
 import { apiUrl } from "@/app/lib/apiUrl";
@@ -127,6 +128,13 @@ export default function StudentDashboardLayout({ children }: { children: ReactNo
 
   return (
     <div className={`min-h-screen bg-[#F8FAFC] text-slate-900 dark:bg-black dark:text-white lg:grid ${isSidebarCollapsed ? "lg:grid-cols-[5rem_minmax(0,1fr)]" : "lg:grid-cols-[16rem_minmax(0,1fr)]"} transition-[grid-template-columns] duration-300`}>
+      {user?._id && (
+        <DashboardTour
+          role="student"
+          userId={user._id}
+          hasCompletedInDb={Boolean(user.completedTours?.student)}
+        />
+      )}
       <div className="hidden lg:block lg:sticky lg:top-0 lg:h-screen">
         <DashboardSidebar
           isSidebarOpen={isSidebarOpen}

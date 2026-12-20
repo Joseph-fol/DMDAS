@@ -52,12 +52,14 @@ export default function SuperRepSidebar({
     {
       name: "Overview",
       href: "/super-rep/dashboard",
+      tourId: "nav-overview",
       icon: LayoutDashboard,
       badge: 0,
     },
     {
       name: "Course Reps",
       href: "/super-rep/reps",
+      tourId: "nav-reps",
       icon: Users,
       badge: pendingRepsCount,
     },
@@ -76,6 +78,7 @@ export default function SuperRepSidebar({
     {
       name: "Disputes & Alerts",
       href: "/super-rep/disputes",
+      tourId: "nav-disputes",
       icon: AlertTriangle,
       badge: openDisputesCount,
     },
@@ -119,6 +122,7 @@ export default function SuperRepSidebar({
     href: string;
     icon: React.ComponentType<{ className?: string }>;
     badge?: number;
+    tourId?: string;
   }) => {
     const isActive =
       pathname === item.href ||
@@ -129,6 +133,7 @@ export default function SuperRepSidebar({
       <Link
         key={item.href}
         href={item.href}
+        data-tour={item.tourId}
         onClick={onCloseMobile}
         title={collapsed ? item.name : undefined}
         className={`group flex items-center justify-between rounded-xl px-3.5 py-2.5 text-sm font-medium transition-all ${

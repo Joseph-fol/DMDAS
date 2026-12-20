@@ -1,6 +1,7 @@
 import type { Metadata, Viewport } from "next";
 import Script from "next/script";
 import "./globals.css";
+import "driver.js/dist/driver.css";
 import { satoshi } from "./fonts";
 import NextTopLoader from "nextjs-toploader";
 import InstallPrompt from "./components/portal/InstallPrompt";

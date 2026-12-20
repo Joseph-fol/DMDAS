@@ -10,6 +10,7 @@ const {
   resetPasswordSetting,
   updateProfileSettings,
   getUserProfile,
+  completeTour,
   verifyRepInviteToken,
   acceptRepInvite,
 } = require("../controllers/user.controller");
@@ -44,7 +45,9 @@ router.post("/requestPin", emailLimiter, requestPinValidation, checkErrors, requ
 router.post("/requestPinByEmail", emailLimiter, requestPinValidation, checkErrors, requestPinResetByEmail);
 router.post("/resetPin", pinResetLimiter, resetPinValidation, checkErrors, resetPinWithOTP);
 router.get("/profile", verifyToken, getUserProfile);
+router.get("/auth/me", verifyToken, getUserProfile);
 router.get("/student/profile", verifyToken, getUserProfile);
+router.patch("/users/me/complete-tour", verifyToken, completeTour);
 router.get("/notifications", verifyToken, getNotifications);
 router.get("/notifications/unread-count", verifyToken, getUnreadNotificationCount);
 router.patch("/notifications/read", verifyToken, markNotificationsRead);

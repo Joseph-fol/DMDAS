@@ -7,10 +7,13 @@ import PortalSidebar from './PortalSidebar';
 import PortalHeader from './PortalHeader';
 import RepVerificationBanner from '../RepVerificationBanner';
 import { ToastProvider } from '@/context/ToastContext';
+import DashboardTour from '@/components/DashboardTour';
+import { useAuth } from '@/app/context/AuthContext';
 
 export default function PortalLayout({ children }: { children: React.ReactNode }) {
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
   const router = useRouter();
+  const { user } = useAuth();
 
   useEffect(() => {
     const token = sessionStorage.getItem("token");
@@ -40,6 +43,13 @@ export default function PortalLayout({ children }: { children: React.ReactNode }
   return (
     <ToastProvider>
       <div className="min-h-screen bg-[#F8FAFC] dark:bg-black flex text-slate-800 dark:text-white font-sans antialiased selection:bg-red-100 selection:text-[#E1193E]">
+        {user?.role === "rep" && user._id && (
+          <DashboardTour
+            role="rep"
+            userId={user._id}
+            hasCompletedInDb={Boolean(user.completedTours?.rep)}
+          />
+        )}
         {/* Desktop Sidebar */}
         <div className="hidden md:block shrink-0">
           <PortalSidebar />

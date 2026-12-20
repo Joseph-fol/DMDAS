@@ -31,6 +31,11 @@ export interface AuthUser {
   level?: string;
   phoneNumber?: string;
   role: UserRole;
+  completedTours?: {
+    student?: boolean;
+    rep?: boolean;
+    super_rep?: boolean;
+  };
   repApprovalStatus?: "pending" | "approved" | "suspended";
   verificationMethod?: VerificationMethod;
   verificationStatus?: VerificationStatus;

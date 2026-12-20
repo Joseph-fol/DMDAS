@@ -16,6 +16,7 @@ const jwtSecretKey = process.env.jwtSecretKey;
 const PIN_RESET_OTP_TTL_SECONDS = 600; // 10 minutes in seconds
 const getPinResetOtpKey = (otp) => `pin-reset:otp:${otp}`;
 const isSixDigitPin = (pin) => typeof pin === "string" && /^\d{6}$/.test(pin);
+const TOUR_ROLES = new Set(["student", "rep", "super_rep"]);
 
 const buildAuthUserPayload = (user) => ({
   id: user._id,
@@ -29,6 +30,11 @@ const buildAuthUserPayload = (user) => ({
   department: user.department,
   faculty: user.faculty ?? "",
   role: user.role,
+  completedTours: {
+    student: Boolean(user.completedTours?.student),
+    rep: Boolean(user.completedTours?.rep),
+    super_rep: Boolean(user.completedTours?.super_rep),
+  },
   repApprovalStatus: user.repApprovalStatus || "approved",
   phoneNumber: user.phoneNumber,
   verificationMethod: user.verificationMethod ?? null,
@@ -458,6 +464,28 @@ const getUserProfile = async (req, res) => {
   }
 };
 
+const completeTour = async (req, res) => {
+  const { role } = req.body || {};
+  if (!TOUR_ROLES.has(role)) {
+    return res.status(400).json({ success: false, message: "Invalid tour role" });
+  }
+
+  try {
+    const user = await User.findByIdAndUpdate(
+      req.user._id,
+      { $set: { [`completedTours.${role}`]: true } },
+    );
+    if (!user) {
+      return res.status(404).json({ success: false, message: "User not found" });
+    }
+
+    return res.status(200).json({ success: true });
+  } catch (error) {
+    console.error("Error completing user tour:", error);
+    return res.status(500).json({ success: false, message: "Failed to complete tour" });
+  }
+};
+
 const hashRepInviteToken = (token) =>
   crypto.createHash("sha256").update(token).digest("hex");
 
@@ -727,6 +755,7 @@ module.exports = {
   resetPinWithOTP,
   resetPasswordSetting,
   getUserProfile,
+  completeTour,
   verifyRepInviteToken,
   acceptRepInvite,
 };

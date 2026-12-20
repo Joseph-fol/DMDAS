@@ -87,6 +87,11 @@ let userSchema = mongoose.Schema({
         default: "student",
         index: true
     },
+    completedTours: {
+        student: { type: Boolean, default: false },
+        rep: { type: Boolean, default: false },
+        super_rep: { type: Boolean, default: false },
+    },
     verificationMethod: {
         type: String,
         enum: ["matric", "school_email", "id_card", null],
