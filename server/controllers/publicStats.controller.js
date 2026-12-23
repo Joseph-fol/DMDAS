@@ -1,6 +1,8 @@
 const Transaction = require("../models/transaction.model");
 const User = require("../models/user.model");
 
+const STUDENT_ROLES = ["student", "rep", "super_rep", "superRep"];
+
 const getPublicStats = async (req, res) => {
   try {
     const [institutionCounts, studentCount, verifiedStudentCount, manualCounts] =
@@ -8,7 +10,7 @@ const getPublicStats = async (req, res) => {
         User.aggregate([
           {
             $match: {
-              role: "student",
+              role: { $in: STUDENT_ROLES },
               insitution: { $type: "string" },
             },
           },
@@ -24,9 +26,9 @@ const getPublicStats = async (req, res) => {
           { $match: { _id: { $ne: "" } } },
           { $count: "count" },
         ]),
-        User.countDocuments({ role: "student" }),
+        User.countDocuments({ role: { $in: STUDENT_ROLES } }),
         User.countDocuments({
-          role: "student",
+          role: { $in: STUDENT_ROLES },
           verificationStatus: "verified",
         }),
         Transaction.aggregate([
