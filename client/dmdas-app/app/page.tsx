@@ -91,7 +91,7 @@ export default function Home() {
             <div className="mt-3 flex w-full max-w-[27rem] flex-col gap-3 sm:mt-9 sm:flex-row sm:gap-4 lg:max-w-[27rem]">
               <Link
                 href="/signin"
-                className="inline-flex h-20 flex-1 items-center justify-center rounded-md bg-gradient-to-r from-[#fb6c83] to-[#f6395b] text-xl font-black text-[#371a26] shadow-sm transition hover:brightness-105 sm:h-16"
+                className="inline-flex h-20 flex-1 items-center justify-center rounded-md bg-gradient-to-r from-[#fb6c83] to-[#f6395b] text-xl font-black text-white shadow-sm transition hover:brightness-105 sm:h-16"
               >
                 Log in
               </Link>
