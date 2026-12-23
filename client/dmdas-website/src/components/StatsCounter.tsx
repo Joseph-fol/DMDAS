@@ -36,8 +36,8 @@ export default function StatsCounter({ variant = "full" }: StatsCounterProps) {
 
   useEffect(() => {
     let isCurrent = true;
-    const apiBaseUrl = (process.env.NEXT_PUBLIC_API_URL || "")
-      .trim()
+    const configuredApiUrl = process.env.NEXT_PUBLIC_API_URL?.trim();
+    const apiBaseUrl = (configuredApiUrl || "https://dmdas.vercel.app")
       .replace(/\/+$/, "")
       .replace(/\/api$/, "");
 
