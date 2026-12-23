@@ -53,6 +53,7 @@ const navigationItems = [
   {
     label: "Purchase Manual",
     href: "/purchase-manual",
+    tourId: "nav-purchase",
     icon: (
       <svg
         xmlns="http://www.w3.org/2000/svg"
@@ -101,6 +102,7 @@ const navigationItems = [
   {
     label: "FAQ & Feedback",
     href: "/help",
+    tourId: "nav-help",
     icon: (
       <svg
         viewBox="0 0 24 24"
@@ -121,6 +123,7 @@ const navigationItems = [
   {
     label: "Settings",
     href: "/my-profile-settings",
+    tourId: "nav-settings",
     icon: (
       <svg
         viewBox="0 0 24 24"

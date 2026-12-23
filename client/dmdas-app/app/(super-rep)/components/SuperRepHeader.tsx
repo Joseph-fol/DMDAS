@@ -70,6 +70,7 @@ export default function SuperRepHeader({
           <button
             type="button"
             onClick={onOpenMobileMenu}
+            data-tour="nav-mobile-menu"
             aria-label="Open navigation menu"
             className="rounded-lg p-1.5 text-slate-500 hover:bg-slate-50 hover:text-slate-800 dark:text-zinc-300 dark:hover:bg-neutral-900 dark:hover:text-white md:hidden"
           >
@@ -99,6 +100,7 @@ export default function SuperRepHeader({
               setShowNotifications((open) => !open);
               setShowProfileMenu(false);
             }}
+            data-tour="nav-notification-bell"
             aria-label="View departmental alerts"
             aria-expanded={showNotifications}
             className="relative rounded-xl p-2 text-slate-500 transition-colors hover:bg-slate-50 hover:text-slate-800 dark:text-zinc-300 dark:hover:bg-neutral-900 dark:hover:text-white"
@@ -166,6 +168,7 @@ export default function SuperRepHeader({
             }}
             aria-haspopup="menu"
             aria-expanded={showProfileMenu}
+            data-tour="nav-profile-menu"
             className="flex items-center gap-2.5 rounded-xl p-1 transition-colors hover:bg-slate-50 dark:hover:bg-neutral-900"
           >
             <div
@@ -196,6 +199,17 @@ export default function SuperRepHeader({
               role="menu"
               className="absolute right-0 top-full z-50 mt-2 w-48 overflow-hidden rounded-xl border border-slate-200 bg-white py-1.5 shadow-xl dark:border-neutral-800 dark:bg-neutral-950"
             >
+              <button
+                type="button"
+                role="menuitem"
+                onClick={() => {
+                  setShowProfileMenu(false);
+                  window.dispatchEvent(new Event("dmdas:start-tour"));
+                }}
+                className="flex w-full items-center gap-2.5 px-4 py-2.5 text-sm font-semibold text-[#E1193E] transition-colors hover:bg-rose-50 dark:hover:bg-rose-950/30"
+              >
+                Take Tour
+              </button>
               <Link
                 role="menuitem"
                 href="/help"

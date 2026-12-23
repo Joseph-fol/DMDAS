@@ -22,6 +22,8 @@ export default function SuperRepRootLayout({
   const [authorized, setAuthorized] = useState(false);
   const [pendingRepsCount, setPendingRepsCount] = useState(0);
   const [openDisputesCount, setOpenDisputesCount] = useState(0);
+  const openMobileMenu = useCallback(() => setMobileMenuOpen(true), []);
+  const closeMobileMenu = useCallback(() => setMobileMenuOpen(false), []);
 
   const loadBadgeCounts = useCallback(async () => {
     try {
@@ -104,6 +106,8 @@ export default function SuperRepRootLayout({
             role="super_rep"
             userId={user._id}
             hasCompletedInDb={Boolean(user.completedTours?.super_rep)}
+            onOpenMobileMenu={openMobileMenu}
+            onCloseMobileMenu={closeMobileMenu}
           />
         )}
         <div className="hidden shrink-0 md:block">

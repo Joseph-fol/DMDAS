@@ -66,6 +66,7 @@ export default function SuperRepSidebar({
     {
       name: "Departmental Manuals",
       href: "/super-rep/manuals",
+      tourId: "nav-manuals",
       icon: BookOpen,
       badge: 0,
     },

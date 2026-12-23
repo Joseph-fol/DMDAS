@@ -1,7 +1,7 @@
 "use client";
 
 import type { ReactNode } from "react";
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import axios from "axios";
 import { useRouter } from "next/navigation";
 import DashboardNavbar from "@/components/dashboard/navbar";
@@ -17,6 +17,8 @@ export default function StudentDashboardLayout({ children }: { children: ReactNo
   const [isAuthorized, setIsAuthorized] = useState(false);
   const router = useRouter();
   const { user, setAuthSession, clearAuthSession } = useAuth();
+  const openMobileMenu = useCallback(() => setIsSidebarOpen(true), []);
+  const closeMobileMenu = useCallback(() => setIsSidebarOpen(false), []);
 
   useEffect(() => {
     if (
@@ -133,6 +135,9 @@ export default function StudentDashboardLayout({ children }: { children: ReactNo
           role="student"
           userId={user._id}
           hasCompletedInDb={Boolean(user.completedTours?.student)}
+          onOpenMobileMenu={openMobileMenu}
+          onCloseMobileMenu={closeMobileMenu}
+          mobileBreakpoint={1024}
         />
       )}
       <div className="hidden lg:block lg:sticky lg:top-0 lg:h-screen">

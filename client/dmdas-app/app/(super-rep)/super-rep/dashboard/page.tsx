@@ -136,7 +136,10 @@ export default function SuperRepDashboardPage() {
       </div>
 
       {/* 4 KPI Stat Cards */}
-      <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
+      <div
+        className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4"
+        data-tour="section-super-stats"
+      >
         {kpiCards.map((card) => {
           const Icon = card.icon;
           return (
@@ -244,7 +247,10 @@ export default function SuperRepDashboardPage() {
         </section>
 
         {/* Action Required Queue */}
-        <section className="rounded-2xl border border-slate-200/80 bg-white p-5 shadow-xs dark:border-neutral-800 dark:bg-neutral-950 lg:col-span-5">
+        <section
+          className="rounded-2xl border border-slate-200/80 bg-white p-5 shadow-xs dark:border-neutral-800 dark:bg-neutral-950 lg:col-span-5"
+          data-tour="section-super-alerts"
+        >
           <div className="mb-4 flex items-center justify-between">
             <div>
               <h3 className="text-base font-bold text-slate-900 dark:text-white">

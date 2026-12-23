@@ -4,6 +4,8 @@ import React, { useState, useEffect, useCallback } from 'react';
 import Link from 'next/link';
 import {
   CheckCircle2,
+  BookOpen,
+  Download,
   KeyRound,
   Inbox,
   Package,
@@ -127,7 +129,35 @@ export default function DashboardPage() {
         </div>
       </div>
 
+      <section
+        className="flex flex-wrap items-center gap-2.5"
+        data-tour="section-rep-quick-actions"
+      >
+        <Link
+          href="/manuals"
+          className="inline-flex items-center gap-2 rounded-xl border border-slate-200 bg-white px-3.5 py-2.5 text-xs font-semibold text-slate-700 transition hover:bg-slate-50"
+        >
+          <BookOpen className="h-4 w-4 text-[#E1193E]" />
+          Create a Manual
+        </Link>
+        <Link
+          href="/reports"
+          className="inline-flex items-center gap-2 rounded-xl border border-slate-200 bg-white px-3.5 py-2.5 text-xs font-semibold text-slate-700 transition hover:bg-slate-50"
+        >
+          <Download className="h-4 w-4 text-[#E1193E]" />
+          Export Sales CSV
+        </Link>
+        <Link
+          href="/keycode-verification"
+          className="inline-flex items-center gap-2 rounded-xl border border-slate-200 bg-white px-3.5 py-2.5 text-xs font-semibold text-slate-700 transition hover:bg-slate-50"
+        >
+          <QrCode className="h-4 w-4 text-[#E1193E]" />
+          Scan QR Keycode
+        </Link>
+      </section>
+
       {/* Row 1 Stats: Gross Sales, Deduction, Available Balance */}
+      <section className="space-y-4" data-tour="section-rep-stats">
       <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
         {/* Gross Sales */}
         <div className="bg-white rounded-2xl p-5 border border-slate-100 shadow-xs">
@@ -245,6 +275,7 @@ export default function DashboardPage() {
           </div>
         </div>
       </div>
+      </section>
 
       {/* Alert / Notice Banner */}
       <div className="bg-[#FFF0F3] border border-[#FCE7EC] rounded-2xl p-4 sm:p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-4">

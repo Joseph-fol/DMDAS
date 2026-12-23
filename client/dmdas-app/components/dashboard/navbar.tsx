@@ -60,6 +60,7 @@ export default function DashboardNavbar({ isSidebarOpen, setIsSidebarOpen }: Das
           <button
             type="button"
             aria-label="Open navigation menu"
+            data-tour="nav-mobile-menu"
             className="inline-flex h-8 w-8 items-center justify-center rounded-md border border-transparent bg-white text-slate-600 transition hover:border-slate-200 hover:bg-slate-50 dark:bg-neutral-900 dark:text-zinc-300 dark:hover:border-neutral-700 dark:hover:bg-neutral-800 lg:hidden"
             onClick={() => setIsSidebarOpen(!isSidebarOpen)}
           >
@@ -76,6 +77,7 @@ export default function DashboardNavbar({ isSidebarOpen, setIsSidebarOpen }: Das
             <button
               type="button"
               aria-label="Notifications"
+              data-tour="nav-notification-bell"
               aria-expanded={isNotificationsOpen}
               onClick={() => {
                 const nextIsOpen = !isNotificationsOpen;
@@ -134,6 +136,7 @@ export default function DashboardNavbar({ isSidebarOpen, setIsSidebarOpen }: Das
               className="flex items-center gap-2 rounded-xl p-1 transition hover:bg-slate-50 dark:hover:bg-neutral-900"
               aria-haspopup="menu"
               aria-expanded={isProfileOpen}
+              data-tour="nav-profile-menu"
             >
               <div suppressHydrationWarning className="inline-flex h-8 w-8 items-center justify-center rounded-full bg-rose-600 text-xs font-semibold text-white">
                 {initials}
@@ -149,6 +152,17 @@ export default function DashboardNavbar({ isSidebarOpen, setIsSidebarOpen }: Das
 
             {isProfileOpen && (
               <div role="menu" className="absolute right-0 top-full mt-2 w-48 overflow-hidden rounded-xl border border-slate-200 bg-white py-1.5 shadow-xl dark:border-neutral-800 dark:bg-neutral-950">
+                <button
+                  type="button"
+                  role="menuitem"
+                  onClick={() => {
+                    setIsProfileOpen(false);
+                    window.dispatchEvent(new Event("dmdas:start-tour"));
+                  }}
+                  className="flex w-full items-center gap-2.5 px-4 py-2.5 text-sm font-semibold text-[#E1193E] transition hover:bg-rose-50 dark:hover:bg-rose-950/30"
+                >
+                  Take Tour
+                </button>
                 <Link
                   role="menuitem"
                   href="/my-profile-settings"

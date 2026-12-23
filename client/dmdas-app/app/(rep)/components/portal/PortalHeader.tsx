@@ -55,6 +55,7 @@ export default function PortalHeader({ onOpenMobileMenu }: PortalHeaderProps) {
         {onOpenMobileMenu && (
           <button
             onClick={onOpenMobileMenu}
+            data-tour="nav-mobile-menu"
             className="md:hidden p-1.5 rounded-lg text-slate-500 hover:text-slate-800 hover:bg-slate-50 dark:text-zinc-300 dark:hover:text-white dark:hover:bg-neutral-900 focus:outline-none"
             aria-label="Open navigation menu"
           >
@@ -78,6 +79,7 @@ export default function PortalHeader({ onOpenMobileMenu }: PortalHeaderProps) {
               setShowNotifications(nextIsOpen);
               if (nextIsOpen) void refreshNotifications();
             }}
+            data-tour="nav-notification-bell"
             className="relative p-2 rounded-xl text-slate-500 hover:text-slate-800 hover:bg-slate-50 dark:text-zinc-300 dark:hover:text-white dark:hover:bg-neutral-900 transition-colors"
             aria-label={`View notifications${unreadCount ? `, ${unreadCount} unread` : ''}`}
           >
@@ -146,6 +148,7 @@ export default function PortalHeader({ onOpenMobileMenu }: PortalHeaderProps) {
             className="flex items-center gap-2.5 rounded-xl p-1 transition-colors hover:bg-slate-50 dark:hover:bg-neutral-900"
             aria-haspopup="menu"
             aria-expanded={showProfileMenu}
+            data-tour="nav-profile-menu"
           >
             <div className="w-8 h-8 rounded-full bg-[#E1193E] text-white font-bold text-xs flex items-center justify-center shadow-xs">
               {initials}
@@ -166,6 +169,17 @@ export default function PortalHeader({ onOpenMobileMenu }: PortalHeaderProps) {
               role="menu"
               className="absolute right-0 top-full mt-2 w-48 overflow-hidden rounded-xl border border-slate-200 bg-white py-1.5 shadow-xl dark:border-neutral-800 dark:bg-neutral-950"
             >
+              <button
+                type="button"
+                role="menuitem"
+                onClick={() => {
+                  setShowProfileMenu(false);
+                  window.dispatchEvent(new Event('dmdas:start-tour'));
+                }}
+                className="flex w-full items-center gap-2.5 px-4 py-2.5 text-sm font-semibold text-[#E1193E] transition-colors hover:bg-rose-50 dark:hover:bg-rose-950/30"
+              >
+                Take Tour
+              </button>
               <Link
                 role="menuitem"
                 href="/settings"

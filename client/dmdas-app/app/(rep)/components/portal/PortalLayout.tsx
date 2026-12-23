@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useState } from 'react';
+import React, { useCallback, useState } from 'react';
 import { useEffect } from 'react';
 import { useRouter } from 'next/navigation';
 import PortalSidebar from './PortalSidebar';
@@ -14,6 +14,8 @@ export default function PortalLayout({ children }: { children: React.ReactNode }
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
   const router = useRouter();
   const { user } = useAuth();
+  const openMobileMenu = useCallback(() => setMobileMenuOpen(true), []);
+  const closeMobileMenu = useCallback(() => setMobileMenuOpen(false), []);
 
   useEffect(() => {
     const token = sessionStorage.getItem("token");
@@ -48,6 +50,8 @@ export default function PortalLayout({ children }: { children: React.ReactNode }
             role="rep"
             userId={user._id}
             hasCompletedInDb={Boolean(user.completedTours?.rep)}
+            onOpenMobileMenu={openMobileMenu}
+            onCloseMobileMenu={closeMobileMenu}
           />
         )}
         {/* Desktop Sidebar */}

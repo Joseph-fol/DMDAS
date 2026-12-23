@@ -318,7 +318,7 @@ export default function Dashboard() {
           </p>
         </div>
 
-        <div className="flex items-center gap-4">
+        <div className="flex items-center gap-4" data-tour="section-quick-actions">
           <Link
             href="/purchase-manual"
             className="rounded-md bg-rose-600 px-4 my-4 py-2 text-md font-semibold text-white shadow-sm hover:bg-rose-700"
@@ -330,7 +330,10 @@ export default function Dashboard() {
 
       <div className="py-4 gap-3">
         <div className="space-y-6">
-          <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
+          <div
+            className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4"
+            data-tour="section-student-stats"
+          >
             {dashboardStats.map((stat) => (
               <div
                 key={stat.label}
