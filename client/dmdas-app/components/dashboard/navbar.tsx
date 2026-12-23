@@ -14,6 +14,8 @@ type StudentProfile = {
 type DashboardNavbarProps = {
   isSidebarOpen: boolean;
   setIsSidebarOpen: (isOpen: boolean) => void;
+  sidebarCollapsed?: boolean;
+  hasSidebar?: boolean;
 };
 
 function getStoredProfile(): StudentProfile {
@@ -33,7 +35,12 @@ function getStoredProfile(): StudentProfile {
   }
 }
 
-export default function DashboardNavbar({ isSidebarOpen, setIsSidebarOpen }: DashboardNavbarProps) {
+export default function DashboardNavbar({
+  isSidebarOpen,
+  setIsSidebarOpen,
+  sidebarCollapsed = false,
+  hasSidebar = false,
+}: DashboardNavbarProps) {
   const pathname = usePathname();
   const router = useRouter();
 
@@ -53,8 +60,13 @@ export default function DashboardNavbar({ isSidebarOpen, setIsSidebarOpen }: Das
 
   // Derive initials for avatar
   const initials = (profile.firstName || "").split(" ").map((s) => s[0]).slice(0, 2).join("").toUpperCase() || "ST";
+  const sidebarOffset = hasSidebar
+    ? sidebarCollapsed
+      ? "lg:left-20"
+      : "lg:left-64"
+    : "";
   return (
-    <header className="fixed top-0 z-20 border-b border-slate-200/80 bg-white/95 px-4 py-3 backdrop-blur dark:border-neutral-800 dark:bg-neutral-950/95 sm:px-6 lg:px-8">
+    <header className={`fixed inset-x-0 top-0 z-20 h-[57px] border-b border-slate-200/80 bg-white/95 px-4 py-3 backdrop-blur dark:border-neutral-800 dark:bg-neutral-950/95 sm:px-6 lg:px-8 ${sidebarOffset}`}>
       <div className="flex w-full items-center justify-between gap-3">
         <div className="flex items-center gap-3">
           <button

@@ -12,6 +12,7 @@ import { useAuth } from '@/app/context/AuthContext';
 
 export default function PortalLayout({ children }: { children: React.ReactNode }) {
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
+  const [sidebarCollapsed, setSidebarCollapsed] = useState(false);
   const router = useRouter();
   const { user } = useAuth();
   const openMobileMenu = useCallback(() => setMobileMenuOpen(true), []);
@@ -56,7 +57,10 @@ export default function PortalLayout({ children }: { children: React.ReactNode }
         )}
         {/* Desktop Sidebar */}
         <div className="hidden md:block shrink-0">
-          <PortalSidebar />
+          <PortalSidebar
+            collapsed={sidebarCollapsed}
+            setCollapsed={setSidebarCollapsed}
+          />
         </div>
 
         {/* Mobile Sidebar Overlay & Drawer */}
@@ -69,14 +73,22 @@ export default function PortalLayout({ children }: { children: React.ReactNode }
             />
             {/* Sidebar content */}
             <div className="relative z-10 w-72 max-w-xs h-full bg-white dark:bg-neutral-950 shadow-2xl flex flex-col">
-              <PortalSidebar onCloseMobile={() => setMobileMenuOpen(false)} />
+              <PortalSidebar
+                onCloseMobile={() => setMobileMenuOpen(false)}
+                collapsed={sidebarCollapsed}
+                setCollapsed={setSidebarCollapsed}
+              />
             </div>
           </div>
         )}
 
         {/* Main Content Area */}
         <div className="flex-1 flex flex-col min-w-0 overflow-y-auto min-h-screen">
-          <PortalHeader onOpenMobileMenu={() => setMobileMenuOpen(true)} />
+          <PortalHeader
+            onOpenMobileMenu={() => setMobileMenuOpen(true)}
+            sidebarCollapsed={sidebarCollapsed}
+          />
+          <div aria-hidden="true" className="h-[69px] shrink-0" />
           <main className="flex-1 p-4 sm:p-6 lg:p-8 max-w-7xl w-full mx-auto">
             <RepVerificationBanner />
             {children}

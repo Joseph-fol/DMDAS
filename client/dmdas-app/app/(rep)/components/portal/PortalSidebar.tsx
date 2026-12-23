@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useState } from 'react';
+import React from 'react';
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
 import {
@@ -24,6 +24,8 @@ import PwaInstallAction from '@/app/components/portal/PwaInstallAction';
 
 interface PortalSidebarProps {
   onCloseMobile?: () => void;
+  collapsed: boolean;
+  setCollapsed: (isCollapsed: boolean) => void;
 }
 
 const navItems = [
@@ -41,10 +43,12 @@ const navItems = [
   { name: 'Settings', href: '/settings', icon: Settings },
 ];
 
-export default function PortalSidebar({ onCloseMobile }: PortalSidebarProps) {
+export default function PortalSidebar({
+  onCloseMobile,
+  collapsed,
+  setCollapsed,
+}: PortalSidebarProps) {
   const pathname = usePathname();
-  const [collapsed, setCollapsed] = useState(false);
-
   const toggleCollapsed = () => setCollapsed(!collapsed);
 
   return (

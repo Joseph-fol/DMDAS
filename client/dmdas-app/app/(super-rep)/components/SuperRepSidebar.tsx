@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useState } from "react";
+import React from "react";
 import Link from "next/link";
 import Image from "next/image";
 import { usePathname } from "next/navigation";
@@ -28,15 +28,18 @@ interface SuperRepSidebarProps {
   pendingRepsCount?: number;
   openDisputesCount?: number;
   onCloseMobile?: () => void;
+  collapsed: boolean;
+  setCollapsed: (isCollapsed: boolean) => void;
 }
 
 export default function SuperRepSidebar({
   pendingRepsCount = 0,
   openDisputesCount = 0,
   onCloseMobile,
+  collapsed,
+  setCollapsed,
 }: SuperRepSidebarProps) {
   const pathname = usePathname();
-  const [collapsed, setCollapsed] = useState(false);
 
   const {
     isInstalled,
@@ -200,7 +203,7 @@ export default function SuperRepSidebar({
 
             <button
               type="button"
-              onClick={() => setCollapsed((prev) => !prev)}
+              onClick={() => setCollapsed(!collapsed)}
               aria-label="Toggle sidebar collapse"
               className="hidden h-6 w-6 items-center justify-center rounded-lg bg-slate-50 text-slate-400 transition-colors hover:bg-slate-100 hover:text-slate-600 dark:bg-neutral-900 dark:text-zinc-400 dark:hover:bg-neutral-800 dark:hover:text-white md:flex"
             >

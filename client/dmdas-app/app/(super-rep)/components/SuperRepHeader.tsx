@@ -19,6 +19,7 @@ interface SuperRepHeaderProps {
   pendingRepsCount?: number;
   openDisputesCount?: number;
   onOpenMobileMenu?: () => void;
+  sidebarCollapsed: boolean;
 }
 
 const pageTitles: Record<string, string> = {
@@ -38,6 +39,7 @@ export default function SuperRepHeader({
   pendingRepsCount = 0,
   openDisputesCount = 0,
   onOpenMobileMenu,
+  sidebarCollapsed,
 }: SuperRepHeaderProps) {
   const pathname = usePathname();
   const router = useRouter();
@@ -64,7 +66,7 @@ export default function SuperRepHeader({
   };
 
   return (
-    <header className="sticky top-0 z-20 flex items-center justify-between gap-3 border-b border-slate-100 bg-white/95 px-4 py-3.5 backdrop-blur-sm dark:border-neutral-800 dark:bg-neutral-950/95 sm:px-6">
+    <header className={`fixed inset-x-0 top-0 z-20 h-20 flex items-center justify-between gap-3 border-b border-slate-100 bg-white/95 px-4 py-3.5 backdrop-blur-sm dark:border-neutral-800 dark:bg-neutral-950/95 sm:px-6 ${sidebarCollapsed ? "md:left-20" : "md:left-64"}`}>
       <div className="flex items-center gap-3 min-w-0">
         {onOpenMobileMenu && (
           <button

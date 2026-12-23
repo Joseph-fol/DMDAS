@@ -150,7 +150,13 @@ export default function StudentDashboardLayout({ children }: { children: ReactNo
       </div>
 
       <div className="flex min-w-0 flex-col">
-        <DashboardNavbar isSidebarOpen={isSidebarOpen} setIsSidebarOpen={setIsSidebarOpen} />
+        <DashboardNavbar
+          isSidebarOpen={isSidebarOpen}
+          setIsSidebarOpen={setIsSidebarOpen}
+          sidebarCollapsed={isSidebarCollapsed}
+          hasSidebar
+        />
+        <div aria-hidden="true" className="h-[57px] shrink-0" />
 
         {/* Mobile sidebar */}
         <div className={`fixed inset-0 z-40 lg:hidden ${isSidebarOpen ? "block" : "hidden"}`}>

@@ -19,6 +19,7 @@ export default function SuperRepRootLayout({
   const router = useRouter();
   const { user } = useAuth();
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
+  const [sidebarCollapsed, setSidebarCollapsed] = useState(false);
   const [authorized, setAuthorized] = useState(false);
   const [pendingRepsCount, setPendingRepsCount] = useState(0);
   const [openDisputesCount, setOpenDisputesCount] = useState(0);
@@ -114,6 +115,8 @@ export default function SuperRepRootLayout({
           <SuperRepSidebar
             pendingRepsCount={pendingRepsCount}
             openDisputesCount={openDisputesCount}
+            collapsed={sidebarCollapsed}
+            setCollapsed={setSidebarCollapsed}
           />
         </div>
 
@@ -128,6 +131,8 @@ export default function SuperRepRootLayout({
                 pendingRepsCount={pendingRepsCount}
                 openDisputesCount={openDisputesCount}
                 onCloseMobile={() => setMobileMenuOpen(false)}
+                collapsed={sidebarCollapsed}
+                setCollapsed={setSidebarCollapsed}
               />
             </div>
           </div>
@@ -138,7 +143,9 @@ export default function SuperRepRootLayout({
             pendingRepsCount={pendingRepsCount}
             openDisputesCount={openDisputesCount}
             onOpenMobileMenu={() => setMobileMenuOpen(true)}
+            sidebarCollapsed={sidebarCollapsed}
           />
+          <div aria-hidden="true" className="h-20 shrink-0" />
           <main className="mx-auto w-full max-w-7xl flex-1 p-4 sm:p-6 lg:p-8">
             <RepVerificationBanner />
             {children}

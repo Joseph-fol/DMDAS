@@ -10,6 +10,7 @@ import ThemeToggle from '@/components/portal/ThemeToggle';
 
 interface PortalHeaderProps {
   onOpenMobileMenu?: () => void;
+  sidebarCollapsed: boolean;
 }
 
 const pageTitles: Record<string, string> = {
@@ -26,7 +27,10 @@ const pageTitles: Record<string, string> = {
   '/settings': 'Settings',
 };
 
-export default function PortalHeader({ onOpenMobileMenu }: PortalHeaderProps) {
+export default function PortalHeader({
+  onOpenMobileMenu,
+  sidebarCollapsed,
+}: PortalHeaderProps) {
   const pathname = usePathname();
   const router = useRouter();
   const { firstName } = useRepProfile();
@@ -49,7 +53,7 @@ export default function PortalHeader({ onOpenMobileMenu }: PortalHeaderProps) {
   };
 
   return (
-    <header className="fixed top-0 z-20 bg-white/95 backdrop-blur-sm border-b border-slate-100 dark:bg-neutral-950/95 dark:border-neutral-800 px-4 sm:px-6 py-3.5 flex items-center justify-between gap-3">
+    <header className={`fixed inset-x-0 top-0 z-20 h-[69px] bg-white/95 backdrop-blur-sm border-b border-slate-100 dark:bg-neutral-950/95 dark:border-neutral-800 px-4 sm:px-6 py-3.5 flex items-center justify-between gap-3 ${sidebarCollapsed ? "md:left-20" : "md:left-64"}`}>
       {/* Left Title / Mobile Hamburger */}
       <div className="flex items-center gap-3">
         {onOpenMobileMenu && (
