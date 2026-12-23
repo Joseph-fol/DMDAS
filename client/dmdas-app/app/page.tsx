@@ -64,12 +64,12 @@ export default function Home() {
       <BackgroundRings />
 
       <header className="relative z-20 mx-auto flex w-full max-w-[90rem] items-center justify-between px-6 pt-4 sm:px-12 lg:px-20">
-        <Link
+        {/* <Link
           href="/help"
           className="text-xs font-semibold text-[#795965] hover:text-[#E1193E] dark:text-zinc-400 dark:hover:text-white sm:text-sm"
         >
           Support &amp; FAQ
-        </Link>
+        </Link> */}
         <ThemeToggle />
       </header>
 
@@ -80,7 +80,7 @@ export default function Home() {
 
             <div className="mt-6 sm:mt-8 lg:mt-10">
               <h1 className="max-w-[35rem] text-3xl font-black leading-[0.98] tracking-[-0.04em] sm:text-6xl lg:text-[4.4rem]">
-                <span className="block text-[#351923] dark:text-white">Pay online.</span>
+                <span className="block text-[#351923] pb-3 dark:text-white">Pay online.</span>
                 <span className="block text-[#f43c5d]">Collect with proof.</span>
               </h1>
               <p className="mt-4 text-base text-[#795965] dark:text-zinc-400 sm:mt-6 sm:text-xl">
@@ -91,13 +91,13 @@ export default function Home() {
             <div className="mt-3 flex w-full max-w-[27rem] flex-col gap-3 sm:mt-9 sm:flex-row sm:gap-4 lg:max-w-[27rem]">
               <Link
                 href="/signin"
-                className="inline-flex h-14 flex-1 items-center justify-center rounded-md bg-gradient-to-r from-[#fb6c83] to-[#f6395b] text-xl font-black text-[#371a26] shadow-sm transition hover:brightness-105 sm:h-16"
+                className="inline-flex h-20 flex-1 items-center justify-center rounded-md bg-gradient-to-r from-[#fb6c83] to-[#f6395b] text-xl font-black text-[#371a26] shadow-sm transition hover:brightness-105 sm:h-16"
               >
                 Log in
               </Link>
               <Link
                 href="/signup"
-                className="inline-flex h-14 flex-1 items-center justify-center rounded-md border-[3px] border-[#765963] bg-transparent text-xl font-black text-[#371a26] transition hover:bg-white/60 dark:border-neutral-700 dark:text-white dark:hover:bg-neutral-900 sm:h-16"
+                className="inline-flex h-20 flex-1 items-center justify-center rounded-md border-[3px] border-[#765963] bg-transparent text-xl font-black text-[#371a26] transition hover:bg-white/60 dark:border-neutral-700 dark:text-white dark:hover:bg-neutral-900 sm:h-16"
               >
                 Sign up
               </Link>
