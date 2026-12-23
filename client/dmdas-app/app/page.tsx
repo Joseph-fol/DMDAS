@@ -91,13 +91,13 @@ export default function Home() {
             <div className="mt-3 flex w-full max-w-[27rem] flex-col gap-3 sm:mt-9 sm:flex-row sm:gap-4 lg:max-w-[27rem]">
               <Link
                 href="/signin"
-                className="inline-flex h-20 flex-1 items-center justify-center rounded-md bg-gradient-to-r from-[#fb6c83] to-[#f6395b] text-xl font-black text-white shadow-sm transition hover:brightness-105 sm:h-20"
+                className="inline-flex min-h-[5rem] flex-1 items-center justify-center rounded-md bg-gradient-to-r from-[#fb6c83] to-[#f6395b] px-6 py-5 text-xl font-black text-white shadow-sm transition hover:brightness-105 sm:min-h-[5.5rem] sm:py-6 lg:min-h-[5rem] lg:py-5"
               >
                 Log in
               </Link>
               <Link
                 href="/signup"
-                className="inline-flex h-20 py-15 flex-1 items-center justify-center rounded-md border-[3px] border-[#765963] bg-transparent text-xl font-black text-[#371a26] transition hover:bg-white/60 dark:border-neutral-700 dark:text-white dark:hover:bg-neutral-900 sm:h-20"
+                className="inline-flex min-h-[5rem] flex-1 items-center justify-center rounded-md border-[3px] border-[#765963] bg-transparent px-6 py-5 text-xl font-black text-[#371a26] transition hover:bg-white/60 dark:border-neutral-700 dark:text-white dark:hover:bg-neutral-900 sm:min-h-[5.5rem] sm:py-6 lg:min-h-[5rem] lg:py-5"
               >
                 Sign up
               </Link>
