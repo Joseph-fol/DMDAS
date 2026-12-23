@@ -13,8 +13,8 @@ export default function StudentsPage() {
   const [loading, setLoading] = useState(true);
   const [manuals, setManuals] = useState<Manual[]>([]);
   const [manualId, setManualId] = useState('');
-  const [status, setStatus] = useState<'all' | 'issued' | 'claimed' | 'unclaimed'>('all');
-  const [exporting, setExporting] = useState(false);
+  const [manualsLoading, setManualsLoading] = useState(true);
+  const [isExporting, setIsExporting] = useState(false);
 
   const loadStudents = async (query = '') => {
     try {
@@ -29,20 +29,43 @@ export default function StudentsPage() {
 
   useEffect(() => {
     loadStudents();
-    getManuals()
-      .then(setManuals)
-      .catch((err: any) => showToast(err.message || 'Failed to load manuals', 'error'));
+    const loadManuals = async () => {
+      try {
+        setManuals(await getManuals());
+      } catch (err) {
+        showToast(
+          err instanceof Error ? err.message : 'Failed to load manuals',
+          'error',
+        );
+      } finally {
+        setManualsLoading(false);
+      }
+    };
+    void loadManuals();
   }, []);
 
   const handleExport = async () => {
-    setExporting(true);
+    const selectedManual = manuals.find((manual) => manual.id === manualId);
+    if (!selectedManual) {
+      showToast('Select a course before exporting paid students.', 'error');
+      return;
+    }
+
+    setIsExporting(true);
     try {
-      await exportStudentsCsv({ manualId: manualId || undefined, status });
+      await exportStudentsCsv({
+        manualId: selectedManual.id,
+        courseCode: selectedManual.courseCode,
+        courseTitle: selectedManual.courseTitle,
+      });
       showToast('Student export downloaded', 'success');
-    } catch (err: any) {
-      showToast(err.message || 'Failed to export students', 'error');
+    } catch (err) {
+      showToast(
+        err instanceof Error ? err.message : 'Failed to export paid students',
+        'error',
+      );
     } finally {
-      setExporting(false);
+      setIsExporting(false);
     }
   };
 
@@ -69,36 +92,31 @@ export default function StudentsPage() {
           <select
             value={manualId}
             onChange={(event) => setManualId(event.target.value)}
-            className="h-10 min-w-44 rounded-xl border border-slate-200 bg-white px-3 text-xs font-semibold text-slate-700 outline-none focus:border-[#E1193E]"
-            aria-label="Filter export by manual"
+            className="h-10 min-w-56 rounded-xl border border-slate-200 bg-white px-3 text-xs font-semibold text-slate-700 outline-none focus:border-[#E1193E] disabled:cursor-not-allowed disabled:opacity-60"
+            aria-label="Select course for paid student export"
+            disabled={manualsLoading || manuals.length === 0 || isExporting}
           >
-            <option value="">All Manuals</option>
+            <option value="" disabled>
+              {manualsLoading
+                ? 'Loading courses...'
+                : manuals.length === 0
+                  ? 'No courses available'
+                  : 'Select a course'}
+            </option>
             {manuals.map((manual) => (
               <option key={manual.id} value={manual.id}>
-                {manual.courseCode} - {manual.courseTitle}
+                {manual.courseCode} — {manual.courseTitle}
               </option>
             ))}
-          </select>
-
-          <select
-            value={status}
-            onChange={(event) => setStatus(event.target.value as typeof status)}
-            className="h-10 rounded-xl border border-slate-200 bg-white px-3 text-xs font-semibold text-slate-700 outline-none focus:border-[#E1193E]"
-            aria-label="Filter export by status"
-          >
-            <option value="all">All Statuses</option>
-            <option value="issued">Keycode Issued</option>
-            <option value="claimed">Claimed</option>
-            <option value="unclaimed">Not Claimed</option>
           </select>
 
           <button
             type="button"
             onClick={handleExport}
-            disabled={exporting}
+            disabled={!manualId || manualsLoading || isExporting}
             className="inline-flex h-10 items-center justify-center gap-2 rounded-xl bg-[#E1193E] px-4 text-xs font-bold text-white transition-colors hover:bg-[#C20E30] disabled:cursor-not-allowed disabled:opacity-50"
           >
-            {exporting ? (
+            {isExporting ? (
               <Loader2 className="h-4 w-4 animate-spin" />
             ) : (
               <Download className="h-4 w-4" />

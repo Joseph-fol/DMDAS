@@ -201,16 +201,13 @@ export async function getStudents(search = ''): Promise<Student[]> {
   return students;
 }
 
-export async function exportStudentsCsv(options?: {
-  manualId?: string;
-  status?: 'all' | 'issued' | 'claimed' | 'unclaimed';
+export async function exportStudentsCsv(options: {
+  manualId: string;
+  courseCode: string;
+  courseTitle: string;
 }): Promise<void> {
-  const params = new URLSearchParams();
-  if (options?.manualId) params.set('manualId', options.manualId);
-  if (options?.status) params.set('status', options.status);
-
-  const query = params.toString();
-  const url = `${API_BASE_URL}/api/students/export${query ? `?${query}` : ''}`;
+  const params = new URLSearchParams({ manualId: options.manualId });
+  const url = `${API_BASE_URL}/api/students/export?${params.toString()}`;
   const response = await fetch(url, {
     method: 'GET',
     headers: getAuthHeaders(),
@@ -225,7 +222,15 @@ export async function exportStudentsCsv(options?: {
   const blob = await response.blob();
   const contentDisposition = response.headers.get('Content-Disposition') || '';
   const filenameMatch = contentDisposition.match(/filename="?([^"]+)"?/i);
-  const filename = filenameMatch?.[1] || 'dmdas-students.csv';
+  const safeCourseName = `${options.courseCode}-${options.courseTitle}`
+    .normalize('NFKD')
+    .replace(/[^\w.-]+/g, '-')
+    .replace(/^-+|-+$/g, '')
+    .slice(0, 160);
+  const timestamp = new Date().toISOString().replace(/[:.]/g, '-');
+  const filename =
+    filenameMatch?.[1] ||
+    `${safeCourseName || 'course'}-paid-students-${timestamp}.csv`;
   const downloadUrl = URL.createObjectURL(blob);
   const link = document.createElement('a');
   link.href = downloadUrl;
@@ -233,7 +238,7 @@ export async function exportStudentsCsv(options?: {
   document.body.appendChild(link);
   link.click();
   link.remove();
-  URL.revokeObjectURL(downloadUrl);
+  window.setTimeout(() => URL.revokeObjectURL(downloadUrl), 1000);
 }
 
 // ==========================================

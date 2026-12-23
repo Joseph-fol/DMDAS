@@ -1,6 +1,7 @@
 const User = require('../models/user.model')
 const Manual = require('../models/manual.model')
 const Transaction = require('../models/transaction.model')
+const mongoose = require('mongoose')
 const Withdrawal = require('../models/withdrawal.model')
 const crypto = require('crypto')
 const { getRepTier } = require('../util/tier')
@@ -349,6 +350,7 @@ const withdraw = async (req, res) => {
         manual: { $in: manuals.map(manual => manual._id) },
         status: { $in: ['SUCCESS', 'PAID'] }
       }).lean()
+
       const withdrawals = await getWithdrawals(repId)
       const { availableBalance } = getFinancialSummary(
         transactions,
@@ -386,6 +388,7 @@ const withdraw = async (req, res) => {
       withdrawalLockToken = null
     }
 
+    //Retries logic
     const refundWithdrawal = async () => {
       const refundedWithdrawal = await Withdrawal.findOneAndUpdate(
         {
@@ -438,7 +441,7 @@ const withdraw = async (req, res) => {
     if (transferFailed) {
       await refundWithdrawal()
       return res.status(502).json({
-        message: 'Interswitch could not complete the transfer. The withdrawal amount has been refunded.'
+        message: 'Squad could not complete the transfer. The withdrawal amount has been refunded.'
       })
     }
 
@@ -447,13 +450,14 @@ const withdraw = async (req, res) => {
       ['00', '000'].includes(responseCode) ||
       responseDescription.includes('approved') ||
       responseDescription.includes('success')
+      
     const updatedWithdrawal = await Withdrawal.findByIdAndUpdate(withdrawal._id, {
       $set: {
         status: transferCompleted ? 'Completed' : 'Pending'
       }
     }, { new: true })
     if (!updatedWithdrawal) {
-      throw new Error('Interswitch accepted the payout, but its withdrawal record could not be updated.')
+      throw new Error('Squad accepted the payout, but its withdrawal record could not be updated.')
     }
     await invalidateRepPortal(repId)
 
@@ -542,6 +546,41 @@ const csvValue = value => {
   return `"${text.replace(/"/g, '""')}"`
 }
 
+const filenamePart = value =>
+  String(value || '')
+    .normalize('NFKD')
+    .replace(/[^\w.-]+/g, '-')
+    .replace(/^-+|-+$/g, '')
+    .slice(0, 80) || 'course'
+
+const writeCsvRow = async (res, values) => {
+  if (res.write(`${values.map(csvValue).join(',')}\r\n`)) return
+
+  await new Promise((resolve, reject) => {
+    const cleanup = () => {
+      res.removeListener('drain', onDrain)
+      res.removeListener('error', onError)
+      res.removeListener('close', onClose)
+    }
+    const onDrain = () => {
+      cleanup()
+      resolve()
+    }
+    const onError = error => {
+      cleanup()
+      reject(error)
+    }
+    const onClose = () => {
+      cleanup()
+      reject(new Error('CSV download connection closed before it finished'))
+    }
+
+    res.once('drain', onDrain)
+    res.once('error', onError)
+    res.once('close', onClose)
+  })
+}
+
 const exportStudentsCsv = async (req, res) => {
   const repId = String(req.user._id)
   const lockKey = `rep:student-export:lock:${repId}`
@@ -555,61 +594,72 @@ const exportStudentsCsv = async (req, res) => {
 
   try {
     const manualFilter = String(req.query.manualId || '').trim()
-    const statusFilter = String(req.query.status || 'all').trim().toLowerCase()
     const manuals = await repManualIds(repId)
 
     if (manualFilter) {
-      const owned = manuals.find(manual => String(manual._id) === manualFilter)
-      if (!owned) {
-        return res.status(404).json({ message: 'Manual not found for this representative.' })
+      if (!/^[a-f\d]{24}$/i.test(manualFilter) || !mongoose.isValidObjectId(manualFilter)) {
+        return res.status(400).json({ message: 'Invalid manual ID.' })
       }
     }
 
-    if (!['all', 'issued', 'claimed', 'unclaimed'].includes(statusFilter)) {
-      return res.status(400).json({ message: 'Invalid export status filter.' })
+    const selectedManual = manualFilter
+      ? manuals.find(manual => String(manual._id).toLowerCase() === manualFilter.toLowerCase())
+      : null
+    if (manualFilter && !selectedManual) {
+      return res.status(404).json({ message: 'Manual not found for this representative.' })
     }
 
-    const manualIds = manualFilter
-      ? [manualFilter]
-      : manuals.map(manual => manual._id)
-
+    const manualIds = manuals.map(manual => manual._id)
     const query = {
-      manual: { $in: manualIds },
-      status: { $in: ['SUCCESS', 'PAID'] }
+      manual: selectedManual
+        ? selectedManual._id
+        : { $in: manualIds },
+      paymentStatus: 'paid'
     }
-    if (statusFilter === 'issued') query.keycode = { $exists: true, $ne: '' }
-    if (statusFilter === 'claimed') query.dispatchStatus = 'CLAIMED'
-    if (statusFilter === 'unclaimed') query.dispatchStatus = 'UNCLAIMED'
 
-    const filename = `dmdas-students-${manualFilter || 'all'}-${new Date().toISOString().slice(0, 10)}.csv`
+    const paidStudentCount = await Transaction.countDocuments(query)
+    if (paidStudentCount === 0) {
+      return res.status(404).json({
+        message: selectedManual
+          ? `No paid students found for ${selectedManual.courseCode}.`
+          : 'No paid students found for your manuals.'
+      })
+    }
+
+    const now = new Date()
+    const date = now.toISOString().slice(0, 10)
+    const time = now.toISOString().slice(11, 23).replace(/[-:T.]/g, '')
+    const filename = selectedManual
+      ? `${filenamePart(selectedManual.courseCode)}-${filenamePart(selectedManual.courseTitle)}-paid-students-${date}-${time}.csv`
+      : `all-my-courses-paid-students-${date}-${time}.csv`
     res.setHeader('Content-Type', 'text/csv; charset=utf-8')
     res.setHeader('Content-Disposition', `attachment; filename="${filename}"`)
     res.setHeader('Cache-Control', 'no-store')
     res.setHeader('X-Content-Type-Options', 'nosniff')
 
-    res.write([
+    await writeCsvRow(res, [
       'Student Name',
       'Matric Number',
       'Department',
       'Level',
-      'Manual Code',
-      'Manual Title',
+      'Course Code',
+      'Course Title',
       'Payment Reference',
       'Keycode',
       'Payment Status',
       'Claim Status',
       'Purchased At',
       'Collected At'
-    ].map(csvValue).join(',') + '\r\n')
+    ])
 
     await Transaction.find(query)
       .sort({ paymentDate: -1, createdAt: -1 })
-      .select('student matricNumber manual courseCode reference transactionRef keycode dispatchStatus status paymentDate date collectedAt createdAt')
+      .select('student matricNumber manual courseCode reference transactionRef keycode dispatchStatus paymentStatus paymentDate date collectedAt createdAt')
       .populate('student', 'fullName matricNumber department level')
       .populate('manual', 'courseCode courseTitle')
       .lean()
       .cursor({ batchSize: 500 })
-      .eachAsync(transaction => {
+      .eachAsync(async transaction => {
         const row = [
           transaction.student?.fullName || '',
           transaction.matricNumber || transaction.student?.matricNumber || '',
@@ -619,13 +669,13 @@ const exportStudentsCsv = async (req, res) => {
           transaction.manual?.courseTitle || '',
           transaction.transactionRef || transaction.reference || '',
           transaction.keycode || '',
-          ['SUCCESS', 'PAID'].includes(transaction.status) ? 'Paid' : transaction.status || '',
+          'Paid',
           transaction.dispatchStatus === 'CLAIMED' ? 'Claimed' : 'Issued',
           transaction.paymentDate || transaction.createdAt || transaction.date || '',
           transaction.collectedAt || ''
         ]
-        res.write(row.map(csvValue).join(',') + '\r\n')
-      }, { batchSize: 500 })
+        await writeCsvRow(res, row)
+      })
 
     res.end()
   } catch (error) {
