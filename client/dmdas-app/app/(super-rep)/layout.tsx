@@ -131,7 +131,7 @@ export default function SuperRepRootLayout({
                 pendingRepsCount={pendingRepsCount}
                 openDisputesCount={openDisputesCount}
                 onCloseMobile={() => setMobileMenuOpen(false)}
-                collapsed={sidebarCollapsed}
+                collapsed={false}
                 setCollapsed={setSidebarCollapsed}
               />
             </div>

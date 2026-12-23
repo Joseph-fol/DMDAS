@@ -75,7 +75,7 @@ export default function PortalLayout({ children }: { children: React.ReactNode }
             <div className="relative z-10 w-72 max-w-xs h-full bg-white dark:bg-neutral-950 shadow-2xl flex flex-col">
               <PortalSidebar
                 onCloseMobile={() => setMobileMenuOpen(false)}
-                collapsed={sidebarCollapsed}
+                collapsed={false}
                 setCollapsed={setSidebarCollapsed}
               />
             </div>

@@ -66,7 +66,7 @@ export default function DashboardNavbar({
       : "lg:left-64"
     : "";
   return (
-    <header className={`fixed inset-x-0 top-0 z-20 h-[57px] border-b border-slate-200/80 bg-white/95 px-4 py-3 backdrop-blur dark:border-neutral-800 dark:bg-neutral-950/95 sm:px-6 lg:px-8 ${sidebarOffset}`}>
+    <header className={`fixed inset-x-0 top-0 z-20 h-[57px] border-b border-slate-200/80 bg-white/95 px-4 py-3 backdrop-blur transition-[left] duration-300 dark:border-neutral-800 dark:bg-neutral-950/95 sm:px-6 lg:px-8 ${sidebarOffset}`}>
       <div className="flex w-full items-center justify-between gap-3">
         <div className="flex items-center gap-3">
           <button
