@@ -6,6 +6,8 @@ import { KeycodeItem } from '../types/portal';
 import { lookupKeycode, confirmKeycodeCollection } from '../lib/api';
 import { useToast } from '../context/ToastContext';
 import { VerifyHandoverModal } from '../components/VerifyHandoverModal';
+import type { HandoverSummary } from '../components/VerifyHandoverModal';
+import { unlockScanAudio } from '@/utils/scanFeedback';
 
 export default function KeycodeVerificationPage() {
   const { showToast } = useToast();
@@ -18,6 +20,7 @@ export default function KeycodeVerificationPage() {
   const [pendingConfirmation, setPendingConfirmation] = useState<KeycodeItem | null>(null);
   const [lookedUpItemId, setLookedUpItemId] = useState<string | null>(null);
   const [scannerModalOpen, setScannerModalOpen] = useState(false);
+  const [recentHandovers, setRecentHandovers] = useState<HandoverSummary[]>([]);
   const lookupRequestRef = useRef(0);
 
   const loadAwaitingList = async () => {
@@ -149,12 +152,57 @@ export default function KeycodeVerificationPage() {
 
         <button
           type="button"
-          onClick={() => setScannerModalOpen(true)}
+          onClick={() => {
+            unlockScanAudio();
+            setScannerModalOpen(true);
+          }}
           className="px-4 py-2.5 bg-[#E1193E] hover:bg-[#C20E30] text-white rounded-xl text-sm font-semibold transition-all shadow-xs flex items-center justify-center gap-2 shrink-0"
         >
           <QrCode className="w-4 h-4" />
           <span>Verify &amp; Handover Manual (QR + Face)</span>
         </button>
+      </div>
+
+      <div className="bg-white rounded-2xl p-6 border border-slate-100 shadow-xs space-y-4">
+        <div className="flex items-center justify-between">
+          <h3 className="text-base font-bold text-slate-900">Recent Handovers</h3>
+          <span className="text-xs text-slate-400 font-medium">
+            {recentHandovers.length} recorded
+          </span>
+        </div>
+
+        {recentHandovers.length === 0 ? (
+          <div className="py-8 text-center text-sm text-slate-400 bg-slate-50/50 rounded-xl">
+            Confirmed handovers will appear here as they are scanned.
+          </div>
+        ) : (
+          <div className="divide-y divide-slate-100">
+            {recentHandovers.map((handover) => (
+              <div
+                key={handover.id}
+                className="flex items-start justify-between gap-4 py-3 first:pt-0 last:pb-0"
+              >
+                <div className="min-w-0">
+                  <p className="text-sm font-bold text-slate-900">
+                    {handover.studentName}
+                  </p>
+                  <p className="text-xs text-slate-500 font-mono">
+                    {handover.matricNumber}
+                  </p>
+                  <p className="mt-1 text-xs text-slate-600">
+                    {handover.courseCode} · {handover.courseTitle}
+                  </p>
+                </div>
+                <time
+                  dateTime={handover.collectedAt}
+                  className="shrink-0 text-right text-[11px] text-slate-400"
+                >
+                  {new Date(handover.collectedAt).toLocaleString()}
+                </time>
+              </div>
+            ))}
+          </div>
+        )}
       </div>
 
       {/* Verify Student Keycode Card */}
@@ -478,7 +526,12 @@ export default function KeycodeVerificationPage() {
       <VerifyHandoverModal
         isOpen={scannerModalOpen}
         onClose={() => setScannerModalOpen(false)}
-        onHandoverSuccess={() => void loadAwaitingList()}
+        onHandoverSuccess={(handover) => {
+          setRecentHandovers((current) =>
+            [handover, ...current.filter((item) => item.id !== handover.id)].slice(0, 8)
+          );
+          void loadAwaitingList();
+        }}
       />
     </div>
   );

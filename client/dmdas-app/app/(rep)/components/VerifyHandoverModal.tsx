@@ -12,11 +12,19 @@ import {
   Search,
   ShieldCheck,
   UserRound,
+  Volume2,
+  VolumeX,
   X,
 } from 'lucide-react';
 import { apiUrl } from '@/app/lib/apiUrl';
 import { useAuth } from '@/app/context/AuthContext';
 import { useToast } from '../context/ToastContext';
+import {
+  setScanAudioMuted,
+  triggerErrorFeedback,
+  triggerSuccessFeedback,
+  unlockScanAudio,
+} from '@/utils/scanFeedback';
 
 interface LookupOrderStudent {
   fullName: string;
@@ -48,10 +56,29 @@ interface LookupOrderResponse {
 interface VerifyHandoverModalProps {
   isOpen: boolean;
   onClose: () => void;
-  onHandoverSuccess?: () => void;
+  onHandoverSuccess?: (handover: HandoverSummary) => void;
+}
+
+export interface HandoverSummary {
+  id: string;
+  studentName: string;
+  matricNumber: string;
+  courseCode: string;
+  courseTitle: string;
+  collectedAt: string;
 }
 
 type HandoverTab = 'scan' | 'manual';
+type ScanFeedback =
+  | {
+      type: 'success';
+      studentName: string;
+      matricNumber: string;
+      courseCode: string;
+    }
+  | { type: 'error'; message: string };
+
+const SCAN_COOLDOWN_MS = 1500;
 
 interface ScannerLike {
   isScanning?: boolean;
@@ -97,9 +124,33 @@ export function VerifyHandoverModal({
   const [order, setOrder] = useState<LookupOrderResponse | null>(null);
   const [faceImageError, setFaceImageError] = useState(false);
   const [scannerRetryNonce, setScannerRetryNonce] = useState(0);
+  const [soundEnabled, setSoundEnabled] = useState(true);
+  const [scanFeedback, setScanFeedback] = useState<ScanFeedback | null>(null);
 
   const scannerRef = useRef<ScannerLike | null>(null);
   const scanLockRef = useRef(false);
+  const lastScanAtRef = useRef(0);
+  const feedbackTimeoutRef = useRef<number | null>(null);
+
+  const showTransientFeedback = useCallback((feedback: ScanFeedback) => {
+    if (feedbackTimeoutRef.current !== null) {
+      window.clearTimeout(feedbackTimeoutRef.current);
+    }
+    setScanFeedback(feedback);
+    feedbackTimeoutRef.current = window.setTimeout(() => {
+      setScanFeedback(null);
+      feedbackTimeoutRef.current = null;
+    }, 3500);
+  }, []);
+
+  useEffect(
+    () => () => {
+      if (feedbackTimeoutRef.current !== null) {
+        window.clearTimeout(feedbackTimeoutRef.current);
+      }
+    },
+    []
+  );
 
   const stopScanner = useCallback(async () => {
     const activeScanner = scannerRef.current;
@@ -129,6 +180,11 @@ export function VerifyHandoverModal({
     setOrder(null);
     setManualCodeInput('');
     setFaceImageError(false);
+    setScanFeedback(null);
+    if (feedbackTimeoutRef.current !== null) {
+      window.clearTimeout(feedbackTimeoutRef.current);
+      feedbackTimeoutRef.current = null;
+    }
     void stopScanner();
     onClose();
   }, [onClose, stopScanner]);
@@ -188,16 +244,23 @@ export function VerifyHandoverModal({
 
         setOrder(body as LookupOrderResponse);
         setManualCodeInput(body.keycode);
+        if (body.collectionStatus === 'collected') {
+          const message = `Already collected on ${formatDateTime(body.collectedAt)}.`;
+          triggerErrorFeedback();
+          showTransientFeedback({ type: 'error', message });
+        }
       } catch (err) {
         const msg = err instanceof Error ? err.message : 'Unable to look up keycode.';
         setLookupError(msg);
+        triggerErrorFeedback();
+        showTransientFeedback({ type: 'error', message: msg });
         showToast(msg, 'error');
         scanLockRef.current = false;
       } finally {
         setLookingUp(false);
       }
     },
-    [contextToken, showToast]
+    [contextToken, showToast, showTransientFeedback]
   );
 
   // Start / clean up html5-qrcode strictly in client browser when Scan tab is active
@@ -235,7 +298,15 @@ export function VerifyHandoverModal({
             qrbox: { width: 220, height: 220 },
           },
           (decodedText) => {
-            if (cancelled || scanLockRef.current) return;
+            if (
+              cancelled ||
+              scanLockRef.current ||
+              (lastScanAtRef.current > 0 &&
+                Date.now() - lastScanAtRef.current < SCAN_COOLDOWN_MS)
+            ) {
+              return;
+            }
+            lastScanAtRef.current = Date.now();
             scanLockRef.current = true;
             setScannerReady(false);
             void stopScanner().then(() => {
@@ -278,6 +349,7 @@ export function VerifyHandoverModal({
 
   const handleTabSwitch = (nextTab: HandoverTab) => {
     if (nextTab === activeTab) return;
+    if (nextTab === 'scan') unlockScanAudio();
     setScannerReady(false);
     setScannerError(null);
     setLookupError(null);
@@ -324,18 +396,23 @@ export function VerifyHandoverModal({
       };
 
       if (!res.ok) {
+        let errorMessage = body.message || `Handover confirmation failed (${res.status})`;
         if (res.status === 409) {
+          const collectedAt = body.collectedAt || body.order?.collectedAt;
           setOrder((prev) =>
             prev
               ? {
                   ...prev,
                   collectionStatus: 'collected',
-                  collectedAt: body.collectedAt || prev.collectedAt || new Date().toISOString(),
+                  collectedAt: collectedAt || prev.collectedAt || new Date().toISOString(),
                 }
               : prev
           );
+          if (collectedAt) {
+            errorMessage = `${errorMessage} Collected on ${formatDateTime(collectedAt)}.`;
+          }
         }
-        throw new Error(body.message || `Handover confirmation failed (${res.status})`);
+        throw new Error(errorMessage);
       }
 
       const collectedAt = body.order?.collectedAt || new Date().toISOString();
@@ -353,10 +430,28 @@ export function VerifyHandoverModal({
         `Handover confirmed for ${order.student.fullName} (${order.manual.courseCode})!`,
         'success'
       );
-      onHandoverSuccess?.();
+      triggerSuccessFeedback();
+      showTransientFeedback({
+        type: 'success',
+        studentName: order.student.fullName,
+        matricNumber: order.student.matricNumber || 'Matric number unavailable',
+        courseCode: order.manual.courseCode,
+      });
+      onHandoverSuccess?.({
+        id: order.orderId,
+        studentName: order.student.fullName,
+        matricNumber: order.student.matricNumber || 'Matric number unavailable',
+        courseCode: order.manual.courseCode,
+        courseTitle: order.manual.title,
+        collectedAt,
+      });
     } catch (err) {
+      const message =
+        err instanceof Error ? err.message : 'Failed to confirm physical handover.';
+      triggerErrorFeedback();
+      showTransientFeedback({ type: 'error', message });
       showToast(
-        err instanceof Error ? err.message : 'Failed to confirm physical handover.',
+        message,
         'error'
       );
     } finally {
@@ -371,6 +466,8 @@ export function VerifyHandoverModal({
     setScannerError(null);
     setManualCodeInput('');
     setFaceImageError(false);
+    setScanFeedback(null);
+    if (activeTab === 'scan') unlockScanAudio();
     if (activeTab === 'scan') {
       setScannerRetryNonce((prev) => prev + 1);
     }
@@ -414,15 +511,56 @@ export function VerifyHandoverModal({
             </div>
           </div>
 
-          <button
-            type="button"
-            onClick={handleClose}
-            className="text-slate-400 hover:text-slate-700 p-1.5 rounded-lg hover:bg-slate-100 transition-colors"
-            aria-label="Close modal"
-          >
-            <X className="w-5 h-5" />
-          </button>
+          <div className="flex items-center gap-1 shrink-0">
+            <button
+              type="button"
+              onClick={() => {
+                setScanAudioMuted(soundEnabled);
+                setSoundEnabled((enabled) => !enabled);
+              }}
+              className="text-slate-500 hover:text-slate-800 p-1.5 rounded-lg hover:bg-slate-100 transition-colors"
+              aria-label={soundEnabled ? 'Mute scan sounds' : 'Enable scan sounds'}
+              title={soundEnabled ? 'Mute scan sounds' : 'Enable scan sounds'}
+            >
+              {soundEnabled ? (
+                <Volume2 className="w-4 h-4" />
+              ) : (
+                <VolumeX className="w-4 h-4" />
+              )}
+            </button>
+            <button
+              type="button"
+              onClick={handleClose}
+              className="text-slate-400 hover:text-slate-700 p-1.5 rounded-lg hover:bg-slate-100 transition-colors"
+              aria-label="Close modal"
+            >
+              <X className="w-5 h-5" />
+            </button>
+          </div>
         </div>
+
+        {scanFeedback && (
+          <div
+            role={scanFeedback.type === 'error' ? 'alert' : 'status'}
+            className={`mx-6 mt-4 rounded-xl border px-4 py-3 text-sm ${
+              scanFeedback.type === 'success'
+                ? 'border-emerald-200 bg-emerald-50 text-emerald-800'
+                : 'border-red-200 bg-red-50 text-red-800'
+            }`}
+          >
+            {scanFeedback.type === 'success' ? (
+              <>
+                <p className="font-bold">Handover confirmed</p>
+                <p className="mt-1 text-xs">
+                  {scanFeedback.studentName} · {scanFeedback.matricNumber} ·{' '}
+                  {scanFeedback.courseCode}
+                </p>
+              </>
+            ) : (
+              <p className="font-semibold">{scanFeedback.message}</p>
+            )}
+          </div>
+        )}
 
         {/* Mode Tabs */}
         <div className="px-6 pt-4">
