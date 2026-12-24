@@ -307,7 +307,7 @@ export default function DashboardPage() {
         <div className="lg:col-span-7 bg-white rounded-2xl p-5 border border-slate-100 shadow-xs flex flex-col justify-between">
           <div>
             <h3 className="text-sm font-bold text-slate-800">
-              Interswitch Confirmations — This Week
+              Squad Confirmations — This Week
             </h3>
           </div>
 
