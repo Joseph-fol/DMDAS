@@ -145,7 +145,7 @@ transactionSchema.index(
   { student: 1, manual: 1 },
   {
     unique: true,
-    partialFilterExpression: { status: { $in: ["SUCCESS", "PENDING"] } },
+    partialFilterExpression: { status: { $in: ["SUCCESS", "PENDING", "PAID", "COMPLETED"] } },
   },
 );
 

@@ -222,13 +222,16 @@ const formatPaymentResponse = (transaction) => {
  * POST /api/payments/squad/initiate
  */
 const initializeTransaction = async (req, res) => {
+  let lockedTransaction = null;
+
   try {
     const { email, fullName, matricNumber } = req.user;
     const { manualId, quantity: rawQuantity = 1 } = req.body;
     const normalizedMatricNumber = String(matricNumber || "").trim().toUpperCase();
-    const quantity = Number.isInteger(Number(rawQuantity)) && Number(rawQuantity) >= 1
-      ? Number(rawQuantity)
-      : 1;
+    const quantity =
+      Number.isInteger(Number(rawQuantity)) && Number(rawQuantity) >= 1
+        ? Number(rawQuantity)
+        : 1;
 
     if (!manualId) {
       return res.status(400).json({ message: "ManualId is required." });
@@ -244,19 +247,17 @@ const initializeTransaction = async (req, res) => {
     if (!manual) {
       throw createHttpError("Manual not found.", 404);
     }
+
     const manualOwner = manual.rep || manual.addedBy;
-    if (
-      String(manualOwner?._id || manualOwner || "") === String(req.user._id)
-    ) {
+    if (String(manualOwner?._id || manualOwner || "") === String(req.user._id)) {
       throw createHttpError(
         "You cannot purchase a manual that you listed yourself.",
-        400,
+        400
       );
     }
     if (manual.isPaused === true || manual.status === "paused") {
       throw createHttpError("This manual has been paused by departmental oversight.", 400);
     }
-
     if (manual.isAvailable === false) {
       throw createHttpError("This manual is currently unavailable for purchase.", 400);
     }
@@ -285,39 +286,6 @@ const initializeTransaction = async (req, res) => {
       throw createHttpError("Manual has no valid course code.", 400);
     }
 
-    const existingPurchase = await Transaction.findOne({
-      student: req.user._id,
-      manual: manual._id,
-      status: { $in: successfulStatuses },
-    });
-    if (existingPurchase) {
-      throw createHttpError(
-        "You have already paid for this manual. Open your purchased manuals to view the pickup details.",
-        409
-      );
-    }
-
-    const pendingTransaction = await Transaction.findOne({
-      student: req.user._id,
-      manual: manual._id,
-      status: "PENDING",
-    });
-
-    if (pendingTransaction?.gatewayResponse?.data?.checkout_url) {
-      const existingCheckoutUrl = pendingTransaction.gatewayResponse.data.checkout_url;
-      const existingRef =
-        pendingTransaction.transactionRef || pendingTransaction.reference;
-      return res.status(200).json({
-        success: true,
-        checkoutUrl: existingCheckoutUrl,
-        transactionRef: existingRef,
-        data: {
-          checkout_url: existingCheckoutUrl,
-          transaction_ref: existingRef,
-        },
-      });
-    }
-
     const clientBaseUrl = resolveClientBaseUrl(req);
     const callbackUrl = (
       process.env.SQUAD_CALLBACK_URL ||
@@ -331,7 +299,106 @@ const initializeTransaction = async (req, res) => {
       );
     }
 
+    // 1. Check existing paid or pending transaction first (fast path)
+    const existing = await Transaction.findOne({
+      student: req.user._id,
+      manual: manual._id,
+      status: { $in: [...successfulStatuses, "PENDING"] },
+    }).lean();
+
+    if (existing) {
+      if (successfulStatuses.includes(existing.status)) {
+        throw createHttpError(
+          "You have already paid for this manual. Open your purchased manuals to view the pickup details.",
+          409
+        );
+      }
+
+      const existingCheckoutUrl = existing.gatewayResponse?.data?.checkout_url;
+      const existingRef = existing.transactionRef || existing.reference;
+
+      if (existingCheckoutUrl && existingRef) {
+        return res.status(200).json({
+          success: true,
+          checkoutUrl: existingCheckoutUrl,
+          transactionRef: existingRef,
+          data: {
+            checkout_url: existingCheckoutUrl,
+            transaction_ref: existingRef,
+          },
+        });
+      }
+
+      // Another device grabbed the lock moments ago and is still calling Squad
+      throw createHttpError(
+        "A payment session is already being initialized on another device. Please try again in a few seconds.",
+        409
+      );
+    }
+
+    // 2. Acquire the DB-level lock BEFORE calling Squad
     const transactionRef = generateSquadTransactionRef();
+    try {
+      lockedTransaction = await Transaction.create({
+        studentId: req.user._id,
+        student: req.user._id,
+        matricNumber: normalizedMatricNumber,
+        manualId: manual._id,
+        manual: manual._id,
+        repId: manualOwner || null,
+        courseCode,
+        amount: totalAmount,
+        quantity,
+        transactionRef,
+        reference: transactionRef,
+        status: "PENDING",
+        paymentStatus: "pending",
+        dispatchStatus: "UNCLAIMED",
+        collectionStatus: "uncollected",
+        gatewayResponse: null,
+      });
+    } catch (lockError) {
+      if (lockError.code === 11000) {
+        // Two devices raced into Transaction.create at the exact same millisecond
+        const winner = await Transaction.findOne({
+          student: req.user._id,
+          manual: manual._id,
+          status: { $in: [...successfulStatuses, "PENDING"] },
+        }).lean();
+
+        if (winner && successfulStatuses.includes(winner.status)) {
+          return res.status(409).json({
+            success: false,
+            message:
+              "You have already paid for this manual. Open your purchased manuals to view the pickup details.",
+          });
+        }
+
+        const winnerCheckoutUrl = winner?.gatewayResponse?.data?.checkout_url;
+        const winnerRef = winner?.transactionRef || winner?.reference;
+
+        if (winnerCheckoutUrl && winnerRef) {
+          return res.status(200).json({
+            success: true,
+            checkoutUrl: winnerCheckoutUrl,
+            transactionRef: winnerRef,
+            data: {
+              checkout_url: winnerCheckoutUrl,
+              transaction_ref: winnerRef,
+            },
+          });
+        }
+
+        return res.status(409).json({
+          success: false,
+          message:
+            "A payment is already being initialized for this manual on another device. Please try again shortly.",
+        });
+      }
+      throw lockError;
+    }
+
+    // 3. Only the SINGLE winning request reaches Squad
     const metadata = {
       manualId: String(manual._id),
       studentId: String(req.user._id),
@@ -365,33 +432,11 @@ const initializeTransaction = async (req, res) => {
       throw createHttpError("Squad did not return a checkout URL.", 502);
     }
 
-    const transactionFields = {
-      studentId: req.user._id,
-      student: req.user._id,
-      matricNumber: normalizedMatricNumber,
-      manualId: manual._id,
-      manual: manual._id,
-      repId: manualOwner || null,
-      courseCode,
-      amount: totalAmount,
-      quantity,
-      transactionRef,
-      reference: transactionRef,
-      status: "PENDING",
-      paymentStatus: "pending",
-      dispatchStatus: "UNCLAIMED",
-      collectionStatus: "uncollected",
-      gatewayResponse: squadResponse,
-    };
-
-    await Transaction.findOneAndUpdate(
-      {
-        student: req.user._id,
-        manual: manual._id,
-        status: "PENDING",
-      },
-      { $set: transactionFields },
-      { new: true, runValidators: true, upsert: true, setDefaultsOnInsert: true }
+    // 4. Update ONLY this locked document by _id (never overwrite another ref)
+    await Transaction.findByIdAndUpdate(
+      lockedTransaction._id,
+      { $set: { gatewayResponse: squadResponse } },
+      { new: true }
     );
 
     sendManualPurchaseConsentEmail(
@@ -416,6 +461,19 @@ const initializeTransaction = async (req, res) => {
       },
     });
   } catch (error) {
+    // Release the lock if Squad failed BEFORE returning a checkout URL
+    if (lockedTransaction?._id && !lockedTransaction.gatewayResponse) {
+      try {
+        await Transaction.deleteOne({
+          _id: lockedTransaction._id,
+          status: "PENDING",
+          gatewayResponse: null,
+        });
+      } catch (cleanupErr) {
+        console.error("Failed to release locked transaction:", cleanupErr.message);
+      }
+    }
+
     console.error("Squad transaction initialization failed:", error);
     return res
       .status(error.statusCode || (error.code === 11000 ? 409 : 502))
